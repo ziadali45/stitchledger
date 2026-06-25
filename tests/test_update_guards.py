@@ -109,6 +109,16 @@ def test_buyer_currency_locked_by_live_invoice(factory: Cli) -> None:
     assert renamed["name"] == "Northwind Renamed"
 
 
+def test_buyer_currency_locked_by_order_without_invoice(factory: Cli) -> None:
+    # The seeded PO-1 carries a buyer-currency unit price even with
+    # no invoice yet; redenominating would rewrite its meaning.
+    refused = factory.refused("buyer update", key="B-01", currency="EUR", error="update_guard")
+    assert refused["details"]["floor"] == "buyer-money records"
+    factory.buyer("B-02", name="Free Buyer", currency="USD")
+    changed = factory.ok("buyer update", key="B-02", currency="EUR")
+    assert changed["currency"] == "EUR"
+
+
 def test_lc_share_cannot_exceed_order(factory: Cli) -> None:
     factory.lc_milestone("LC-G1", name="Deposit", pct_bp=6000, due_date="2026-02-01")
     factory.lc_milestone("LC-G2", name="Balance", pct_bp=4000, due_date="2026-04-01")
