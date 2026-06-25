@@ -15,6 +15,7 @@ from stitchledger import validate as v
 from stitchledger.errors import bad_transition, duplicate, fail, refuse
 from stitchledger.record_checks import UPDATE_VALIDATOR_FNS, UpdateCheck, other_active_admins
 from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
+from stitchledger.record_create_checks import CREATE_VALIDATOR_FNS
 from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
 from stitchledger.specs import entity as _entity
@@ -94,6 +95,8 @@ def create_record(session: Session, entity: Entity,
     with session.transaction():
         values = coerce(session, entity, raw)
         _check_date_windows(entity, values)
+        for validator_name in entity.create_validators:
+            CREATE_VALIDATOR_FNS[validator_name](session, entity, values)
         if entity.has_code:
             clash = session.fetchone(
                 declared_sql("SELECT id FROM ", entity.table, " WHERE code = ?"),
