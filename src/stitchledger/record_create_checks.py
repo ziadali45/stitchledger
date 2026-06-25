@@ -17,7 +17,7 @@ from typing import NoReturn
 
 from stitchledger.errors import refuse
 from stitchledger.spec_types import CREATE_VALIDATORS, Entity
-from stitchledger.store import Session, row_int, row_text
+from stitchledger.store import Session, Value, row_int, row_text
 
 CreateValidator = Callable[[Session, Entity, Mapping[str, object]], None]
 
@@ -66,9 +66,159 @@ def _bundle_plan_cap(session: Session, entity: Entity,
                row_int(plan, "planned_qty") - bundled)
 
 
+
+def _cumulative_cap(session: Session, entity: Entity, field_name: str,
+                    sql: str, params: tuple[Value, ...], adding: int,
+                    cap: int, label: str) -> None:
+    """Refuse when existing rows plus the new row exceed a cap."""
+    existing = session.scalar_int(sql, params)
+    if existing + adding > cap:
+        _guard(entity, field_name,
+               f"takes {label} over {cap}", cap - existing)
+
+
+def _production_entry_bounds(session: Session, entity: Entity,
+                             values: Mapping[str, object]) -> None:
+    if _value(values, "defects") > _value(values, "produced"):
+        _guard(entity, "defects", "exceeds produced pieces", values["produced"])
+    line = session.fetchone(
+        "SELECT operators FROM sewing_lines WHERE id = ?", (_value(values, "line_id"),)
+    )
+    if line is not None and _value(values, "operators_present") > row_int(line, "operators"):
+        _guard(entity, "operators_present", "exceeds the line roster", line["operators"])
+    duplicate = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM production_entries WHERE line_id = ? AND po_id = ?"
+        " AND entry_date = ? AND hour = ?",
+        (_value(values, "line_id"), _value(values, "po_id"),
+         str(values["entry_date"]), _value(values, "hour")),
+    )
+    if duplicate:
+        _guard(entity, "hour", "already has an entry for this line, order and date",
+               values["hour"])
+
+
+def _defect_record_cap(session: Session, entity: Entity,
+                       values: Mapping[str, object]) -> None:
+    inspection = session.fetchone(
+        "SELECT sample_size FROM inspections WHERE id = ?",
+        (_value(values, "inspection_id"),),
+    )
+    if inspection is None:
+        return
+    _cumulative_cap(
+        session, entity, "count",
+        "SELECT COALESCE(SUM(count), 0) AS n FROM defect_records"
+        " WHERE inspection_id = ?",
+        (_value(values, "inspection_id"),), _value(values, "count"),
+        row_int(inspection, "sample_size"), "recorded defects",
+    )
+
+
+def _rework_bundle_cap(session: Session, entity: Entity,
+                       values: Mapping[str, object]) -> None:
+    bundle = session.fetchone(
+        "SELECT quantity FROM bundles WHERE id = ?", (_value(values, "bundle_id"),)
+    )
+    if bundle is not None and _value(values, "quantity") > row_int(bundle, "quantity"):
+        _guard(entity, "quantity", "exceeds the bundle quantity", bundle["quantity"])
+
+
+def _finishing_process_cap(session: Session, entity: Entity,
+                           values: Mapping[str, object]) -> None:
+    order = session.fetchone(
+        "SELECT quantity FROM purchase_orders WHERE id = ?", (_value(values, "po_id"),)
+    )
+    if order is None:
+        return
+    _cumulative_cap(
+        session, entity, "quantity",
+        "SELECT COALESCE(SUM(quantity), 0) AS n FROM finishing_entries"
+        " WHERE po_id = ? AND process = ?",
+        (_value(values, "po_id"), str(values["process"])),
+        _value(values, "quantity"), row_int(order, "quantity"),
+        f"{values['process']} finishing pieces",
+    )
+
+
+def _lc_share_cap(session: Session, entity: Entity,
+                  values: Mapping[str, object]) -> None:
+    _cumulative_cap(
+        session, entity, "pct_bp",
+        "SELECT COALESCE(SUM(pct_bp), 0) AS n FROM lc_milestones WHERE po_id = ?",
+        (_value(values, "po_id"),), _value(values, "pct_bp"), 10000,
+        "LC shares in basis points",
+    )
+
+
+def _cost_actual_order(session: Session, entity: Entity,
+                       values: Mapping[str, object]) -> None:
+    order = session.fetchone(
+        "SELECT order_date, status FROM purchase_orders WHERE id = ?",
+        (_value(values, "po_id"),),
+    )
+    if order is None:
+        return
+    if row_text(order, "status") == "cancelled":
+        _guard(entity, "po_id", "is cancelled; costs do not accrue to it", "cancelled")
+    if str(values["recorded_date"]) < row_text(order, "order_date"):
+        _guard(entity, "recorded_date", "precedes the order date", order["order_date"])
+
+
+def _subcontract_cap(session: Session, entity: Entity,
+                     values: Mapping[str, object]) -> None:
+    order = session.fetchone(
+        "SELECT quantity FROM purchase_orders WHERE id = ?", (_value(values, "po_id"),)
+    )
+    if order is None:
+        return
+    _cumulative_cap(
+        session, entity, "quantity",
+        "SELECT COALESCE(SUM(quantity), 0) AS n FROM subcontract_orders"
+        " WHERE po_id = ? AND status != 'cancelled'",
+        (_value(values, "po_id"),), _value(values, "quantity"),
+        row_int(order, "quantity"), "subcontracted pieces",
+    )
+
+
+def _freight_route(session: Session, entity: Entity,
+                   values: Mapping[str, object]) -> None:
+    if str(values["origin"]).strip().lower() == str(values["destination"]).strip().lower():
+        _guard(entity, "destination", "matches the origin", values["origin"])
+
+
+def _po_line_unique(session: Session, entity: Entity,
+                    values: Mapping[str, object]) -> None:
+    duplicate = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM po_lines WHERE po_id = ? AND colour = ? AND size = ?",
+        (_value(values, "po_id"), str(values["colour"]), str(values["size"])),
+    )
+    if duplicate:
+        _guard(entity, "size",
+               f"already has a {values['colour']} line on this order", values["size"])
+
+
+def _operation_seq_unique(session: Session, entity: Entity,
+                          values: Mapping[str, object]) -> None:
+    duplicate = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM operations WHERE style_id = ? AND seq = ?",
+        (_value(values, "style_id"), _value(values, "seq")),
+    )
+    if duplicate:
+        _guard(entity, "seq", "already names an operation on this style", values["seq"])
+
 CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
     "bundle_plan_cap": _bundle_plan_cap,
+    "cost_actual_order": _cost_actual_order,
+    "defect_record_cap": _defect_record_cap,
+    "finishing_process_cap": _finishing_process_cap,
+    "freight_route": _freight_route,
     "invoice_buyer_match": _invoice_buyer_match,
+    "lc_share_cap": _lc_share_cap,
+    "operation_seq_unique": _operation_seq_unique,
+    "po_line_unique": _po_line_unique,
+    "production_entry_bounds": _production_entry_bounds,
+    "rework_bundle_cap": _rework_bundle_cap,
+    "subcontract_cap": _subcontract_cap,
 }
 
 if set(CREATE_VALIDATOR_FNS) != set(CREATE_VALIDATORS):

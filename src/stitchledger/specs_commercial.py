@@ -43,7 +43,8 @@ COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
     "rejected_qty:nonneg=0 status:status=sent/partially_received/received/closed/cancelled | "
     "sent>partially_received,received,cancelled partially_received>received,closed,cancelled "
     "received>closed closed> cancelled> | guarded=received_qty,rejected_qty "
-    "guarded_to=partially_received,received,closed validators=subcontract_floor",
+    "guarded_to=partially_received,received,closed validators=subcontract_floor "
+    "create_validators=subcontract_cap",
     "operator-certification | code operator_code "
     "skill:choice=sewing/overlock/flatlock/quality/cutting/pressing "
     "level:choice=basic/intermediate/advanced@basic issued_date:date expiry_date:date "
