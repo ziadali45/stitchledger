@@ -15,7 +15,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, timedelta
+from functools import wraps
 from inspect import Parameter, Signature, signature
+from typing import Protocol, cast
 
 from stitchledger import validate as v
 from stitchledger.board_helpers import (
@@ -34,12 +36,45 @@ from stitchledger.calc_model_expr import (
 )
 from stitchledger.errors import fail
 from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.store import Session
+from stitchledger.store import Session, Value
+
+
+class _SortKey(Protocol):
+    """A board sort expression answers a comparable key tuple."""
+
+    def __lt__(self, other: _SortKey) -> bool: ...
+
+
+def _exact_rows(session: Session, sql: str, params: tuple[Value, ...]) -> list[dict[str, object]]:
+    """Fetch board rows, refusing binary floats: exact or nothing."""
+    fetched_rows = session.fetchall(sql, params)
+    for fetched_row in fetched_rows:
+        for column, value in fetched_row.items():
+            if isinstance(value, float):
+                fail("bad_row_value", f"column {column} is not exact", column=column)
+    return fetched_rows
+
+
+def _verdict_text(value: object) -> str:
+    """A board verdict expression must answer the verdict string."""
+    if not isinstance(value, str):
+        fail("bad_board_verdict", "board verdict expression must answer text")
+    return value
+
+
+def _bound_value(value: object) -> Value:
+    """One SQL placeholder value: text, integer or null, never float."""
+    if value is None or isinstance(value, str):
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    fail("bad_board_row", f"board parameter {value!r} cannot bind exactly")
+
 
 
 def declared_board(session: Session, as_of: date,
     sql: str,
-    params: tuple[object, ...],
+    params: tuple[Value, ...],
     fields: str,
     verdict: str,
     counts: str = "", *,
@@ -63,11 +98,7 @@ def declared_board(session: Session, as_of: date,
     """
     _validate_board_row(fields, verdict, counts, sort_by, keep)
     field_specs = model_assignments(fields)
-    rows = session.fetchall(sql, params)  # type: ignore[arg-type]
-    for row in rows:
-        for column, value in row.items():
-            if isinstance(value, float):
-                fail("bad_row_value", f"column {column} is not exact", column=column)
+    rows = _exact_rows(session, sql, params)
     totals = _column_totals(rows)
 
     def shape(shape_rows: list[dict[str, object]]) -> tuple[list[Payload], list[Payload]]:
@@ -81,9 +112,12 @@ def declared_board(session: Session, as_of: date,
         # order keeps `prior` cumulative over the emitted order.
         paired = sorted(
             zip(rows, entries, intermediates, strict=True),
-            key=lambda triple: model_expr(
-                sort_by, {**_helpers(as_of), **(extra or {}), **triple[1], **triple[2]}
-            ),  # type: ignore[arg-type,return-value]
+            key=lambda triple: cast(
+                _SortKey,
+                model_expr(
+                    sort_by, {**_helpers(as_of), **(extra or {}), **triple[1], **triple[2]}
+                ),
+            ),
         )
         entries, intermediates = shape([row for row, _, _ in paired])
     board_env: dict[str, object] = { **_helpers(as_of), **(extra or {}),
@@ -91,9 +125,7 @@ def declared_board(session: Session, as_of: date,
         "intermediates": intermediates,
         "as_of": as_of,
     }
-    verdict_value = model_expr(verdict, board_env)
-    if not isinstance(verdict_value, str):
-        fail("bad_board_verdict", "board verdict expression must answer text")
+    verdict_value = _verdict_text(model_expr(verdict, board_env))
     count_values = {name: model_expr(expr, board_env) for name, expr in model_assignments(counts)}
     shown = (
         [
@@ -108,7 +140,7 @@ def declared_board(session: Session, as_of: date,
 
 
 def declared_rows(session: Session, sql: str,
-    bound: tuple[object, ...],
+    bound: tuple[Value, ...],
     fields: str,
     verdict: str,
     counts: str = "", *,
@@ -125,11 +157,7 @@ def declared_rows(session: Session, sql: str,
     into every hand board.
     """
     _validate_board_row(fields, verdict, counts, "", "")
-    rows = session.fetchall(sql, bound)  # type: ignore[arg-type]
-    for row in rows:
-        for column, value in row.items():
-            if isinstance(value, float):
-                fail("bad_row_value", f"column {column} is not exact", column=column)
+    rows = _exact_rows(session, sql, bound)
     entries, intermediates = _shape_entries(
         rows, model_assignments(fields), _row_helpers(), extra, _column_totals(rows)
     )
@@ -137,9 +165,7 @@ def declared_rows(session: Session, sql: str,
         **_entry_helpers(entries),
         "intermediates": intermediates,
     }
-    verdict_value = model_expr(verdict, board_env)
-    if not isinstance(verdict_value, str):
-        fail("bad_board_verdict", "board verdict expression must answer text")
+    verdict_value = _verdict_text(model_expr(verdict, board_env))
     count_values = {
         name: model_expr(expr, board_env) for name, expr in model_assignments(counts)
     }
@@ -149,7 +175,7 @@ def declared_rows(session: Session, sql: str,
 def board( sql: str, fields: str,
     verdict: str,
     counts: str = "", *,
-    params: tuple[object, ...] | None = None,
+    params: tuple[Value, ...] | None = None,
     sort_by: str = "",
     keep: str = "",
 ) -> Callable[[Callable[..., object]], Callable[..., Payload]]:
@@ -180,11 +206,13 @@ def board( sql: str, fields: str,
             if isinstance(derived, dict):
                 kwargs.update(derived)
             bound = tuple(
-                as_of.isoformat()
-                if param == "as_of"
-                else kwargs[param]
-                if isinstance(param, str) and param in kwargs
-                else param
+                _bound_value(
+                    as_of.isoformat()
+                    if param == "as_of"
+                    else kwargs[param]
+                    if isinstance(param, str) and param in kwargs
+                    else param
+                )
                 for param in declared_params
             )
             return declared_board(
@@ -192,9 +220,7 @@ def board( sql: str, fields: str,
                 sort_by=sort_by, keep=keep, extra=dict(kwargs),
             )
 
-        run.__wrapped__ = fn  # type: ignore[attr-defined]
-        run.__name__ = fn.__name__
-        run.__doc__ = fn.__doc__
+        wraps(fn)(run)
         return run
 
     return decorate
@@ -261,7 +287,7 @@ def board_row( name: str,
     entry_fields: str,
     verdict_rule: str,
     count_rules: str = "", *,
-    params: tuple[object, ...] | None = None,
+    params: tuple[Value, ...] | None = None,
     sort_by: str = "",
     keep: str = "",
     doc: str = "",
@@ -337,7 +363,7 @@ def board_row( name: str,
                 default=stated_default,
             )
         )
-    declared.__signature__ = Signature(  # type: ignore[attr-defined]
+    vars(declared)["__signature__"] = Signature(
         signature_params, return_annotation=Payload
     )
     decorate = board(
@@ -347,5 +373,5 @@ def board_row( name: str,
     run = decorate(declared)
     run.__name__ = name
     run.__doc__ = doc
-    run.__signature__ = declared.__signature__  # type: ignore[attr-defined]
+    vars(run)["__signature__"] = signature(declared)
     return run
