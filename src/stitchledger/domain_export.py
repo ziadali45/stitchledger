@@ -22,9 +22,20 @@ from stitchledger.insights import run_report
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.spec_types import ROLE_PERMISSIONS
-from stitchledger.store import Session
+from stitchledger.sql_fragments import declared_sql
+from stitchledger.store import Session, audit_filter
 
-AUDIT_COLUMNS = ("id", "created_at", "actor", "action", "entity", "entity_id", "detail")
+AUDIT_COLUMNS = (
+    "id",
+    "created_at",
+    "actor",
+    "action",
+    "entity",
+    "entity_id",
+    "detail",
+    "prev_hash",
+    "entry_hash",
+)
 
 
 def _csv_cell(value: object) -> object:
@@ -105,31 +116,91 @@ def export_report_csv(
 
 
 def export_audit_csv(
-    session: Session, *, path: object, entity_filter: object = "", limit: int = 500, actor: str
+    session: Session,
+    *,
+    path: object,
+    entity_filter: object = "",
+    limit: int = 500,
+    actor_filter: object = "",
+    action: object = "",
+    entity_id: int | None = None,
+    since: object = "",
+    until: object = "",
+    offset: int = 0,
+    actor: str,
 ) -> Payload:
-    """Write recent audit rows as CSV, oldest first for reading order."""
+    """Write audit rows as CSV, oldest first for reading order.
+
+    The filter set is the audit-list set (actor, entity, action,
+    entity id, since/until) plus limit/offset paging over the
+    newest-first order, through the one shared ``audit_filter``
+    fragment, and the hash columns ride along so an exported
+    segment can be chain-checked outside the database. Legacy
+    pre-chain rows export with empty hashes, exactly as stored.
+    """
     cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 5000)
+    page_offset = v.require_range(v.parse_int(offset, "offset"), "offset", 0, 1_000_000)
     entity_name = v.optional_text(entity_filter, "entity_filter", max_len=100)
+    actor_name = v.optional_text(actor_filter, "actor_filter", max_len=100)
+    action_name = v.optional_text(action, "action", max_len=100)
+    since_text = v.optional_text(since, "since", max_len=20)
+    until_text = v.optional_text(until, "until", max_len=20)
+    entity_ref = (
+        None
+        if entity_id is None
+        else v.require_range(v.parse_int(entity_id, "entity_id"), "entity_id", 0, 10**15)
+    )
+    where, params = audit_filter(
+        actor=actor_name,
+        entity=entity_name,
+        action=action_name,
+        entity_id=entity_ref,
+        since=since_text,
+        until=until_text,
+    )
     fetched = session.fetchall(
-        "SELECT id, created_at, actor, action, entity, entity_id, detail"
-        " FROM audit_log WHERE (? = '' OR entity = ?)"
-        " ORDER BY id DESC LIMIT ?",
-        (entity_name, entity_name, cap),
+        declared_sql(
+            "SELECT id, created_at, actor, action, entity, entity_id, detail,"
+            " prev_hash, entry_hash FROM audit_log",
+            where,
+            " ORDER BY id DESC LIMIT ? OFFSET ?",
+        ),
+        (*params, cap, page_offset),
     )
     total = session.scalar_int(
-        "SELECT COUNT(*) AS n FROM audit_log WHERE (? = '' OR entity = ?)",
-        (entity_name, entity_name),
+        declared_sql("SELECT COUNT(*) AS n FROM audit_log", where),
+        params,
     )
     export_audit_rows: list[Payload] = [dict(row) for row in reversed(fetched)]
+    # The export's own audit detail states the filters actually
+    # used, appending only the ones set so an unfiltered export
+    # keeps its historical detail shape.
+    detail_parts = [f"rows={len(export_audit_rows)}", f"entity={entity_name or 'all'}"]
+    for label, value in (
+        ("actor", actor_name),
+        ("action", action_name),
+        ("entity_id", entity_ref),
+        ("since", since_text),
+        ("until", until_text),
+        ("offset", page_offset or ""),
+    ):
+        if value != "" and value is not None:
+            detail_parts.append(f"{label}={value}")
     target = _write_export(session, path,
         _csv_text(export_audit_rows, list(AUDIT_COLUMNS)),
         action="audit.export",
-        detail=f"rows={len(export_audit_rows)} entity={entity_name or 'all'}", actor=actor,
+        detail=" ".join(detail_parts), actor=actor,
     )
     return {"path": str(target),
         "rows": len(export_audit_rows),
         "total": total,
         "columns": list(AUDIT_COLUMNS),
         "entity_filter": entity_name,
+        "actor_filter": actor_name,
+        "action": action_name,
+        "entity_id": entity_ref,
+        "since": since_text,
+        "until": until_text,
+        "offset": page_offset,
         "bytes": target.stat().st_size,
     }

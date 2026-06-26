@@ -31,6 +31,7 @@ MIGRATION_PINS = (
     (3, "037d95308f2c42e0dd4c303ca0855acff59906092e9c2354bf914d32d67a02d2"),
     (3, "a2b8b886b867097f539273c7b4e4b6b0c8674b46941702511ae71e0083b7c54a"),
     (6, "42105fb87442f0afe874669cd9c1932a8825d0aed591b68e067c418fe94f7712"),
+    (6, "343a7a4a99d267e2393f44f9d90a9a0b33eb75ff40b03aef950f92a49da58225"),
 )
 
 
@@ -52,7 +53,7 @@ def test_migration_frozen_and_contiguous() -> None:
     assert [(len(stmts), migration_digest(stmts)) for _, stmts in MIGRATIONS] == list(
         MIGRATION_PINS
     )
-    assert LATEST_VERSION == 14
+    assert LATEST_VERSION == 15
 
 
 def test_connect_missing_refused(tmp_path: Path) -> None:
@@ -64,9 +65,9 @@ def test_connect_missing_refused(tmp_path: Path) -> None:
 def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
     path = tmp_path / "factory.db"
     with Session.connect(path, create=True) as session:
-        assert session.migrate() == 14
-        assert session.migrate() == 14  # idempotent
-        assert session.schema_version() == 14
+        assert session.migrate() == 15
+        assert session.migrate() == 15  # idempotent
+        assert session.schema_version() == 15
         row_id = insert_buyer(session, "B-1", "Buyer", actor="amina")
         assert row_id == 1
         audit = session.fetchall("SELECT actor, action, entity FROM audit_log")
@@ -221,7 +222,7 @@ def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:
         rows = session.fetchall("SELECT code, name FROM buyers")
         assert rows == [{"code": "B-9", "name": "Legacy"}]
         assert session.fetchall("SELECT * FROM grade_rules") == []
-        assert session.schema_version() == 14
+        assert session.schema_version() == 15
 
 
 def test_declared_sql_assembly_and_allowlist(tmp_path: Path) -> None:
