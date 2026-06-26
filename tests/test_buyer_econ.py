@@ -33,7 +33,7 @@ def test_risk_board_seeded_buyer_is_low(factory: Cli) -> None:
     risk_board_payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
     assert risk_board_payload["verdict"] == "calm"
     assert risk_board_payload["buyers"] == 1
-    assert risk_board_payload["factory_open_value_cents"] == 625000
+    assert risk_board_payload["factory_open_value_cents_by_currency"] == {"USD": 625000}
     assert risk_board_payload["by_band"] == {"low": 1, "watch": 0, "high": 0, "critical": 0}
     (risk_board_row,) = risk_board_payload["rows"]
     assert risk_board_row["risk_score"] == "15.0"
@@ -94,7 +94,7 @@ def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
     risk_board_payload = factory.ok("finance buyer-risk-board", as_of="2026-03-30")
     # Open book 625000 + 312500 = 937500; shares 2/3 and 1/3 of the
     # 15 concentration points.
-    assert risk_board_payload["factory_open_value_cents"] == 937500
+    assert risk_board_payload["factory_open_value_cents_by_currency"] == {"USD": 937500}
     assert [row["buyer"] for row in risk_board_payload["rows"]] == ["B-01", "B-02"]
     assert risk_board_payload["rows"][0]["concentration_points"] == "10.0"
     assert risk_board_payload["rows"][0]["risk_score"] == "10.0"
@@ -171,7 +171,7 @@ def test_credit_headroom_comfortable(factory: Cli) -> None:
     assert credit_headroom_payload["headroom_cents"] == 375000
     assert credit_headroom_payload["proposed_fits"] is True
     assert credit_headroom_payload["verdict"] == "comfortable"
-    assert credit_headroom_payload["exposure_usd"] == "6250.00"
+    assert credit_headroom_payload["exposure_amount"] == "6250.00"
 
 
 def test_credit_headroom_proposed_exceeds(factory: Cli) -> None:

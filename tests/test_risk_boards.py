@@ -122,9 +122,9 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
     # ship week cumulative goes negative by the full order value.
     cash_gap_payload = factory.negative("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_payload["verdict"] == "funding_gap"
-    assert cash_gap_payload["total_shipping_value_cents"] == 625000
-    assert cash_gap_payload["total_cash_due_cents"] == 0
-    assert cash_gap_payload["gap_weeks"] >= 1
+    assert cash_gap_payload["total_shipping_value_cents_by_currency"] == {"USD": 625000}
+    assert cash_gap_payload["total_cash_due_cents_by_currency"] == {"USD": 0}
+    assert cash_gap_payload["gap_currency_weeks"] >= 1
     gap_week = next(
         cash_gap_entry
         for cash_gap_entry in cash_gap_payload["rows"]
@@ -141,8 +141,8 @@ def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
     )
     cash_gap_result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_result["verdict"] == "funded_horizon"
-    assert cash_gap_result["total_cash_due_cents"] == 700000
-    assert cash_gap_result["gap_weeks"] == 0
+    assert cash_gap_result["total_cash_due_cents_by_currency"] == {"USD": 700000}
+    assert cash_gap_result["gap_currency_weeks"] == 0
 
 
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:

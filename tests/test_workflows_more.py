@@ -160,11 +160,11 @@ def test_invoice_overdue_transition_and_ageing(factory: Cli) -> None:
     factory.ok("invoice transition", key="INV-1", to="overdue")
     ageing = factory.ok("invoice ageing", as_of="2026-04-10")
     buckets = {row["bucket"]: row for row in ageing["rows"]}
-    assert buckets["31_60"]["outstanding_cents"] == 50000
+    assert buckets["31_60"]["outstanding_cents_by_currency"] == {"USD": 50000}
     paid = factory.ok("invoice pay", key="INV-1", amount="500.00")
     assert paid["status"] == "paid"
     ageing = factory.ok("invoice ageing", as_of="2026-04-10")
-    assert ageing["total_outstanding_cents"] == 0
+    assert ageing["total_outstanding_cents_by_currency"] == {}
 
 
 def test_tna_blocked_and_waived_tasks(factory: Cli) -> None:
