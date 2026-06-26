@@ -447,6 +447,30 @@ _V14: tuple[str, ...] = (
     """CREATE INDEX idx_pipeline_runs_kind ON pipeline_runs(kind, id)""",
 )
 
+_V15: tuple[str, ...] = (
+    """ALTER TABLE audit_log ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''
+        CHECK (prev_hash = '' OR (length(prev_hash) = 64
+            AND prev_hash NOT GLOB '*[^0-9a-f]*'))""",
+    """ALTER TABLE audit_log ADD COLUMN entry_hash TEXT NOT NULL DEFAULT ''
+        CHECK (entry_hash = '' OR (length(entry_hash) = 64
+            AND entry_hash NOT GLOB '*[^0-9a-f]*'))""",
+    """CREATE INDEX idx_audit_action ON audit_log(action, id)""",
+    """CREATE INDEX idx_audit_created ON audit_log(created_at, id)""",
+    # Append-only at the database boundary, not by convention: the
+    # hash chain makes edits evident, these triggers refuse the
+    # ordinary UPDATE/DELETE path outright. Rows written before v15
+    # keep empty hashes as the legacy pre-chain segment; they are
+    # never backfilled, because a hash minted at migration time
+    # would falsely claim the legacy contents were chained when
+    # they were written.
+    """CREATE TRIGGER audit_log_append_only_update
+        BEFORE UPDATE ON audit_log
+        BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END""",
+    """CREATE TRIGGER audit_log_append_only_delete
+        BEFORE DELETE ON audit_log
+        BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -462,4 +486,5 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (12, _V12),
     (13, _V13),
     (14, _V14),
+    (15, _V15),
 )

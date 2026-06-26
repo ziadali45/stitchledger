@@ -11,7 +11,7 @@ from datetime import date
 
 from stitchledger import __version__
 from stitchledger import validate as v
-from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
+from stitchledger.command_types import Arg, Command, Context, bound, num, opt, opt_num, req
 from stitchledger.errors import fail, refuse
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import health_check, metrics_text
@@ -19,7 +19,7 @@ from stitchledger.pipeline_watches import DQ_KINDS, PIPELINE_KINDS, PIPELINE_WAT
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.sql_fragments import declared_sql
-from stitchledger.store import now_iso
+from stitchledger.store import audit_filter, now_iso
 
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
@@ -151,30 +151,65 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     return {"key": key, "value": value}
 
 
-def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
+def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     limit = v.require_range(
         v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
         "limit",
         1,
         500,
     )
-    actor = str(values.get("actor_filter") or "")
-    entity = str(values.get("entity") or "")
-    where = " WHERE (? = '' OR actor = ?) AND (? = '' OR entity = ?)"
+    offset = v.require_range(
+        v.parse_int(0 if values.get("offset") is None else values["offset"], "offset"),
+        "offset",
+        0,
+        1_000_000,
+    )
+    entity_id = (
+        None
+        if values.get("entity_id") is None
+        else v.require_range(
+            v.parse_int(values["entity_id"], "entity_id"), "entity_id", 0, 10**15
+        )
+    )
+    where, params = audit_filter(
+        actor=v.optional_text(values.get("actor_filter"), "actor_filter", max_len=100),
+        entity=v.optional_text(values.get("entity"), "entity", max_len=100),
+        action=v.optional_text(values.get("action"), "action", max_len=100),
+        entity_id=entity_id,
+        since=v.optional_text(values.get("since"), "since", max_len=20),
+        until=v.optional_text(values.get("until"), "until", max_len=20),
+    )
     rows = ctx.db().fetchall(
         declared_sql(
-            "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log",
+            "SELECT id, actor, action, entity, entity_id, detail, created_at,"
+            " prev_hash, entry_hash FROM audit_log",
             where,
-            " ORDER BY id DESC LIMIT ?",
+            " ORDER BY id DESC LIMIT ? OFFSET ?",
         ),
-        (actor, actor, entity, entity, limit),
+        (*params, limit, offset),
     )
     # Real matching count, not the limited page size.
     total = ctx.db().scalar_int(
         declared_sql("SELECT COUNT(*) AS n FROM audit_log", where),
-        (actor, actor, entity, entity),
+        params,
     )
-    return {"total": total, "returned": len(rows), "rows": rows}
+    payload: Payload = {
+        "total": total,
+        "returned": len(rows),
+        "limit": limit,
+        "offset": offset,
+        "rows": rows,
+    }
+    if values.get("verify") is True:
+        # Verification always walks the whole chain in id order:
+        # a filtered page cannot prove its own links, because each
+        # entry chains to a predecessor the filter may have hidden.
+        # A broken chain is a negative answer (exit 1), like health
+        # drift, with the first broken link stated.
+        verification = ctx.db().verify_audit_chain()
+        payload["verification"] = verification
+        return payload, 0 if verification["valid"] else 1
+    return payload, 0
 
 
 def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
@@ -282,7 +317,17 @@ def system_commands() -> list[Command]:
         ),
         admin( "audit list",
             _audit_list,
-            (opt("actor_filter"), opt("entity"), num("limit", 50)),
+            (
+                opt("actor_filter"),
+                opt("entity"),
+                opt("action"),
+                opt_num("entity_id"),
+                opt("since"),
+                opt("until"),
+                num("limit", 50),
+                num("offset", 0),
+                Arg("verify", kind="bool", help="verify the whole hash chain"),
+            ),
             help="recent audit trail rows (admin only)",
         ),
         write( "pipeline run",

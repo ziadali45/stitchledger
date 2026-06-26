@@ -56,6 +56,8 @@ def test_audit_export_oldest_first_and_filtered(factory: Cli, tmp_path: Path) ->
         "entity",
         "entity_id",
         "detail",
+        "prev_hash",
+        "entry_hash",
     ]
     rows = read_csv(target)
     assert rows
