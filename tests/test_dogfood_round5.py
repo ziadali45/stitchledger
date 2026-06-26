@@ -68,7 +68,7 @@ def test_supply_boards_agree_on_seeded_story(factory: Cli) -> None:
     cutoffs = factory.ok("planning booking-cutoffs", as_of="2026-03-25")
     assert cutoffs["cutoff_within_week"] == 1
     milestones = factory.negative("finance lc-milestones", as_of="2026-03-25")
-    assert milestones["overdue_cents"] == 187500
+    assert milestones["overdue_cents_by_currency"] == {"USD": 187500}
 
 
 def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:

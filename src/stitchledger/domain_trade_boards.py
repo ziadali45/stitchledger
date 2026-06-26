@@ -80,7 +80,7 @@ booking_cutoff_board = board_row(
 
 lc_milestone_board = board_row(
     "lc_milestone_board",
-    "SELECT po.code AS po, COUNT(*) AS milestones,"
+    "SELECT po.code AS po, b.currency, COUNT(*) AS milestones,"
     " SUM(m.amount_cents) AS amount_cents,"
     " SUM(CASE WHEN m.due_date < ? THEN m.amount_cents ELSE 0 END)"
     "   AS overdue_cents,"
@@ -88,13 +88,15 @@ lc_milestone_board = board_row(
     " SUM(CASE WHEN m.status = 'claimed' THEN m.amount_cents ELSE 0 END)"
     "   AS claimed_cents"
     " FROM lc_milestones m JOIN purchase_orders po ON po.id = m.po_id"
+    " JOIN buyers b ON b.id = po.buyer_id"
     " WHERE m.status IN ('pending', 'due', 'claimed', 'overdue')"
     " AND m.due_date <= date(?, ?)"
-    " GROUP BY po.code ORDER BY overdue_cents DESC, po.code",
-    "po; milestones; amount_cents; overdue_cents; claimed_cents; earliest_due",
-    "'lc_claims_overdue' if total('overdue_cents') else 'lc_claims_current'",
+    " GROUP BY po.code, b.currency"
+    " ORDER BY b.currency, overdue_cents DESC, po.code",
+    "po; currency; milestones; amount_cents; overdue_cents; claimed_cents; earliest_due",
+    "'lc_claims_overdue' if any_positive('overdue_cents') else 'lc_claims_current'",
     "horizon_days=horizon_days; orders=len(entries);"
-    " overdue_cents=total('overdue_cents')",
+    " overdue_cents_by_currency=totals_by('currency', 'overdue_cents')",
     params=("as_of", "as_of", "horizon_window"),
     board_params="horizon_days:int=30:1..366",
     derive="horizon_window=day_modifier(horizon_days, '+')",
@@ -102,14 +104,16 @@ lc_milestone_board = board_row(
 
     Milestone cash follows documents and shipment events; overdue
     milestones are money earned but not claimed. Amounts group by
-    purchase order so merchandising chases the largest claim first.
+    purchase order in its buyer currency, largest claim first
+    within each currency, and the overdue total states per-currency
+    sums; the verdict is presence-based.
     """,
 )
 
 
 penalty_exposure_board = board_row(
     "penalty_exposure_board",
-    declared_sql("SELECT po.code AS po,"
+    declared_sql("SELECT po.code AS po, b.currency,"
     " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
     "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
     "   AS accrued_cents,"
@@ -123,16 +127,18 @@ penalty_exposure_board = board_row(
     "   AS debit_outstanding_cents,"
     " COALESCE((SELECT COUNT(*) FROM debit_notes d"
     "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes", rt.ORDER_FROM,
+    " JOIN buyers b ON b.id = po.buyer_id"
     " WHERE EXISTS (SELECT 1 FROM penalty_accruals a WHERE a.po_id = po.id)"
     "    OR EXISTS (SELECT 1 FROM debit_notes d WHERE d.po_id = po.id)"
-    " ORDER BY accrued_cents + debit_outstanding_cents DESC, po.code"),
-    "po; accrued_cents; waived_cents; max_days_late;"
+    " ORDER BY b.currency,"
+    "   accrued_cents + debit_outstanding_cents DESC, po.code"),
+    "po; currency; accrued_cents; waived_cents; max_days_late;"
     " debit_outstanding_cents; disputed_notes;"
     " total_exposure_cents=accrued_cents + debit_outstanding_cents",
-    "'penalty_exposure_open' if total('total_exposure_cents')"
+    "'penalty_exposure_open' if any_positive('total_exposure_cents')"
     " else 'penalty_exposure_clear'",
     "orders=len(entries);"
-    " total_exposure_cents=total('total_exposure_cents')",
+    " total_exposure_cents_by_currency=totals_by('currency', 'total_exposure_cents')",
     doc="""Late-delivery penalty accruals and debit notes outstanding by order.
 
     Accruals estimate exposure week by week; debit notes convert it
@@ -140,5 +146,7 @@ penalty_exposure_board = board_row(
     still-accrued amounts to unpaid debit-note balances; invoiced
     accruals are excluded because the debit note already carries
     them, and waived amounts stay visible but out of the total.
+    Each order states its buyer currency and the board total groups
+    by it; the verdict is presence-based.
     """,
 )

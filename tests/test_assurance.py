@@ -65,10 +65,10 @@ def test_cash_forecast_buckets_overdue_first(factory: Cli, invoice_made: Cli) ->
     milestone(factory, "LC-1", 3000, due="2026-03-01")  # 187500, overdue
     cash_forecast_result = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
     assert cash_forecast_result["verdict"] == "overdue_receivables"
-    assert cash_forecast_result["overdue_cents"] == 187500
-    assert cash_forecast_result["forecast_total_cents"] == 812500
-    assert cash_forecast_result["forecast_total_usd"] == "8125.00"
-    assert cash_forecast_result["beyond_horizon_cents"] == 0
+    assert cash_forecast_result["overdue_cents_by_currency"] == {"USD": 187500}
+    assert cash_forecast_result["forecast_total_cents_by_currency"] == {"USD": 812500}
+    assert cash_forecast_result["forecast_total_amount_by_currency"] == {"USD": "8125.00"}
+    assert cash_forecast_result["beyond_horizon_cents_by_currency"] == {"USD": 0}
     first = cash_forecast_result["rows"][0]
     assert first["week_start"] == "2026-03-16"
     assert first["lc_cents"] == 187500
@@ -82,7 +82,7 @@ def test_cash_forecast_buckets_overdue_first(factory: Cli, invoice_made: Cli) ->
 def test_cash_forecast_beyond_horizon(factory: Cli, invoice_made: Cli) -> None:
     cash_forecast_result = factory.ok("finance cash-forecast", as_of="2026-03-20", weeks=2)
     assert cash_forecast_result["verdict"] == "scheduled"
-    assert cash_forecast_result["forecast_total_cents"] == 0
-    assert cash_forecast_result["beyond_horizon_cents"] == 625000
-    assert cash_forecast_result["collection_share_pct"] == "0.00"
+    assert cash_forecast_result["forecast_total_cents_by_currency"] == {"USD": 0}
+    assert cash_forecast_result["beyond_horizon_cents_by_currency"] == {"USD": 625000}
+    assert cash_forecast_result["collection_share_pct_by_currency"] == {"USD": "0.00"}
     assert len(cash_forecast_result["rows"]) == 2

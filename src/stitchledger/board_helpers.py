@@ -105,6 +105,50 @@ def _total(entries: list[Payload]) -> Callable[[str], int | Decimal]:
     return total
 
 
+def _totals_by(
+    entries: list[Payload],
+    field: str,
+    summed: str,
+    where_field: str | None = None,
+    where_values: tuple[object, ...] = (),
+) -> dict[str, int | Decimal]:
+    """Sum one field grouped by another, optionally over a subset.
+
+    Cross-currency money totals state per-currency sums, never one
+    mixed total. A filtered total still names every group present on
+    the board, zero-filled, so a stage or horizon with no money in a
+    currency reads as zero there rather than vanishing.
+    """
+    chosen = [
+        entry
+        for entry in entries
+        if where_field is None or entry.get(where_field) in where_values
+    ]
+    return {
+        value: _total([e for e in chosen if str(e[field]) == value])(summed)
+        for value in sorted({str(e[field]) for e in entries})
+    }
+
+
+def _amounts_by(totals: dict[str, int]) -> dict[str, str]:
+    """Formatted amount per group for a per-currency cents total."""
+    return {value: v.format_money(cents) for value, cents in totals.items()}
+
+
+def _share_pct_by(part: dict[str, int], extra: dict[str, int]) -> dict[str, str]:
+    """Share of part in part plus extra, per group, exact percent text.
+
+    A group with nothing in either side is fully inside by default,
+    matching the single-total share this replaces.
+    """
+    return {
+        value: v.percent_text(
+            part.get(value, 0), part.get(value, 0) + extra.get(value, 0), zero="100.00"
+        )
+        for value in sorted(set(part) | set(extra))
+    }
+
+
 def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
     """Aggregates over shaped entries for verdict and count rules."""
     return {"entries": entries,
@@ -134,12 +178,18 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "counts_by": lambda field: { value: sum(1 for entry in entries if entry.get(field) == value)
             for value in dict.fromkeys(entry[field] for entry in entries)
         },
-        # Sum one field grouped by another: cross-currency money
-        # totals state per-currency sums, never one mixed total.
-        "totals_by": lambda field, summed: {
-            value: _total([e for e in entries if e.get(field) == value])(summed)
-            for value in sorted({str(e[field]) for e in entries})
-        },
+        "totals_by": lambda field, summed: _totals_by(entries, field, summed),
+        "totals_by_where": lambda field, summed, where_field, where_values: _totals_by(
+            entries, field, summed, where_field, tuple(where_values)
+        ),
+        # Presence, not magnitude: a verdict over mixed-currency
+        # amounts may ask whether any is positive, never how much
+        # they add to across currencies.
+        "any_positive": lambda field: any(
+            Decimal(str(entry.get(field) or 0)) > 0 for entry in entries
+        ),
+        "amounts_by": _amounts_by,
+        "share_pct_by": _share_pct_by,
     }
 
 

@@ -50,10 +50,10 @@ def test_invoice_ageing_buckets(factory: Cli) -> None:
     factory.ok("invoice pay", key="INV-OLD", amount="50.00")
     ageing = factory.ok("invoice ageing", as_of="2026-05-01")
     buckets = {row["bucket"]: row for row in ageing["rows"]}
-    assert buckets["current"]["outstanding_cents"] == 10000
-    assert buckets["61_90"]["outstanding_cents"] == 15000
+    assert buckets["current"]["outstanding_cents_by_currency"] == {"USD": 10000}
+    assert buckets["61_90"]["outstanding_cents_by_currency"] == {"USD": 15000}
     assert buckets["over_90"]["invoices"] == 0
-    assert ageing["total_outstanding_cents"] == 25000
+    assert ageing["total_outstanding_cents_by_currency"] == {"USD": 25000}
 
 
 def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
@@ -64,7 +64,7 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
     assert exposure["open_order_value_cents"] == 625000
     assert exposure["outstanding_invoice_cents"] == 75000
     assert exposure["total_exposure_cents"] == 700000
-    assert exposure["total_exposure_usd"] == "7000.00"
+    assert exposure["total_exposure_amount"] == "7000.00"
 
 
 def test_shipment_blocked_without_accepted_final_audit(factory: Cli, packed: Cli) -> None:
@@ -249,8 +249,8 @@ def test_invoice_dunning_stages_oldest_first(factory: Cli) -> None:
     payload = factory.negative("invoice dunning", as_of="2026-05-01")
     assert payload["verdict"] == "shipment_hold_recommended"
     assert payload["open_invoices"] == 2
-    assert payload["total_outstanding_cents"] == 25000
-    assert payload["overdue_outstanding_cents"] == 15000
+    assert payload["total_outstanding_cents_by_currency"] == {"USD": 25000}
+    assert payload["overdue_outstanding_cents_by_currency"] == {"USD": 15000}
     assert payload["stage_counts"] == {
         "current": 1,
         "reminder": 0,
@@ -262,7 +262,7 @@ def test_invoice_dunning_stages_oldest_first(factory: Cli) -> None:
     assert oldest["invoice"] == "INV-OLD"
     assert oldest["days_overdue"] == 89
     assert oldest["outstanding_cents"] == 15000
-    assert oldest["outstanding_usd"] == "150.00"
+    assert oldest["outstanding_amount"] == "150.00"
     assert oldest["stage"] == "hold_shipment"
     assert current["invoice"] == "INV-CUR"
     assert current["stage"] == "current"
@@ -289,7 +289,7 @@ def test_invoice_dunning_current_and_threshold_refusal(factory: Cli) -> None:
     make_invoice(factory, "INV-CUR", "100.00")
     payload = factory.ok("invoice dunning", as_of="2026-05-01")
     assert payload["verdict"] == "collections_current"
-    assert payload["overdue_outstanding_cents"] == 0
+    assert payload["overdue_outstanding_cents_by_currency"] == {"USD": 0}
     factory.refused( "invoice dunning",
         as_of="2026-05-01",
         escalation_days=60,

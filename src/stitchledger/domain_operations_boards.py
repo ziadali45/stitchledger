@@ -15,37 +15,47 @@ cash_gap_board = board_row(
     "cash_gap_board",
     "WITH RECURSIVE slots(slot) AS ("
     " SELECT 0 UNION ALL SELECT slot + 1 FROM slots WHERE slot + 1 < ?),"
-    " cash AS (SELECT MAX(0, CAST((julianday(due_date) - julianday(?)) / 7"
-    "     AS INTEGER)) AS slot,"
-    "   SUM(amount_cents - paid_cents) AS cash_due_cents,"
-    "   COUNT(*) AS invoices_due FROM invoices"
-    "  WHERE status IN ('issued', 'part_paid', 'overdue')"
-    "  AND due_date < date(?, ?) GROUP BY slot),"
-    " shipping AS (SELECT MAX(0, CAST((julianday(ship_date) - julianday(?)) / 7"
-    "     AS INTEGER)) AS slot,"
-    "   SUM(quantity * unit_price_cents) AS shipping_value_cents,"
-    "   COUNT(*) AS orders_shipping FROM purchase_orders"
-    "  WHERE status IN ('confirmed', 'in_production')"
-    "  AND ship_date < date(?, ?) GROUP BY slot)"
-    " SELECT slots.slot AS slot,"
+    " cash AS (SELECT MAX(0, CAST((julianday(i.due_date) - julianday(?)) / 7"
+    "     AS INTEGER)) AS slot, b.currency,"
+    "   SUM(i.amount_cents - i.paid_cents) AS cash_due_cents,"
+    "   COUNT(*) AS invoices_due FROM invoices i"
+    "  JOIN buyers b ON b.id = i.buyer_id"
+    "  WHERE i.status IN ('issued', 'part_paid', 'overdue')"
+    "  AND i.due_date < date(?, ?) GROUP BY slot, b.currency),"
+    " shipping AS (SELECT MAX(0, CAST((julianday(po.ship_date) - julianday(?)) / 7"
+    "     AS INTEGER)) AS slot, b.currency,"
+    "   SUM(po.quantity * po.unit_price_cents) AS shipping_value_cents,"
+    "   COUNT(*) AS orders_shipping FROM purchase_orders po"
+    "  JOIN buyers b ON b.id = po.buyer_id"
+    "  WHERE po.status IN ('confirmed', 'in_production')"
+    "  AND po.ship_date < date(?, ?) GROUP BY slot, b.currency),"
+    " currencies AS (SELECT currency FROM cash"
+    "  UNION SELECT currency FROM shipping)"
+    " SELECT slots.slot AS slot, currencies.currency,"
     " COALESCE(cash.cash_due_cents, 0) AS cash_due_cents,"
     " COALESCE(cash.invoices_due, 0) AS invoices_due,"
     " COALESCE(shipping.shipping_value_cents, 0) AS shipping_value_cents,"
     " COALESCE(shipping.orders_shipping, 0) AS orders_shipping,"
     " SUM(COALESCE(cash.cash_due_cents, 0)"
     "   - COALESCE(shipping.shipping_value_cents, 0))"
-    "   OVER (ORDER BY slots.slot ROWS UNBOUNDED PRECEDING)"
+    "   OVER (PARTITION BY currencies.currency"
+    "     ORDER BY slots.slot ROWS UNBOUNDED PRECEDING)"
     "   AS cumulative_cents"
-    " FROM slots LEFT JOIN cash ON cash.slot = slots.slot"
+    " FROM slots CROSS JOIN currencies"
+    " LEFT JOIN cash ON cash.slot = slots.slot"
+    "   AND cash.currency = currencies.currency"
     " LEFT JOIN shipping ON shipping.slot = slots.slot"
-    " ORDER BY slots.slot",
-    "week_start=date_plus(slot * 7); cash_due_cents; invoices_due;"
+    "   AND shipping.currency = currencies.currency"
+    " ORDER BY slots.slot, currencies.currency",
+    "week_start=date_plus(slot * 7); currency; cash_due_cents; invoices_due;"
     " shipping_value_cents; orders_shipping; cumulative_cents;"
     " state='gap' if cumulative_cents < 0 else 'funded'",
     "'funding_gap' if n_state('gap') else 'funded_horizon'",
-    "weeks=weeks; total_cash_due_cents=total('cash_due_cents');"
-    " total_shipping_value_cents=total('shipping_value_cents');"
-    " gap_weeks=n_state('gap')",
+    "weeks=weeks;"
+    " total_cash_due_cents_by_currency=totals_by('currency', 'cash_due_cents');"
+    " total_shipping_value_cents_by_currency="
+    "   totals_by('currency', 'shipping_value_cents');"
+    " gap_currency_weeks=n_state('gap')",
     params=( "weeks", "as_of",
         "as_of",
         "horizon_modifier",
@@ -59,8 +69,11 @@ cash_gap_board = board_row(
 
     Outstanding invoice balance lands in its due week; open order
     value lands in its ship week as the work that must be funded
-    before it can invoice. A week whose shipping value exceeds cash
-    due by more than the cumulative surplus is a funding gap week.
+    before it can invoice. Rows, cumulative and totals group by
+    buyer currency, so cash due in one currency never funds
+    shipping value in another at an unstated exchange rate. A
+    currency-week whose shipping value exceeds cash due by more
+    than that currency's cumulative surplus is a funding gap.
     """,
 )
 
