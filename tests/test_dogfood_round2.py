@@ -105,8 +105,8 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
     lc_milestone(factory)
     factory.ok("lc-milestone transition", key="LC-1", to="due")
     forecast = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
-    assert forecast["forecast_total_cents"] == 812500
-    assert forecast["overdue_cents"] == 187500
+    assert forecast["forecast_total_cents_by_currency"] == {"USD": 812500}
+    assert forecast["overdue_cents_by_currency"] == {"USD": 187500}
     factory.ok("lc-milestone claim", key="LC-1")
     documents = factory.ok("shipment documents", key="SHP-1")
     assert documents["verdict"] == "complete"

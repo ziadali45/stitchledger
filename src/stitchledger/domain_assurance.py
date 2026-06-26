@@ -91,14 +91,20 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
     )
 
 
-# Money already owed, one row per item with its ISO-week Monday.
+# Money already owed, one row per item with its ISO-week Monday and
+# the buyer currency its cents are denominated in (invoice buyer, or
+# the LC order's buyer).
 _CASH_ITEMS = (
-    "SELECT due_date, amount_cents - paid_cents AS amount, 'invoice' AS kind"
-    " FROM invoices WHERE status IN ('issued', 'part_paid', 'overdue')"
-    " AND amount_cents > paid_cents"
+    "SELECT i.due_date, i.amount_cents - i.paid_cents AS amount,"
+    " 'invoice' AS kind, b.currency"
+    " FROM invoices i JOIN buyers b ON b.id = i.buyer_id"
+    " WHERE i.status IN ('issued', 'part_paid', 'overdue')"
+    " AND i.amount_cents > i.paid_cents"
     " UNION ALL"
-    " SELECT due_date, amount_cents, 'lc' FROM lc_milestones"
-    " WHERE status IN ('pending', 'due', 'overdue')"
+    " SELECT m.due_date, m.amount_cents, 'lc', b.currency"
+    " FROM lc_milestones m JOIN purchase_orders po ON po.id = m.po_id"
+    " JOIN buyers b ON b.id = po.buyer_id"
+    " WHERE m.status IN ('pending', 'due', 'overdue')"
 )
 _WEEK_OF = ( "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) + 6) % 7)"
     " || ' days')"
@@ -106,23 +112,27 @@ _WEEK_OF = ( "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) 
 
 
 def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
-    """Derive the cash-forecast window and overdue totals."""
+    """Derive the cash-forecast window and per-currency edge totals."""
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
-    totals = session.fetch_aggregate(declared_sql("WITH items AS (", _CASH_ITEMS, ")",
-        " SELECT",
+    edge_rows = session.fetchall(declared_sql("WITH items AS (", _CASH_ITEMS, ")",
+        " SELECT currency,",
         "  COALESCE(SUM(CASE WHEN ", _WEEK_OF, " < ? THEN amount END), 0)",
         "    AS overdue_cents,",
         "  COALESCE(SUM(CASE WHEN ", _WEEK_OF, " >= ? THEN amount END), 0)",
         "    AS beyond_cents",
-        " FROM items"),
+        " FROM items GROUP BY currency ORDER BY currency"),
         (monday.isoformat(), horizon_end.isoformat()),
     )
+    overdue = {str(row["currency"]): row_int(row, "overdue_cents") for row in edge_rows}
+    beyond = {str(row["currency"]): row_int(row, "beyond_cents") for row in edge_rows}
     return {"week_count": week_count, "monday": monday.isoformat(),
         "horizon_end": horizon_end.isoformat(),
-        "overdue_cents": row_int(totals, "overdue_cents"),
-        "beyond_cents": row_int(totals, "beyond_cents"),
+        "overdue_cents_by_currency": overdue,
+        "beyond_cents_by_currency": beyond,
+        # Presence, not mixed magnitude, decides the verdict.
+        "overdue_present": any(cents > 0 for cents in overdue.values()),
     }
 
 
@@ -132,39 +142,45 @@ cash_forecast = board_row(
     " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots",
     " WHERE week_start < date(?, '-7 days')),",
     " items AS (", _CASH_ITEMS, "),",
+    " currencies AS (SELECT DISTINCT currency FROM items),",
     " grouped AS (",
-    "  SELECT MAX(", _WEEK_OF, ", ?) AS week_start,",
+    "  SELECT MAX(", _WEEK_OF, ", ?) AS week_start, currency,",
     "   SUM(CASE WHEN kind = 'invoice' THEN amount ELSE 0 END) AS invoices_cents,",
     "   SUM(CASE WHEN kind = 'lc' THEN amount ELSE 0 END) AS lc_cents,",
     "   COUNT(*) AS items",
     "  FROM items",
     "  WHERE ", _WEEK_OF, " < ?",
-    "  GROUP BY 1)",
-    " SELECT s.week_start,",
+    "  GROUP BY 1, currency)",
+    " SELECT s.week_start, c.currency,",
     "  COALESCE(g.invoices_cents, 0) AS invoices_cents,",
     "  COALESCE(g.lc_cents, 0) AS lc_cents,",
     "  COALESCE(g.items, 0) AS items,",
     "  SUM(COALESCE(g.invoices_cents, 0) + COALESCE(g.lc_cents, 0))",
-    "    OVER (ORDER BY s.week_start) AS cumulative_cents",
-    " FROM slots s LEFT JOIN grouped g ON g.week_start = s.week_start",
-    " ORDER BY s.week_start"),
-    "week_start; invoices_cents; lc_cents;"
+    "    OVER (PARTITION BY c.currency ORDER BY s.week_start) AS cumulative_cents",
+    " FROM slots s CROSS JOIN currencies c"
+    " LEFT JOIN grouped g ON g.week_start = s.week_start AND g.currency = c.currency",
+    " ORDER BY s.week_start, c.currency"),
+    "week_start; currency; invoices_cents; lc_cents;"
     " total_cents=invoices_cents + lc_cents; cumulative_cents; items",
-    "'overdue_receivables' if overdue_cents else 'scheduled'",
-    "weeks=week_count; overdue_cents=overdue_cents;"
-    " beyond_horizon_cents=beyond_cents;"
-    " forecast_total_cents=total('total_cents');"
-    " forecast_total_usd=v.format_money(total('total_cents'));"
-    " collection_share_pct=pct_text(total('total_cents'),"
-    "   total('total_cents') + beyond_cents)"
-    "   if total('total_cents') + beyond_cents else '100.00'",
+    "'overdue_receivables' if overdue_present else 'scheduled'",
+    "weeks=week_count; overdue_cents_by_currency=overdue_cents_by_currency;"
+    " beyond_horizon_cents_by_currency=beyond_cents_by_currency;"
+    " forecast_total_cents_by_currency=totals_by('currency', 'total_cents');"
+    " forecast_total_amount_by_currency=amounts_by("
+    "   totals_by('currency', 'total_cents'));"
+    " collection_share_pct_by_currency=share_pct_by("
+    "   totals_by('currency', 'total_cents'), beyond_cents_by_currency)",
     params=("monday", "horizon_end", "monday", "horizon_end"),
     board_params="weeks:int=8",
     derive_fn=_cash_forecast_derived,
-    doc="""Invoice balances and LC milestones due per ISO week.
+    doc="""Invoice balances and LC milestones due per ISO week and currency.
 
     Overdue amounts are pulled into the first week so they cannot
     hide behind a future date, and named separately in the counts;
     amounts beyond the horizon are named, never silently dropped.
+    Rows and totals group by buyer currency, with the cumulative
+    running inside each currency: cents in different currencies
+    never add into one forecast figure, and a currency whose money
+    all sits beyond the horizon still states its zero weeks.
     """,
 )

@@ -126,7 +126,7 @@ def test_lc_milestone_board_overdue_claim(factory: Cli) -> None:
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     milestone_board = factory.negative("finance lc-milestones", as_of="2026-03-25")
     assert milestone_board["verdict"] == "lc_claims_overdue"
-    assert milestone_board["overdue_cents"] == 187500
+    assert milestone_board["overdue_cents_by_currency"] == {"USD": 187500}
     (order_entry,) = milestone_board["rows"]
     assert order_entry["po"] == "PO-1"
     assert order_entry["milestones"] == 1
@@ -141,7 +141,7 @@ def test_penalty_exposure_board_outstanding(factory: Cli) -> None:
     factory.debit_note()
     exposure_board = factory.negative("finance penalty-exposure", as_of="2026-04-20")
     assert exposure_board["verdict"] == "penalty_exposure_open"
-    assert exposure_board["total_exposure_cents"] == 12500
+    assert exposure_board["total_exposure_cents_by_currency"] == {"USD": 12500}
     (exposure_entry,) = exposure_board["rows"]
     assert exposure_entry["po"] == "PO-1"
     assert exposure_entry["max_days_late"] == 14
