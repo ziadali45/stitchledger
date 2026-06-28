@@ -217,7 +217,11 @@ def _bundle_import(ctx: Context, values: dict[str, object]) -> tuple[Payload, in
 
 
 def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    result = check_bundle(load_bundle(Path(v.require_text(values["path"], "path", max_len=500))))
+    # A true simulation against the live database, staged in a
+    # transaction that rolls back: the exit code mirrors the import
+    # it predicts, and nothing (rows, audit, bundle_imports) lands.
+    path = Path(v.require_text(values["path"], "path", max_len=500))
+    result = check_bundle(ctx.db(), load_bundle(path))
     return result, 0 if result["valid"] else 1
 
 
