@@ -119,11 +119,15 @@ def restamp(data: dict) -> None:
 def test_bundle_export_check_and_schema(factory: Cli, tmp_path: Path) -> None:
     path = export(factory, tmp_path)
     bundle_export_code, bundle_export_payload, _ = factory.run("bundle check", path=str(path))
-    # The seeded admin actor is privileged, so check predicts its refusal.
+    # Simulation against the source database predicts the privileged
+    # actor refusal plus a duplicate refusal for every seeded row.
     assert bundle_export_code == 1
     assert bundle_export_payload["valid"] is False
+    assert bundle_export_payload["simulated"] is True
+    assert bundle_export_payload["predicted_applied"] == 0
     codes = [row["code"] for row in bundle_export_payload["predicted_refusals"]]
-    assert codes == ["bundle_privileged_actor"]
+    assert codes[0] == "bundle_privileged_actor"
+    assert set(codes[1:]) == {"integrity_error"}
     assert bundle_export_payload["tables"]["styles"] == 1
     schema = factory.ok("bundle schema")
     assert schema["format"] == "stitchledger.bundle"

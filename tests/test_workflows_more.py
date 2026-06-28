@@ -135,7 +135,7 @@ def test_export_overwrites_atomically(factory: Cli, tmp_path: Path) -> None:
     exported = factory.ok("bundle export", path=str(path))
     assert exported["rows"] >= 10
     assert "stale contents" not in path.read_text(encoding="utf-8")
-    check = factory.negative("bundle check", path=str(path))  # privileged actor prediction only
+    check = factory.negative("bundle check", path=str(path))  # simulation predicts refusals, applies nothing
     assert check["tables"]["buyers"] == 1
 
 
