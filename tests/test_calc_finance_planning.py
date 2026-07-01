@@ -2,228 +2,80 @@
 
 from __future__ import annotations
 
-import pytest
-from tests.conftest import refused_call
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 from stitchledger.engine import run_calc
 
-CASES: list[tuple[str, dict[str, str], dict[str, object]]] = [
-    (
-        "garment-cost",
-        {
-            "consumption_m": "1.2",
-            "fabric_price_cents_per_m": "200",
-            "wastage_bp": "300",
-            "trims_cents": "10",
-            "smv_minutes": "12.5",
-            "labour_rate_cents_per_minute": "8",
-            "overhead_bp": "1000",
-        },
-        {"total_cost_cents": 393, "total_cost_usd": "3.93", "fabric_share_pct": "62.91"},
-    ),
-    (
-        "cmt-vs-fob",
-        {"quantity": "1000", "cmt_cents": "150", "fob_price_cents": "625", "fob_cost_cents": "393"},
-        {
-            "cmt_revenue_cents": 150000,
-            "fob_margin_cents": 232000,
-            "fob_margin_pct": "37.12",
-            "better": "fob",
-        },
-    ),
-    (
-        "margin",
-        {"price_cents": "625", "cost_cents": "393"},
-        {"margin_cents": 232, "margin_pct": "37.12", "markup_pct": "59.03"},
-    ),
-    (
-        "target-price",
-        {"cost_cents": "400", "target_margin_bp": "2000"},
-        {"price_cents": 500, "price_usd": "5.00"},
-    ),
-    (
-        "break-even",
-        {"fixed_cost_cents": "100000", "price_cents": "625", "variable_cost_cents": "425"},
-        {"break_even_pieces": 500, "contribution_cents": 200},
-    ),
-    (
-        "cost-per-minute",
-        {"monthly_cost_cents": "1200000", "earned_minutes_month": "150000"},
-        {"cents_per_minute": "8.0000", "usd_per_minute": "0.0800"},
-    ),
-    (
-        "late-penalty",
-        {
-            "order_value_cents": "625000",
-            "weeks_late": "2",
-            "penalty_bp_per_week": "100",
-            "cap_bp": "500",
-        },
-        {"penalty_cents": 12500, "penalty_usd": "125.00", "capped": False},
-    ),
-    (
-        "invoice-discount",
-        {"amount_cents": "625000", "discount_bp": "200", "days_early": "20"},
-        {"discount_cents": 12500, "pay_now_cents": 612500, "annualised_rate_pct": "37.24"},
-    ),
-    (
-        "lc-charges",
-        {"amount_cents": "625000", "charge_bp": "50", "fixed_fee_cents": "2500"},
-        {
-            "percentage_charge_cents": 3125,
-            "total_charges_cents": 5625,
-            "net_received_cents": 619375,
-        },
-    ),
-    (
-        "currency-convert",
-        {"amount_cents": "625000", "rate": "0.92"},
-        {"converted_cents": 575000, "rounding_cents": "0.0000"},
-    ),
-    (
-        "cost-variance",
-        {
-            "standard_qty": "1200",
-            "actual_qty": "1236",
-            "standard_price_cents": "200",
-            "actual_price_cents": "210",
-        },
-        {
-            "price_variance_cents": 12360,
-            "usage_variance_cents": 7200,
-            "total_variance_cents": 19560,
-            "verdict": "adverse",
-        },
-    ),
-    (
-        "working-capital",
-        {
-            "fabric_paid_days_before_shipment": "45",
-            "buyer_terms_days": "45",
-            "order_value_cents": "625000",
-            "annual_rate_bp": "1200",
-        },
-        {"cash_cycle_days": 90, "finance_cost_cents": 18494, "finance_cost_pct": "2.96"},
-    ),
-    (
-        "milestone-split",
-        {"order_value_cents": "625001", "deposit_bp": "3000", "production_bp": "4000"},
-        {"deposit_cents": 187500, "production_cents": 250000, "shipment_cents": 187501},
-    ),
-    (
-        "overhead-absorption",
-        {"monthly_overhead_cents": "500000", "planned_pieces": "10000", "actual_pieces": "8000"},
-        {"planned_cents_each": 50, "actual_cents_each": 63, "under_absorbed_cents": 100000},
-    ),
-    (
-        "capacity-load",
-        {"booked_minutes": "9000", "available_minutes": "12000"},
-        {"load_pct": "75.00", "free_minutes": "3000.00", "verdict": "available"},
-    ),
-    (
-        "production-days",
-        {
-            "quantity": "5760",
-            "smv_minutes": "12.5",
-            "operators": "25",
-            "shift_minutes": "480",
-            "efficiency_bp": "6000",
-        },
-        {"daily_output": "576.00", "production_days": "10.00", "whole_days": 10},
-    ),
-    (
-        "lead-time",
-        {
-            "fabric_days": "45",
-            "trim_days": "40",
-            "production_days": "25",
-            "finishing_days": "7",
-            "transit_days": "30",
-            "overlap_days": "10",
-        },
-        {"critical_path_days": 97, "material_days": 45},
-    ),
-    (
-        "carton-count",
-        {"quantity": "1000", "pieces_per_carton": "24", "carton_weight_kg": "12"},
-        {"cartons": 42, "last_carton_pieces": 16, "gross_weight_kg": "504.00"},
-    ),
-    (
-        "carton-volume",
-        {
-            "length_cm": "60",
-            "width_cm": "40",
-            "height_cm": "40",
-            "cartons": "42",
-            "actual_weight_kg": "504",
-        },
-        {"cbm_each": "0.0960", "total_cbm": "4.0320", "chargeable_weight_kg": "806.40"},
-    ),
-    (
-        "container-fill",
-        {"total_cbm": "33.85"},
-        {"containers": 1, "fill_pct": "50.00", "spare_cbm": "33.85"},
-    ),
-    (
-        "ratio-allocation",
-        {"total": "1000", "weight_a": "1", "weight_b": "2", "weight_c": "1"},
-        {"a": 250, "b": 500, "c": 250, "total": 1000},
-    ),
-    (
-        "safety-stock",
-        {"daily_demand_sd": "20", "lead_time_days": "9"},
-        {"safety_stock_units": 99, "exact_units": "99.00"},
-    ),
-    (
-        "reorder-point",
-        {"daily_usage": "100", "lead_time_days": "7", "safety_stock": "200"},
-        {"reorder_point": "900.00", "lead_time_demand": "700.00"},
-    ),
-    (
-        "eoq",
-        {
-            "annual_demand": "12000",
-            "order_cost_cents": "5000",
-            "holding_cost_cents_per_unit_year": "120",
-        },
-        {"eoq_units": 1000, "orders_per_year": "12.00"},
-    ),
-    (
-        "learning-curve",
-        {"first_unit_minutes": "20", "cumulative_units": "8", "learning_rate_pct": "85"},
-        {"unit_minutes": "12.2825", "improvement_pct": "38.59"},
-    ),
-    (
-        "absenteeism-cover",
-        {"operators_required": "25", "absence_bp": "800"},
-        {"roster_operators": 28, "floaters": 3},
-    ),
-    (
-        "forecast",
-        {"period_1": "100", "period_2": "120", "period_3": "140"},
-        {"weighted_forecast": "126.67", "simple_average": "120.00", "trend_units": "40.00"},
-    ),
-    (
-        "seasonality",
-        {"month_demand": "1500", "average_month_demand": "1000"},
-        {"seasonality_index": "1.5000", "verdict": "peak"},
-    ),
-    (
-        "slack",
-        {"remaining_work_days": "20", "available_days": "25"},
-        {"slack_days": 5, "verdict": "on_track", "buffer_pct": "20.00"},
-    ),
-]
+FINANCE_CASES = calc_rows(
+    "garment-cost|consumption_m,fabric_price_cents_per_m,wastage_bp,trims_cents,smv_minutes,"
+    "labour_rate_cents_per_minute,overhead_bp",
+    "1.2;200;300;10;12.5;8;1000|total_cost_cents=393;total_cost_usd=3.93;fabric_share_pct=62.91",
+    "cmt-vs-fob|quantity,cmt_cents,fob_price_cents,fob_cost_cents",
+    "1000;150;625;393|cmt_revenue_cents=150000;fob_margin_cents=232000;fob_margin_pct=37.12;"
+    "better=fob",
+    "margin|price_cents,cost_cents",
+    "625;393|margin_cents=232;margin_pct=37.12;markup_pct=59.03",
+    "target-price|cost_cents,target_margin_bp",
+    "400;2000|price_cents=500;price_usd=5.00",
+    "break-even|fixed_cost_cents,price_cents,variable_cost_cents",
+    "100000;625;425|break_even_pieces=500;contribution_cents=200",
+    "cost-per-minute|monthly_cost_cents,earned_minutes_month",
+    "1200000;150000|cents_per_minute=8.0000;usd_per_minute=0.0800",
+    "late-penalty|order_value_cents,weeks_late,penalty_bp_per_week,cap_bp",
+    "625000;2;100;500|penalty_cents=12500;penalty_usd=125.00;capped=False",
+    "invoice-discount|amount_cents,discount_bp,days_early",
+    "625000;200;20|discount_cents=12500;pay_now_cents=612500;annualised_rate_pct=37.24",
+    "lc-charges|amount_cents,charge_bp,fixed_fee_cents",
+    "625000;50;2500|percentage_charge_cents=3125;total_charges_cents=5625;"
+    "net_received_cents=619375",
+    "currency-convert|amount_cents,rate",
+    "625000;0.92|converted_cents=575000;rounding_cents=0.0000",
+    "cost-variance|standard_qty,actual_qty,standard_price_cents,actual_price_cents",
+    "1200;1236;200;210|price_variance_cents=12360;usage_variance_cents=7200;"
+    "total_variance_cents=19560;verdict=adverse",
+    "working-capital|fabric_paid_days_before_shipment,buyer_terms_days,order_value_cents,"
+    "annual_rate_bp",
+    "45;45;625000;1200|cash_cycle_days=90;finance_cost_cents=18494;finance_cost_pct=2.96",
+    "milestone-split|order_value_cents,deposit_bp,production_bp",
+    "625001;3000;4000|deposit_cents=187500;production_cents=250000;shipment_cents=187501",
+    "overhead-absorption|monthly_overhead_cents,planned_pieces,actual_pieces",
+    "500000;10000;8000|planned_cents_each=50;actual_cents_each=63;under_absorbed_cents=100000",
+    "capacity-load|booked_minutes,available_minutes",
+    "9000;12000|load_pct=75.00;free_minutes=3000.00;verdict=available",
+    "production-days|quantity,smv_minutes,operators,shift_minutes,efficiency_bp",
+    "5760;12.5;25;480;6000|daily_output=576.00;production_days=10.00;whole_days=10",
+    "lead-time|fabric_days,trim_days,production_days,finishing_days,transit_days,overlap_days",
+    "45;40;25;7;30;10|critical_path_days=97;material_days=45",
+    "carton-count|quantity,pieces_per_carton,carton_weight_kg",
+    "1000;24;12|cartons=42;last_carton_pieces=16;gross_weight_kg=504.00",
+    "carton-volume|length_cm,width_cm,height_cm,cartons,actual_weight_kg",
+    "60;40;40;42;504|cbm_each=0.0960;total_cbm=4.0320;chargeable_weight_kg=806.40",
+    "container-fill|total_cbm",
+    "33.85|containers=1;fill_pct=50.00;spare_cbm=33.85",
+    "ratio-allocation|total,weight_a,weight_b,weight_c",
+    "1000;1;2;1|a=250;b=500;c=250;total=1000",
+    "safety-stock|daily_demand_sd,lead_time_days",
+    "20;9|safety_stock_units=99;exact_units=99.00",
+    "reorder-point|daily_usage,lead_time_days,safety_stock",
+    "100;7;200|reorder_point=900.00;lead_time_demand=700.00",
+    "eoq|annual_demand,order_cost_cents,holding_cost_cents_per_unit_year",
+    "12000;5000;120|eoq_units=1000;orders_per_year=12.00",
+    "learning-curve|first_unit_minutes,cumulative_units,learning_rate_pct",
+    "20;8;85|unit_minutes=12.2825;improvement_pct=38.59",
+    "absenteeism-cover|operators_required,absence_bp",
+    "25;800|roster_operators=28;floaters=3",
+    "forecast|period_1,period_2,period_3",
+    "100;120;140|weighted_forecast=126.67;simple_average=120.00;trend_units=40.00",
+    "seasonality|month_demand,average_month_demand",
+    "1500;1000|seasonality_index=1.5000;verdict=peak",
+    "slack|remaining_work_days,available_days",
+    "20;25|slack_days=5;verdict=on_track;buffer_pct=20.00",
+)
 
 
-@pytest.mark.parametrize(("name", "params", "expected"), CASES, ids=[c[0] for c in CASES])
-def test_calculator_exact_outcomes(
-    name: str, params: dict[str, str], expected: dict[str, object]) -> None:
-    calculator_exact_result = run_calc(name, params)
-    for key, calculator_exact_value in expected.items():
-        actual = calculator_exact_result[key]
-        assert ( str(actual) if not isinstance(calculator_exact_value, (int, bool)) else actual
-        ) == calculator_exact_value, key
+@calc_cases(FINANCE_CASES)
+def test_calculator_exact_outcomes() -> None:
+    pass
 
 
 def test_milestone_split_always_sums_to_order_value() -> None:
@@ -312,13 +164,14 @@ def test_size_curve_check_variances() -> None:
     assert str(rows["S"]["ordered_pct"]) == "20.00"
 
 
+FINANCE_REFUSALS = refusal_rows(
+    "break-even|fixed_cost_cents=100;price_cents=100;variable_cost_cents=100|no_contribution",
+    "target-price|cost_cents=100;target_margin_bp=10000",
+    "milestone-split|order_value_cents=100;deposit_bp=6000;production_bp=5000",
+    "margin|price_cents=0;cost_cents=100",
+)
+
+
+@calc_refusals(FINANCE_REFUSALS)
 def test_finance_refusals() -> None:
-    refused_call( run_calc, "break-even",
-        {"fixed_cost_cents": "100", "price_cents": "100", "variable_cost_cents": "100"},
-    )
-    refused_call(run_calc, "target-price", {"cost_cents": "100", "target_margin_bp": "10000"})
-    refused_call( run_calc, "milestone-split",
-        {"order_value_cents": "100", "deposit_bp": "6000", "production_bp": "5000"},
-    )
-    error = refused_call(run_calc, "margin", {"price_cents": "0", "cost_cents": "100"})
-    assert error.exit_code == 2
+    pass
