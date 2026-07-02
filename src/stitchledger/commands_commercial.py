@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command, req
-from stitchledger.commands_common import KEY, command_table
+from stitchledger.commands_common import KEY, command_table, finance_read_rows
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
 from stitchledger.domain_buyer_econ import buyer_payment_profile, buyer_risk_board, credit_headroom
 from stitchledger.domain_certification import certification_board, renew_certification
@@ -77,20 +77,13 @@ def incentive_commands() -> list[Command]:
 
 
 def margin_commands() -> list[Command]:
-    return command_table(
-        ("finance_read", "purchase-order margin", order_margin, {"unless": "healthy"}),
-        ("finance_read", "buyer profitability", buyer_profitability, {"unless": "healthy"}),
-        ("finance_read", "finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
-        (
-            "finance_read",
-            "buyer payment-profile",
-            buyer_payment_profile,
-            ("severe_overdue", "overdue_present"),
-        ),
-        ("finance_read", "buyer credit-headroom", credit_headroom,
-            ("over_limit", "proposed_exceeds")),
-        ("finance_read", "purchase-order margin-bridge", margin_bridge,
-            {"unless": "already_at_target"}),
+    return finance_read_rows(
+        ("purchase-order margin", order_margin, {"unless": "healthy"}),
+        ("buyer profitability", buyer_profitability, {"unless": "healthy"}),
+        ("finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
+        ("buyer payment-profile", buyer_payment_profile, ("severe_overdue", "overdue_present")),
+        ("buyer credit-headroom", credit_headroom, ("over_limit", "proposed_exceeds")),
+        ("purchase-order margin-bridge", margin_bridge, {"unless": "already_at_target"}),
     )
 
 

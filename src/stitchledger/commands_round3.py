@@ -65,25 +65,19 @@ def scheduling_commands() -> list[Command]:
             quote_comparison,
             {"table": "purchase_orders", "unless": "quoted"},
         ),
-        ("query", "schedule consolidation", consolidation_plan, {"unless": "planned"}),
-        (
-            "query",
-            "schedule tna-slippage",
-            tna_slippage_board,
-            ("blocked_present", "overdue_present"),
-        ),
-        ("query", "schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
-        (
-            "query",
-            "schedule capacity-profile",
-            schedule_capacity_profile,
-            ("infeasible_present", "tight_present"),
-        ),
-        (
-            "query",
-            "schedule booking-cutoffs",
-            booking_cutoff_board,
-            ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
+        query_rows( ("schedule consolidation", consolidation_plan, {"unless": "planned"}),
+            ("schedule tna-slippage", tna_slippage_board, ("blocked_present", "overdue_present")),
+            ("schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
+            (
+                "schedule capacity-profile",
+                schedule_capacity_profile,
+                ("infeasible_present", "tight_present"),
+            ),
+            (
+                "schedule booking-cutoffs",
+                booking_cutoff_board,
+                ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
+            ),
         ),
     )
 
