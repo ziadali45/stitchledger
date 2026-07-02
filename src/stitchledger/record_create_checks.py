@@ -123,19 +123,24 @@ def _rework_bundle_cap(session: Session, entity: Entity,
         _guard(entity, "quantity", "exceeds the bundle quantity", bundle["quantity"])
 
 
-def _finishing_process_cap(session: Session, entity: Entity,
-                           values: Mapping[str, object]) -> None:
+def _po_quantity(session: Session, values: Mapping[str, object]) -> int | None:
     order = session.fetchone(
         "SELECT quantity FROM purchase_orders WHERE id = ?", (_value(values, "po_id"),)
     )
-    if order is None:
+    return None if order is None else row_int(order, "quantity")
+
+
+def _finishing_process_cap(session: Session, entity: Entity,
+                           values: Mapping[str, object]) -> None:
+    po_quantity = _po_quantity(session, values)
+    if po_quantity is None:
         return
     _cumulative_cap(
         session, entity, "quantity",
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM finishing_entries"
         " WHERE po_id = ? AND process = ?",
         (_value(values, "po_id"), str(values["process"])),
-        _value(values, "quantity"), row_int(order, "quantity"),
+        _value(values, "quantity"), po_quantity,
         f"{values['process']} finishing pieces",
     )
 
@@ -166,17 +171,15 @@ def _cost_actual_order(session: Session, entity: Entity,
 
 def _subcontract_cap(session: Session, entity: Entity,
                      values: Mapping[str, object]) -> None:
-    order = session.fetchone(
-        "SELECT quantity FROM purchase_orders WHERE id = ?", (_value(values, "po_id"),)
-    )
-    if order is None:
+    po_quantity = _po_quantity(session, values)
+    if po_quantity is None:
         return
     _cumulative_cap(
         session, entity, "quantity",
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM subcontract_orders"
         " WHERE po_id = ? AND status != 'cancelled'",
         (_value(values, "po_id"),), _value(values, "quantity"),
-        row_int(order, "quantity"), "subcontracted pieces",
+        po_quantity, "subcontracted pieces",
     )
 
 
