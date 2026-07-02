@@ -21,9 +21,9 @@ Leaf commands: 502
   update actor record. Permission: admin; mutation.
 ## audit
 
-- `stitchledger audit export --path VALUE* --entity-filter VALUE --limit VALUE`
+- `stitchledger audit export --path VALUE* --entity-filter VALUE --limit VALUE --actor-filter VALUE --action VALUE --entity-id VALUE --since VALUE --until VALUE --offset VALUE`
   write recent audit rows to a 0600 CSV file (audited, admin only). Permission: admin; mutation.
-- `stitchledger audit list --actor-filter VALUE --entity VALUE --limit VALUE`
+- `stitchledger audit list --actor-filter VALUE --entity VALUE --action VALUE --entity-id VALUE --since VALUE --until VALUE --limit VALUE --offset VALUE --verify`
   recent audit trail rows (admin only). Permission: admin.
 ## audit-finding
 
@@ -113,7 +113,7 @@ Leaf commands: 502
   list buyer records. Permission: read.
 - `stitchledger buyer payment-profile --key VALUE* --as-of VALUE`
   Invoice ageing, weighted days overdue and penalty recovery. Permission: finance.
-- `stitchledger buyer profitability --key VALUE*`
+- `stitchledger buyer profitability --key VALUE* --fx-rate VALUE`
   Margin across every order for a buyer, with revenue concentration. Permission: finance.
 - `stitchledger buyer scorecard --key VALUE* --as-of VALUE`
   Orders, shipment punctuality, payment behaviour and findings. Permission: read.
@@ -340,9 +340,9 @@ Leaf commands: 502
 - `stitchledger finance buyer-collections --as-of VALUE`
   Billed, paid and overdue invoice value grouped by buyer. Permission: finance.
 - `stitchledger finance buyer-risk-board --as-of VALUE`
-  Composite buyer risk scores, worst first, components stated. Permission: finance.
+  Composite buyer risk scores, worst first, components stated. Concentration and the factory open total group by buyer currency. Permission: finance.
 - `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE`
-  Invoice balances and LC milestones due per ISO week. Permission: finance.
+  Invoice balances and LC milestones due per ISO week and currency. Permission: finance.
 - `stitchledger finance cash-gap --as-of VALUE --weeks VALUE`
   Weekly cash in from due invoices against order value shipping. Permission: finance.
 - `stitchledger finance freight-quotes --as-of VALUE --expiring-days VALUE`
@@ -787,9 +787,9 @@ Leaf commands: 502
   Milestone schedule with due/overdue derivation as of a date. Permission: read.
 - `stitchledger purchase-order list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list purchase-order records. Permission: read.
-- `stitchledger purchase-order margin --key VALUE*`
+- `stitchledger purchase-order margin --key VALUE* --fx-rate VALUE`
   Gross and cash margin for one order after penalty leakage. Permission: finance.
-- `stitchledger purchase-order margin-bridge --key VALUE* --target-margin-bp VALUE*`
+- `stitchledger purchase-order margin-bridge --key VALUE* --target-margin-bp VALUE* --fx-rate VALUE`
   Price or cost movement needed to reach a target gross margin. Permission: finance.
 - `stitchledger purchase-order material-requirements --key VALUE*`
   Explode the BOM for one order and net against committed stock. Permission: read.
@@ -1033,13 +1033,13 @@ Leaf commands: 502
   update shipment-booking record. Permission: write; mutation.
 ## shipment-carton
 
-- `stitchledger shipment-carton create --shipment-id VALUE* --carton-id VALUE*`
+- `stitchledger shipment-carton create `
   create shipment-carton record. Permission: write; mutation.
 - `stitchledger shipment-carton list --search VALUE --limit VALUE --offset VALUE`
   list shipment-carton records. Permission: read.
 - `stitchledger shipment-carton show --key VALUE*`
   show one shipment-carton record. Permission: read.
-- `stitchledger shipment-carton update --key VALUE* --shipment-id VALUE --carton-id VALUE`
+- `stitchledger shipment-carton update --key VALUE*`
   update shipment-carton record. Permission: write; mutation.
 ## style
 
