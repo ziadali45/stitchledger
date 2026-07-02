@@ -133,6 +133,14 @@ def audit_entry_hash(
     return hashlib.sha256(f"stitchledger/audit/v1\n{canonical}".encode()).hexdigest()
 
 
+def _entry_hash(prev_hash: str, actor: str, action: str, entity: str,
+                entity_id: int, detail: str, created_at: str) -> str:
+    """Positional field order for internal callers; see audit_entry_hash."""
+    return audit_entry_hash(prev_hash=prev_hash, actor=actor, action=action,
+                            entity=entity, entity_id=entity_id, detail=detail,
+                            created_at=created_at)
+
+
 def _audit_bound(value: str, field: str, *, end: bool) -> str:
     """One since/until bound as a half-open ``created_at`` limit.
 
@@ -269,15 +277,7 @@ def verify_audit_rows(rows: Iterable[Row]) -> dict[str, object]:
             return broken(
                 row_id, "prev_mismatch", expected_prev_hash=expected_prev, prev_hash=prev_hash
             )
-        recomputed = audit_entry_hash(
-            prev_hash=prev_hash,
-            actor=actor,
-            action=action,
-            entity=entity,
-            entity_id=entity_id,
-            detail=detail,
-            created_at=created_at,
-        )
+        recomputed = _entry_hash(prev_hash, actor, action, entity, entity_id, detail, created_at)
         if entry_hash != recomputed:
             return broken(
                 row_id, "entry_hash_mismatch", expected_entry_hash=recomputed, entry_hash=entry_hash
@@ -521,15 +521,7 @@ class Session:
                     "latest audit entry hash is malformed; refusing to chain onto it",
                 )
             created_at = now_iso()
-            entry_hash = audit_entry_hash(
-                prev_hash=prev_hash,
-                actor=actor,
-                action=action,
-                entity=entity,
-                entity_id=entity_id,
-                detail=detail,
-                created_at=created_at,
-            )
+            entry_hash = _entry_hash(prev_hash, actor, action, entity, entity_id, detail, created_at)
             self.execute(
                 "INSERT INTO audit_log(actor, action, entity, entity_id, detail,"
                 " created_at, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

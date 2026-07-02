@@ -48,17 +48,9 @@ def test_audit_export_oldest_first_and_filtered(factory: Cli, tmp_path: Path) ->
     audit_export_result = factory.ok(
         "audit export", path=str(target), entity_filter="buyers", limit=50
     )
-    assert audit_export_result["columns"] == [
-        "id",
-        "created_at",
-        "actor",
-        "action",
-        "entity",
-        "entity_id",
-        "detail",
-        "prev_hash",
-        "entry_hash",
-    ]
+    header = "id,created_at,actor,action,entity,entity_id,detail,prev_hash,entry_hash"
+    assert audit_export_result["columns"] == header.split(",")
+    assert target.read_text(encoding="utf-8").splitlines()[0] == header
     rows = read_csv(target)
     assert rows
     assert all(row["entity"] == "buyers" for row in rows)
