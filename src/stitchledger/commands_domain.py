@@ -10,6 +10,7 @@ from stitchledger.commands_common import (
     finance_read,
     quality_read,
     query,
+    query_rows,
     ref,
 )
 from stitchledger.domain_fabric import (
@@ -93,10 +94,11 @@ def domain_commands() -> list[Command]:
             move_bundle,
             {"args": (KEY, Arg("to_stage", required=True, choices=STAGES))},
         ),
-        ("query", "bundle wip", wip_by_stage),
-        ("query", "sewing-line efficiency", line_efficiency),
-        ("query", "sewing-line hourly", hourly_profile),
-        ("query", "purchase-order reconciliation", cut_reconciliation),
+        query_rows( ("bundle wip", wip_by_stage),
+            ("sewing-line efficiency", line_efficiency),
+            ("sewing-line hourly", hourly_profile),
+            ("purchase-order reconciliation", cut_reconciliation),
+        ),
         quality_read(
             "purchase-order release-check",
             adapt(

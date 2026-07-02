@@ -4,7 +4,17 @@ finishing and trade rows over the shared adapter."""
 from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command, Context, num, opt, req
-from stitchledger.commands_common import AS_OF, KEY, command_table, finance, ref, write
+from stitchledger.commands_common import (
+    AS_OF,
+    KEY,
+    command_table,
+    fabric_read_rows,
+    finance,
+    production_read_rows,
+    query_rows,
+    ref,
+    write,
+)
 from stitchledger.domain_balancing import line_balance, skill_gaps, skill_matrix
 from stitchledger.domain_capacity import capacity_by_week, material_requirements, tna_slack
 from stitchledger.domain_compliance import (
@@ -90,55 +100,48 @@ def ops_commands() -> list[Command]:
             },
         ),
         ("fabric", "remnant return", return_remnant),
-        ("query", "remnant stock", remnant_stock),
-        ("query", "cut-plan lay-check", lay_check, {"unless": "covered"}),
-        ("query", "purchase-order bundle-tickets", bundle_tickets),
-        ("query", "purchase-order cut-shortage", cut_shortage, {"unless": "complete"}),
-        ("query", "style line-balance", line_balance),
-        (
-            "query",
-            "style line-rebalance",
-            line_rebalance_plan,
-            {
-            "args": (KEY, req("line_id"), req("target_hourly_output"), num("efficiency_bp", 8000),),
-            "unless": "staffed_for_target",
-            },
-        ),
-        ("query", "sewing-line skill-matrix", skill_matrix),
-        (
-            "query",
-            "sewing-line skill-gaps",
-            skill_gaps,
-            {"args": (KEY, req("style_id")), "unless": "staffed"},
-        ),
-        ("query", "sewing-line overtime-plan", overtime_plan),
-        ("query", "purchase-order finishing-progress", finishing_progress),
-        (
-            "query",
-            "purchase-order carton-plan",
-            carton_ratio_plan,
-            {"args": (KEY, req("ratio_spec"), num("pieces_per_carton")), "unless": "planned"},
+        query_rows( ("remnant stock", remnant_stock),
+            ("cut-plan lay-check", lay_check, {"unless": "covered"}),
+            ("purchase-order bundle-tickets", bundle_tickets),
+            ("purchase-order cut-shortage", cut_shortage, {"unless": "complete"}),
+            ("style line-balance", line_balance),
+            (
+                "style line-rebalance",
+                line_rebalance_plan,
+                {
+                    "args": (
+                        KEY,
+                        req("line_id"),
+                        req("target_hourly_output"),
+                        num("efficiency_bp", 8000),
+                    ),
+                    "unless": "staffed_for_target",
+                },
+            ),
+            ("sewing-line skill-matrix", skill_matrix),
+            (
+                "sewing-line skill-gaps",
+                skill_gaps,
+                {"args": (KEY, req("style_id")), "unless": "staffed"},
+            ),
+            ("sewing-line overtime-plan", overtime_plan),
+            ("purchase-order finishing-progress", finishing_progress),
+            (
+                "purchase-order carton-plan",
+                carton_ratio_plan,
+                {"args": (KEY, req("ratio_spec"), num("pieces_per_carton")), "unless": "planned"},
+            ),
         ),
         ("write", "shipment link-cartons", link_shipment_cartons),
         ("query", "shipment cartons", shipment_cartons, {"unless": "complete"}),
-        ("production_read", "purchase-order mixed-carton-plan", mixed_carton_plan),
-        (
-            "production_read",
-            "purchase-order carton-weight-plan",
-            carton_weight_plan,
-            ("overweight_present", "variance_present"),
-        ),
-        (
-            "production_read",
-            "purchase-order container-load-plan",
-            container_load_plan,
-            ("unweighed_present",),
-        ),
-        (
-            "production_read",
-            "planning packing-integrity",
-            packing_integrity_board,
-            ("integrity_issues",),
+        production_read_rows( ("purchase-order mixed-carton-plan", mixed_carton_plan),
+            (
+                "purchase-order carton-weight-plan",
+                carton_weight_plan,
+                ("overweight_present", "variance_present"),
+            ),
+            ("purchase-order container-load-plan", container_load_plan, ("unweighed_present",)),
+            ("planning packing-integrity", packing_integrity_board, ("integrity_issues",)),
         ),
         ("query", "purchase-order lc-schedule", lc_schedule, ("overdue",)),
         ("finance_read", "lc exposure", lc_exposure_board,
@@ -162,25 +165,24 @@ def ops_commands() -> list[Command]:
             (KEY,),
             help="mark a claimed LC milestone paid",
                 ),
-        ("query", "purchase-order cost-variance", cost_variance, ("over_target",)),
-        ("query", "buyer scorecard", buyer_scorecard, {"unless": "healthy"}),
-        (
-            "query",
-            "chemical check",
-            chemical_check,
-            {"args": (req("substance"), req("result"), opt("unit", "mg/kg")), "unless": "pass"},
+        query_rows( ("purchase-order cost-variance", cost_variance, ("over_target",)),
+            ("buyer scorecard", buyer_scorecard, {"unless": "healthy"}),
+            (
+                "chemical check",
+                chemical_check,
+                {"args": (req("substance"), req("result"), opt("unit", "mg/kg")), "unless": "pass"},
+            ),
+            (
+                "style composition-label",
+                composition_label,
+                {
+                    "args": (KEY, req("components"), req("origin"), opt("care")),
+                    "unless": "printable",
+                },
+            ),
+            ("audit-finding capa-status", capa_status),
+            ("capa overdue", capa_overdue, {"unless": "clear"}),
         ),
-        (
-            "query",
-            "style composition-label",
-            composition_label,
-            {
-            "args": (KEY, req("components"), req("origin"), opt("care")),
-            "unless": "printable",
-            },
-        ),
-        ("query", "audit-finding capa-status", capa_status),
-        ("query", "capa overdue", capa_overdue, {"unless": "clear"}),
         ("quality", "audit-finding close", close_finding),
         (
             "query",
@@ -211,18 +213,9 @@ def ops_commands() -> list[Command]:
             ("risk_present",),
             {"args": (AS_OF, opt("required_m", "1236"))},
         ),
-        ("fabric_read", "fabric roll-end-plan", roll_end_plan, ("shortfall",)),
-        (
-            "fabric_read",
-            "fabric cutting-stock-plan",
-            cutting_stock_plan,
-            ("shortfall", "fragmented_remnants"),
+        fabric_read_rows( ("fabric roll-end-plan", roll_end_plan, ("shortfall",)),
+            ("fabric cutting-stock-plan", cutting_stock_plan, ("shortfall", "fragmented_remnants")),
+            ("fabric reservation-continuity", reservation_continuity_board, ("multi_lot_present",)),
+            ("fabric relaxation-board", relaxation_board, ("relaxing_present",)),
         ),
-        (
-            "fabric_read",
-            "fabric reservation-continuity",
-            reservation_continuity_board,
-            ("multi_lot_present",),
-        ),
-        ("fabric_read", "fabric relaxation-board", relaxation_board, ("relaxing_present",)),
     )
