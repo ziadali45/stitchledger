@@ -312,7 +312,8 @@ admin_rows = _bound_rows(admin)
 
 # One command table: each entry states its permission binder by name
 # beside the path, so a family mixing binders is one declared table in
-# command order instead of alternating binder blocks. A raw binder
+# command order instead of alternating binder blocks. A long run under
+# one binder is a *_rows list entry spliced in place, and a raw binder
 # call (a bespoke handler or explicit arguments) is a Command already
 # and passes through in place.
 _ROW_BINDERS: dict[str, Callable[..., list[Command]]] = {
@@ -337,13 +338,22 @@ def command_table(*entries: object) -> list[Command]:
     A tuple entry is ``(binder, path, function, ...)`` with the same
     negative-verdict tuple and options dict a domain row carries;
     the binder name must be a declared permission binder, refused
-    loudly at import rather than silently defaulting. A Command
-    entry passes through unchanged.
+    loudly at import rather than silently defaulting. A list entry
+    (a ``*_rows`` binder call for a long run under one permission)
+    splices its commands in place, so the run states its binder
+    once without breaking the table's command order; a list holding
+    anything but commands is refused loudly. A Command entry passes
+    through unchanged.
     """
     commands: list[Command] = []
     for entry in entries:
         if isinstance(entry, Command):
             commands.append(entry)
+            continue
+        if isinstance(entry, list):
+            if not all(isinstance(item, Command) for item in entry):
+                raise ValueError(f"command table list entry must hold commands: {entry!r}")
+            commands.extend(entry)
             continue
         if not isinstance(entry, tuple) or len(entry) < 3:
             raise ValueError(f"command table entry must state binder, path, function: {entry!r}")
