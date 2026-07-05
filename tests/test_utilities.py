@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, complete_wash, only_row
-
-
-def reading(factory: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> None:
-    factory.meter_reading(code, meter_id=meter, reading_date=day, value=value)
+from tests.conftest import Cli, complete_wash, only_row, reading
 
 
 def test_peak_demand_spike(factory: Cli) -> None:

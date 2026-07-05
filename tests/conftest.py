@@ -738,6 +738,40 @@ def only_row(payload: dict, **expected: object) -> dict:
     return row
 
 
+def rows(cli: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:
+    """Report rows at a stated as-of date (limit covers seeded rows)."""
+    return cli.ok("report run", name=name, as_of=as_of, limit=50)["rows"]
+
+
+def check(cli: Cli, name: str, **expected: object) -> None:
+    """Run one report and pin its single row's stated fields."""
+    only_row(report(cli, name), **expected)
+
+
+def _only(cli: Cli, name: str, as_of: str = "2026-05-01") -> dict:
+    """The single row of a report at a stated as-of date."""
+    payload = cli.ok("report run", name=name, as_of=as_of)
+    assert payload["total"] == len(payload["rows"]) == 1, (name, payload["rows"])
+    return payload["rows"][0]
+
+
+def reading(cli: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> dict:
+    """Seed one meter reading on the stated meter."""
+    return cli.meter_reading(code, meter_id=meter, reading_date=day, value=value)
+
+
+def milestone(
+    cli: Cli, code: str, pct_bp: int, due: str = "2026-03-01", po: str = "PO-1"
+) -> dict:
+    """Seed one LC milestone named for its code on the stated order."""
+    return cli.lc_milestone(code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
+
+
+def machine(cli: Cli, code: str = "M-1", installed: str = "2025-12-01") -> None:
+    """Seed one machine installed on the stated date."""
+    cli.machine(code, name=f"Machine {code}", installed_date=installed)
+
+
 def assert_reports(
     cli: Cli, names: list[str], *, total: int | None = None, run: bool = True) -> None:
     """A batch of reports is listed and each runs.

@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, only_row
-
-
-def milestone(factory: Cli, code: str, pct_bp: int, due: str, po: str = "PO-1") -> None:
-    factory.lc_milestone(code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
+from tests.conftest import Cli, milestone, only_row
 
 
 def certificate(factory: Cli, code: str, kind: str, expiry: str) -> None:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from tests.conftest import Cli, refused_call
 
 from stitchledger import __version__
@@ -19,6 +20,7 @@ from stitchledger.cli import (
     opt,
     req,
 )
+from stitchledger.commands_common import command_table, query_rows
 from stitchledger.config import Settings
 from stitchledger.spec_types import PERMISSIONS
 
@@ -61,6 +63,29 @@ def test_registry_collects_commands_in_order() -> None:
     registry.extend([cmd("b two", handler), cmd("c three", handler)])
     assert first.name == "a one"
     assert [command.name for command in registry.commands] == ["a one", "b two", "c three"]
+
+
+def test_command_table_splices_row_lists_in_order() -> None:
+    def board(session: object) -> dict[str, object]:
+        """Splice board."""
+        return {"verdict": "clear"}
+
+    commands = command_table(
+        ("query", "alpha one", board),
+        query_rows(("beta two", board), ("beta three", board)),
+        ("quality_read", "gamma four", board),
+    )
+    assert [command.name for command in commands] == [
+        "alpha one",
+        "beta two",
+        "beta three",
+        "gamma four",
+    ]
+    assert [command.permission for command in commands] == ["read", "read", "read", "quality"]
+    assert [command.mutation for command in commands] == [False, False, False, False]
+    assert [command.help for command in commands] == ["Splice board"] * 4
+    with pytest.raises(ValueError, match="list entry must hold commands"):
+        command_table([board])
 
 
 def test_context_without_session_refuses_db() -> None:

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-import pytest
+from tests.conftest import refused_call
 
 from stitchledger.engine import Values, run_calc
-from stitchledger.errors import StitchError
 
 
 def test_values_typed_accessors() -> None:
@@ -25,22 +24,18 @@ def test_values_typed_accessors() -> None:
 
 def test_values_positive_refuses_zero_with_field_named() -> None:
     values = Values(metres=Decimal(0), pieces=0)
-    with pytest.raises(StitchError) as caught:
-        values.positive("metres")
-    assert caught.value.code == "out_of_range"
-    assert caught.value.details["field"] == "metres"
-    with pytest.raises(StitchError) as caught_int:
-        values.positive_int("pieces")
-    assert caught_int.value.code == "out_of_range"
+    caught = refused_call(values.positive, "metres")
+    assert caught.code == "out_of_range"
+    assert caught.details["field"] == "metres"
+    caught_int = refused_call(values.positive_int, "pieces")
+    assert caught_int.code == "out_of_range"
 
 
 def test_values_list_refuses_blank_and_fractional_entries() -> None:
-    with pytest.raises(StitchError) as blank:
-        Values(lengths="3.5,,4").decimal_list("lengths")
-    assert blank.value.code == "bad_list"
-    with pytest.raises(StitchError) as fractional:
-        Values(counts="2,3.5").int_list("counts")
-    assert fractional.value.code == "bad_list"
+    blank = refused_call(Values(lengths="3.5,,4").decimal_list, "lengths")
+    assert blank.code == "bad_list"
+    fractional = refused_call(Values(counts="2,3.5").int_list, "counts")
+    assert fractional.code == "bad_list"
 
 
 def test_run_calc_still_answers_through_values() -> None:
@@ -89,11 +84,11 @@ def test_model_declared_shape_answers_and_refuses() -> None:
     bad_group = grouped("production")
     # A row outside the grammar refuses at registration now, before
     # any caller can reach it.
-    with pytest.raises(StitchError) as bad_expr:
-        bad_group.models(
-            "model-bad|x y|x:positive:x,y:positive:y|z=__import__('os')|-|out=z|Bad row."
-        )
-    assert bad_expr.value.code == "bad_model_row"
+    bad_expr = refused_call(
+        bad_group.models,
+        "model-bad|x y|x:positive:x,y:positive:y|z=__import__('os')|-|out=z|Bad row.",
+    )
+    assert bad_expr.code == "bad_model_row"
 
 
 def test_model_guard_refuses_with_declared_code() -> None:
@@ -109,6 +104,5 @@ def test_model_guard_refuses_with_declared_code() -> None:
         "guard_held",
         {"share_pct": Decimal("50.00")},
     )
-    with pytest.raises(StitchError) as refused:
-        calc.fn(Values(used=Decimal(2), capacity=Decimal(2)))
-    assert refused.value.code == "queue_unstable"
+    refused = refused_call(calc.fn, Values(used=Decimal(2), capacity=Decimal(2)))
+    assert refused.code == "queue_unstable"
