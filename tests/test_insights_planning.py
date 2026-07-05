@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, produce
+from tests.conftest import Cli, accept_final, produce, rows
 
 from stitchledger.insights_planning import PLANNING_REPORTS
-
-
-def rows(factory: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:
-    return factory.ok("report run", name=name, as_of=as_of, limit=50)["rows"]
 
 
 def seed_tna(factory: Cli) -> None:

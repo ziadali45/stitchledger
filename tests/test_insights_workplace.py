@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, complete_wash, produce
+from tests.conftest import Cli, complete_wash, produce, rows
 
 from stitchledger.insights_workplace import WORKPLACE_REPORTS
-
-
-def rows(factory: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:
-    return factory.ok("report run", name=name, as_of=as_of, limit=50)["rows"]
 
 
 def complete_jobs(factory: Cli) -> None:

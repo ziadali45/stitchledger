@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
+from tests.conftest import Cli, rows
 
 from stitchledger.insights_order_depth import ORDER_DEPTH_REPORTS
-
-
-def rows(factory: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:
-    return factory.ok("report run", name=name, as_of=as_of, limit=50)["rows"]
 
 
 def seed_book(factory: Cli) -> None:

@@ -2,13 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_invoice
-
-
-def _only(factory: Cli, name: str, as_of: str = "2026-05-01") -> dict:
-    report = factory.ok("report run", name=name, as_of=as_of)
-    assert report["total"] == 1, (name, report["rows"])
-    return report["rows"][0]
+from tests.conftest import Cli, _only, make_invoice
 
 
 def test_currency_and_terms_reports(factory: Cli) -> None:

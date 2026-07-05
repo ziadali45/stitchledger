@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
-
-
-def machine(factory: Cli, code: str, installed: str = "2025-01-01") -> None:
-    factory.machine(code, name=f"Machine {code}", installed_date=installed)
+from tests.conftest import Cli, machine
 
 
 def breakdown(
@@ -24,7 +20,7 @@ def breakdown(
 
 def test_downtime_pareto_concentrated(factory: Cli) -> None:
     for downtime_pareto_code, downtime in (("M-1", 600), ("M-2", 200), ("M-3", 100), ("M-4", 100)):
-        machine(factory, downtime_pareto_code)
+        machine(factory, downtime_pareto_code, installed="2025-01-01")
         breakdown(factory, f"JOB-{downtime_pareto_code}", downtime_pareto_code, downtime)
     downtime_pareto_payload = factory.negative("machine downtime-pareto", period="2026-03")
     assert downtime_pareto_payload["verdict"] == "concentrated_downtime"
@@ -47,7 +43,7 @@ def test_downtime_pareto_spread_and_empty(factory: Cli) -> None:
     assert downtime_pareto_payload["rows"] == []
     for index in range(1, 6):
         downtime_pareto_code = f"M-{index}"
-        machine(factory, downtime_pareto_code)
+        machine(factory, downtime_pareto_code, installed="2025-01-01")
         breakdown(factory, f"JOB-{index}", downtime_pareto_code, 100)
     downtime_pareto_payload = factory.ok("machine downtime-pareto", period="2026-03")
     assert downtime_pareto_payload["verdict"] == "spread_downtime"
@@ -59,7 +55,7 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
     maintenance_backlog_payload = factory.ok("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "clear"
     assert maintenance_backlog_payload["open_jobs"] == 0
-    machine(factory, "M-1")
+    machine(factory, "M-1", installed="2025-01-01")
     for maintenance_backlog_code, kind, scheduled in (
         ("JOB-OLD", "preventive", "2026-02-15"),
         ("JOB-MID", "breakdown", "2026-03-20"),

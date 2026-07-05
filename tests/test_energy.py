@@ -4,17 +4,13 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, produce, report
+from tests.conftest import Cli, produce, reading, report
 
 from stitchledger.engine import run_calc
 
 
 def meter(cli: Cli) -> None:
     cli.utility_meter("ELEC-1")
-
-
-def reading(cli: Cli, code: str, day: str, value: str) -> dict:
-    return cli.meter_reading(code, reading_date=day, value=value)
 
 
 def test_baseline_then_derived_consumption(factory: Cli) -> None:
