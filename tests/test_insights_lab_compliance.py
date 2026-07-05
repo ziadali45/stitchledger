@@ -2,13 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, assert_reports, cut_plan, inspect_roll_ok, only_row, report
-
-
-def check(factory: Cli, name: str, **expected: object) -> None:
-    """Run one report and pin its single row's stated fields."""
-    only_row(report(factory, name), **expected)
-
+from tests.conftest import Cli, assert_reports, check, cut_plan, inspect_roll_ok, report
 
 LAB_REPORT_NAMES = [
     "lab-failures-by-supplier-kind",

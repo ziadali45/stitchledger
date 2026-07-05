@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger.boards import board, board_row
 from stitchledger.engine import grouped, model_rows
@@ -42,10 +43,9 @@ def test_valid_declared_row_registers() -> None:
     ],
 )
 def test_declared_row_typo_refuses_at_registration(row: str) -> None:
-    with pytest.raises(StitchError) as caught:
-        model_rows("planning", row)
-    assert caught.value.code == "bad_model_row"
-    assert caught.value.exit_code == 2
+    caught = refused_call(model_rows, "planning", row)
+    assert caught.code == "bad_model_row"
+    assert caught.exit_code == 2
 
 
 def test_duplicate_parameter_refuses_at_registration() -> None:
@@ -101,14 +101,14 @@ def test_board_field_repeat_refuses_at_declaration() -> None:
     ],
 )
 def test_board_row_parameter_typo_refuses_at_declaration(board_params: str, derive: str) -> None:
-    with pytest.raises(StitchError) as caught:
-        board_row(
-            "probe_board",
-            "SELECT code FROM probe",
-            "code",
-            "'ok'",
-            board_params=board_params,
-            derive=derive,
-        )
-    assert caught.value.code == "bad_board_row"
-    assert caught.value.exit_code == 2
+    caught = refused_call(
+        board_row,
+        "probe_board",
+        "SELECT code FROM probe",
+        "code",
+        "'ok'",
+        board_params=board_params,
+        derive=derive,
+    )
+    assert caught.code == "bad_board_row"
+    assert caught.exit_code == 2

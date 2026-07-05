@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 from tests.conftest import (
     Cli,
     accept_final,
@@ -19,7 +18,6 @@ from tests.conftest import (
 )
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 from stitchledger.observability import get_logger, init_sentry
 
 
@@ -101,9 +99,10 @@ def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
 
 
 def test_engine_and_observability_edges() -> None:
-    with pytest.raises(StitchError) as caught:
-        run_calc("margin", {"price_cents": "10.00", "cost_cents": "7.50", "bogus": 1})
-    assert caught.value.code == "unknown_param"
+    caught = refused_call(
+        run_calc, "margin", {"price_cents": "10.00", "cost_cents": "7.50", "bogus": 1}
+    )
+    assert caught.code == "unknown_param"
     error = refused_call(run_calc, "no-such-calc", {})
     assert error.code == "unknown_calc"
     assert init_sentry("") is False
@@ -203,14 +202,12 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
 def test_bundle_load_refusals(tmp_path: Path) -> None:
     from stitchledger.bundle import load_bundle
 
-    with pytest.raises(StitchError) as caught:
-        load_bundle(tmp_path / "missing.json")
-    assert caught.value.code == "bundle_missing"
+    caught = refused_call(load_bundle, tmp_path / "missing.json")
+    assert caught.code == "bundle_missing"
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
-    with pytest.raises(StitchError) as caught:
-        load_bundle(bad)
-    assert caught.value.code == "bundle_unreadable"
+    caught = refused_call(load_bundle, bad)
+    assert caught.code == "bundle_unreadable"
     root = tmp_path / "root.json"
     root.write_text("[1, 2]", encoding="utf-8")
     error = refused_call(load_bundle, root)

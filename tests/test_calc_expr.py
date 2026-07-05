@@ -5,10 +5,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from tests.conftest import refused_call
 
 from stitchledger.calc_expr import atan_degrees, normal_quantile
 from stitchledger.calc_model_expr import model_expr
-from stitchledger.errors import StitchError
 
 EXACT_CASES = [
     # Int/int division is Decimal, never binary float.
@@ -53,10 +53,9 @@ def test_comparison_and_non_numeric_pairs() -> None:
     ],
 )
 def test_evaluator_refuses_outside_grammar(expr: str) -> None:
-    with pytest.raises(StitchError) as caught:
-        model_expr(expr, {"pieces": 7, "value": Decimal(1), "rows": (1, 2)})
-    assert caught.value.code == "bad_model_expr"
-    assert caught.value.exit_code == 2
+    caught = refused_call(model_expr, expr, {"pieces": 7, "value": Decimal(1), "rows": (1, 2)})
+    assert caught.code == "bad_model_expr"
+    assert caught.exit_code == 2
 
 
 def test_comprehension_names_restore_environment() -> None:
@@ -103,10 +102,9 @@ def test_normal_quantile_matches_published_values(probability: str, expected: st
 
 @pytest.mark.parametrize("probability", ["0", "1", "-0.5", "1.5"])
 def test_normal_quantile_refuses_outside_unit_interval(probability: str) -> None:
-    with pytest.raises(StitchError) as caught:
-        normal_quantile(Decimal(probability))
-    assert caught.value.code == "bad_probability"
-    assert caught.value.exit_code == 2
+    caught = refused_call(normal_quantile, Decimal(probability))
+    assert caught.code == "bad_probability"
+    assert caught.exit_code == 2
 
 
 @pytest.mark.parametrize( ("ratio", "expected"),

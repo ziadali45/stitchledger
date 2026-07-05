@@ -10,9 +10,9 @@ from __future__ import annotations
 from tests.conftest import (
     Cli,
     assert_reports,
+    check,
     cut_plan,
     inspect_roll_ok,
-    only_row,
     operator,
     produce,
     report,
@@ -27,11 +27,6 @@ CUTTING_REPORT_NAMES = [
     "wip-pieces-by-order-stage",
     "cut-plans-without-bundles",
 ]
-
-
-def check(factory: Cli, name: str, **expected: object) -> None:
-    """Run one floor-flow report and pin its single row's fields."""
-    only_row(report(factory, name), **expected)
 
 
 def test_cutting_reports_listed_and_run(factory: Cli) -> None:

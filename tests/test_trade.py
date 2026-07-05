@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_invoice
-
-
-def milestone(factory: Cli, code: str, pct_bp: int, due: str = "2026-03-01") -> dict:
-    return factory.lc_milestone(code, name=code, pct_bp=pct_bp, due_date=due)
+from tests.conftest import Cli, make_invoice, milestone
 
 
 def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
