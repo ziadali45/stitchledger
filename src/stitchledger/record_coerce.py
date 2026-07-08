@@ -52,9 +52,12 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
             return v.require_range(value, name, low, 100_000_000_00)
         return v.money_range(value, name, allow_zero=spec_field.zero_ok)
     if kind == "decimal":
-        return str(v.decimal_range(
+        # Plain notation always: str(Decimal) switches to exponent
+        # below 1e-6, and stored text must read back through the
+        # plain-notation parser that accepted it.
+        return format(v.decimal_range(
             value, name, spec_field.low, spec_field.high, allow_zero=spec_field.zero_ok
-        ))
+        ), "f")
     if kind == "date":
         return v.parse_date(value, name).isoformat()
     if kind == "choice":
