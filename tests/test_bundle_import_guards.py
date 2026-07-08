@@ -2,36 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import sqlite3
 from pathlib import Path
 
-from tests.conftest import Cli
-
-
-def write_bundle(path: Path, tables: dict[str, object]) -> Path:
-    stamp = hashlib.sha256( json.dumps(tables, sort_keys=True, default=str).encode("utf-8")
-    ).hexdigest()
-    path.write_text(
-        json.dumps(
-            {
-                "format": "stitchledger.bundle",
-                "version": 1,
-                "exported_at": "2026-01-01T00:00:00Z",
-                "tables": tables,
-                "stamp": stamp,
-            }
-        ),
-        encoding="utf-8",
-    )
-    return path
-
-
-def fresh(tmp_path: Path) -> Cli:
-    cli = Cli(tmp_path / "fresh.db")
-    cli.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh")
-    return cli
+from tests.conftest import fresh_cli, write_bundle
 
 
 def buyer(code: str, **overrides: object) -> dict[str, object]:
@@ -49,7 +23,7 @@ def buyer(code: str, **overrides: object) -> dict[str, object]:
 
 
 def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
-    cli = fresh(tmp_path)
+    cli = fresh_cli(tmp_path)
     path = write_bundle( tmp_path / "bundle.json",
         {
             "buyers": [ buyer("B-OK"),
@@ -70,7 +44,7 @@ def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
 
 
 def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
-    cli = fresh(tmp_path)
+    cli = fresh_cli(tmp_path)
     path = write_bundle( tmp_path / "bundle.json",
         {
             "buyers": [ buyer("B-OFFSET", created_at="2026-01-02T05:04:05+02:00"),
@@ -90,7 +64,7 @@ def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
 
 
 def test_refused_counts_rows_not_refusal_entries(tmp_path: Path) -> None:
-    cli = fresh(tmp_path)
+    cli = fresh_cli(tmp_path)
     path = write_bundle( tmp_path / "bundle.json",
         {
             "buyers": [buyer("B-OK"), buyer("B-BAD", mystery=1)],

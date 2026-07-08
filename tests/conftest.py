@@ -866,3 +866,29 @@ def capa_finding(factory: Cli) -> Cli:
     """Seeded factory with a critical finding and its CAPA actions."""
     finding_with_capa(factory)
     return factory
+
+
+def write_bundle(path: Path, tables: dict[str, object],
+                 exported_at: str = "2026-01-01T00:00:00Z") -> Path:
+    """A stamped bundle file, as export would write it."""
+    stamp = hashlib.sha256(
+        json.dumps(tables, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    path.write_text(
+        json.dumps({
+            "format": "stitchledger.bundle",
+            "version": 1,
+            "exported_at": exported_at,
+            "tables": tables,
+            "stamp": stamp,
+        }),
+        encoding="utf-8",
+    )
+    return path
+
+
+def fresh_cli(tmp_path: Path) -> Cli:
+    """An initialised empty factory database."""
+    cli = Cli(tmp_path / "fresh.db")
+    cli.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh")
+    return cli
