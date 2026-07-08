@@ -20,12 +20,26 @@ from stitchledger.errors import fail, out_of_range, unusable
 _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _DECIMAL_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)$")
+# C0 controls other than tab/newline, plus DEL: never legitimate in a
+# name, code or note, and they corrupt CSV cells, audit detail text
+# and terminal rendering downstream. Refused at the one text gate.
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# A stated quantity needs at most this many digits; beyond it the
+# value is a paste error or an attack on Decimal context limits
+# (quantize raises InvalidOperation), not a factory quantity.
+_MAX_DECIMAL_DIGITS = 30
+# Stored dates drive board arithmetic (ageing buckets, due windows);
+# years outside this band overflow timedelta maths at the extremes
+# and no order, certificate or roster legitimately states them.
+_MIN_YEAR, _MAX_YEAR = 1900, 2200
 
 
 def require_text(value: object, field: str, *, max_len: int = 200) -> str:
     if not isinstance(value, str) or not value.strip():
         fail("blank_field", f"{field} must be a non-blank text", field=field)
     text = value.strip()
+    if _CONTROL_RE.search(text):
+        fail("control_character", f"{field} contains control characters", field=field)
     if len(text) > max_len:
         fail("field_too_long", f"{field} exceeds {max_len} characters", field=field)
     return text
@@ -91,6 +105,11 @@ def parse_decimal(value: object, field: str) -> Decimal:
     elif isinstance(value, int) and not isinstance(value, bool):
         result = Decimal(value)
     elif isinstance(value, str) and _DECIMAL_RE.match(value.strip()):
+        digits = value.strip().lstrip("+-").replace(".", "").lstrip("0")
+        if len(digits) > _MAX_DECIMAL_DIGITS:
+            fail("bad_decimal",
+                 f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
+                 field=field)
         result = Decimal(value.strip())
     elif isinstance(value, str):
         raise unusable(
@@ -100,6 +119,10 @@ def parse_decimal(value: object, field: str) -> Decimal:
         fail("bad_decimal", f"{field} must be a decimal number", field=field)
     if not result.is_finite():
         fail("bad_decimal", f"{field} must be finite", field=field)
+    if len(result.as_tuple().digits) > _MAX_DECIMAL_DIGITS:
+        fail("bad_decimal",
+             f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
+             field=field)
     return result
 
 
@@ -151,12 +174,20 @@ def parse_date(value: object, field: str) -> date:
     one canonical shape, so anything else is a typed refusal.
     """
     if isinstance(value, date) and not isinstance(value, datetime):
-        return value
-    if isinstance(value, str) and _DATE_RE.match(value.strip()):
+        parsed = value
+    elif isinstance(value, str) and _DATE_RE.match(value.strip()):
         try:
-            return date.fromisoformat(value.strip())
+            parsed = date.fromisoformat(value.strip())
         except ValueError:
-            pass
+            parsed = None
+    else:
+        parsed = None
+    if parsed is not None:
+        if not _MIN_YEAR <= parsed.year <= _MAX_YEAR:
+            fail("bad_date",
+                 f"{field} year must be between {_MIN_YEAR} and {_MAX_YEAR}",
+                 field=field)
+        return parsed
     fail("bad_date", f"{field} must be an ISO date (YYYY-MM-DD)", field=field)
 
 
