@@ -2,37 +2,16 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 import sqlite3
 from pathlib import Path
 
-from tests.conftest import Cli
+from tests.conftest import Cli, fresh_cli, write_bundle
 
 STAMP = "2026-01-02T03:04:05Z"
 
 
-def write_bundle(path: Path, tables: dict[str, object]) -> Path:
-    stamp = hashlib.sha256(json.dumps(tables, sort_keys=True).encode("utf-8")).hexdigest()
-    path.write_text(
-        json.dumps(
-            {
-                "format": "stitchledger.bundle",
-                "version": 1,
-                "exported_at": STAMP,
-                "tables": tables,
-                "stamp": stamp,
-            }
-        ),
-        encoding="utf-8",
-    )
-    return path
 
 
-def fresh(tmp_path: Path) -> Cli:
-    cli = Cli(tmp_path / "fresh.db")
-    cli.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh")
-    return cli
 
 
 def snapshot(cli: Cli) -> dict[str, list[tuple[object, ...]]]:
@@ -96,7 +75,7 @@ def order(code: str, buyer_code: str, style_code: str, **overrides: object) -> d
 
 
 def test_check_predicts_import_row_for_row_and_writes_nothing(tmp_path: Path) -> None:
-    cli = fresh(tmp_path)
+    cli = fresh_cli(tmp_path)
     existing = cli.buyer("B-DB", actor="root-admin", name="Existing", country="DE")
     # Bundle order is deliberately not foreign-key order: the order
     # rows come first and only apply because staging follows the
@@ -188,7 +167,7 @@ def test_check_predicts_import_row_for_row_and_writes_nothing(tmp_path: Path) ->
 
 
 def test_check_reports_dq_delta_and_mirrors_import_exit(tmp_path: Path) -> None:
-    cli = fresh(tmp_path)
+    cli = fresh_cli(tmp_path)
     path = write_bundle(
         tmp_path / "bundle.json",
         {
@@ -230,7 +209,7 @@ def test_check_reports_dq_delta_and_mirrors_import_exit(tmp_path: Path) -> None:
 
 
 def test_check_dq_delta_can_be_negative(tmp_path: Path) -> None:
-    cli = fresh(tmp_path)
+    cli = fresh_cli(tmp_path)
     cli.buyer("B-MX", actor="root-admin", name="Matrix", country="DE")
     cli.style("ST-MX", actor="root-admin")
     cli.purchase_order(
