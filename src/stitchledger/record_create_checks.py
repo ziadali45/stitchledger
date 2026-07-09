@@ -13,6 +13,7 @@ applies rows as stated and the DQ catalogue flags legacy states.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from decimal import Decimal
 from typing import NoReturn
 
 from stitchledger.errors import refuse
@@ -209,8 +210,63 @@ def _operation_seq_unique(session: Session, entity: Entity,
     if duplicate:
         _guard(entity, "seq", "already names an operation on this style", values["seq"])
 
+
+def _bom_line_unique(session: Session, entity: Entity,
+                     values: Mapping[str, object]) -> None:
+    duplicate = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM bom_lines WHERE style_id = ?"
+        " AND item_kind = ? AND item_code = ?",
+        (_value(values, "style_id"), str(values["item_kind"]),
+         str(values["item_code"])),
+    )
+    if duplicate:
+        _guard(entity, "item_code",
+               f"already has a {values['item_kind']} line on this style",
+               values["item_code"])
+
+
+def _remnant_roll_cap(session: Session, entity: Entity,
+                      values: Mapping[str, object]) -> None:
+    """Remnants are cut from the roll: their metres cannot exceed it.
+
+    Scrapped remnants release their metres back to the roll; every
+    other state still holds cloth that came off it. Decimal text
+    sums through dec_sum so no float touches the comparison.
+    """
+    roll = session.fetchone(
+        "SELECT length_m FROM fabric_rolls WHERE id = ?",
+        (_value(values, "roll_id"),),
+    )
+    if roll is None:
+        return
+    held = session.fetchone(
+        "SELECT COALESCE(dec_sum(metres), '0') AS total FROM remnants"
+        " WHERE roll_id = ? AND status != 'scrapped'",
+        (_value(values, "roll_id"),),
+    )
+    length = Decimal(str(roll["length_m"]))
+    existing = Decimal(str(held["total"])) if held is not None else Decimal(0)
+    if existing + Decimal(str(values["metres"])) > length:
+        _guard(entity, "metres",
+               f"takes remnant metres over the roll length {length}",
+               length - existing)
+
+
+def _chemical_substance_unique(session: Session, entity: Entity,
+                               values: Mapping[str, object]) -> None:
+    duplicate = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM chemical_restrictions"
+        " WHERE status = 'active' AND lower(substance) = lower(?)",
+        (str(values["substance"]),),
+    )
+    if duplicate:
+        _guard(entity, "substance",
+               "already has an active restriction", values["substance"])
+
 CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
+    "bom_line_unique": _bom_line_unique,
     "bundle_plan_cap": _bundle_plan_cap,
+    "chemical_substance_unique": _chemical_substance_unique,
     "cost_actual_order": _cost_actual_order,
     "defect_record_cap": _defect_record_cap,
     "finishing_process_cap": _finishing_process_cap,
@@ -220,6 +276,7 @@ CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
     "operation_seq_unique": _operation_seq_unique,
     "po_line_unique": _po_line_unique,
     "production_entry_bounds": _production_entry_bounds,
+    "remnant_roll_cap": _remnant_roll_cap,
     "rework_bundle_cap": _rework_bundle_cap,
     "subcontract_cap": _subcontract_cap,
 }

@@ -30,7 +30,8 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "bom-line | style_id:ref=styles "
     "item_kind:choice=fabric/trim/accessory/packaging/thread/label@fabric item_code "
     "description? consumption:decimal=0..1000 unit:choice=metre/piece/kilogram/cone/set@metre "
-    "wastage_bp:bp=0 unit_cost_cents:cents=0 |  | status=none created=no",
+    "wastage_bp:bp=0 unit_cost_cents:cents=0 |  | status=none created=no "
+    "create_validators=bom_line_unique",
     "operation | style_id:ref=styles seq:pos name "
     "machine:choice=overlock/flatlock/single_needle/double_needle/"
     "buttonhole/bartack/manual/press@single_needle "
