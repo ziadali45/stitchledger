@@ -123,3 +123,41 @@ def test_lc_cost_freight_and_unique_keys(factory: Cli) -> None:
         "operation", seq=1, name="Duplicate", smv_minutes="1", error="create_guard"
     )
     assert duplicate_seq["details"]["field"] == "seq"
+
+
+def test_bom_line_duplicate_item_refuses(factory: Cli) -> None:
+    factory.create(
+        "bom-line", item_kind="trim", item_code="ZIP-9", consumption="1", unit="piece"
+    )
+    refused = factory.refused_create(
+        "bom-line", item_kind="trim", item_code="ZIP-9", consumption="2",
+        unit="piece", error="create_guard",
+    )
+    assert refused["details"]["field"] == "item_code"
+    other_kind = factory.create(
+        "bom-line", item_kind="accessory", item_code="ZIP-9", consumption="1",
+        unit="piece",
+    )
+    assert other_kind["item_code"] == "ZIP-9"
+
+
+def test_remnant_metres_capped_by_roll(factory: Cli) -> None:
+    # Seeded roll R-1 is 1500 m; remnants hold cloth cut from it.
+    factory.create("remnant", "REM-A", metres="1000")
+    refused = factory.refused_create(
+        "remnant", "REM-B", metres="500.01", error="create_guard"
+    )
+    assert refused["details"]["field"] == "metres"
+    exact = factory.create("remnant", "REM-C", metres="500")
+    assert exact["metres"] == "500"
+
+
+def test_chemical_substance_active_unique(factory: Cli) -> None:
+    factory.create(
+        "chemical-restriction", "CR-A", substance="Formaldehyde", limit_value="75"
+    )
+    refused = factory.refused_create(
+        "chemical-restriction", "CR-B", substance="formaldehyde",
+        limit_value="50", error="create_guard",
+    )
+    assert refused["details"]["field"] == "substance"
