@@ -248,7 +248,21 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 
 
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    """Freshness, failure and flapping verdicts per pipeline kind.
+
+    A kind that ran once long ago is not healthy, and an assertion
+    alternating pass/fail is not stable: age is judged against
+    ``max_age_days`` as of ``as_of``, flapping counts assertion
+    transitions across the last five runs, and the violation trend
+    compares the last two runs. Exit 1 names every unhealthy kind;
+    the payload states each verdict so a scheduler can act on it.
+    """
     session = ctx.db()
+    as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
+    max_age = v.require_range(
+        v.parse_int(values.get("max_age_days", 7), "max_age_days"),
+        "max_age_days", 0, 3650,
+    )
     latest = session.fetchall(
         "SELECT kind, finished_at AS last_finished, actor AS last_actor,"
         " assertion AS last_assertion, violations AS last_violations"
@@ -264,29 +278,81 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         " COALESCE(SUM(violations), 0) AS total_violations"
         " FROM pipeline_runs GROUP BY kind"
     )
+    # Last five runs per kind in one windowed pass: assertion
+    # transitions (flapping) and the previous violation count
+    # (trend) without a query per kind.
+    recent = session.fetchall(
+        "SELECT kind, assertion, violations FROM ("
+        " SELECT kind, assertion, violations,"
+        " ROW_NUMBER() OVER (PARTITION BY kind ORDER BY id DESC) AS rn"
+        " FROM pipeline_runs) WHERE rn <= 5 ORDER BY kind, rn"
+    )
+    history: dict[str, list[object]] = {}
+    for row in recent:
+        history.setdefault(str(row["kind"]), []).append(row)
     seen = {str(r["kind"]): r for r in latest}
     counted = {str(r["kind"]): r for r in totals}
-    out = [ { "kind": kind,
-            "state": "completed" if kind in seen else "never_run",
-            "last_finished": seen[kind]["last_finished"] if kind in seen else None,
-            "last_actor": seen[kind]["last_actor"] if kind in seen else None,
-            "last_assertion": seen[kind]["last_assertion"] if kind in seen else None,
-            "last_violations": seen[kind]["last_violations"] if kind in seen else None,
+    out = []
+    for kind in PIPELINE_KINDS:
+        last = seen.get(kind)
+        runs = history.get(kind, [])
+        assertions = [str(r["assertion"]) for r in runs if r["assertion"]]
+        transitions = sum(
+            1 for before, after in zip(assertions, assertions[1:], strict=False)
+            if before != after
+        )
+        age_days = None
+        if last is not None:
+            finished = v.parse_date(str(last["last_finished"])[:10], "last_finished")
+            age_days = (as_of - finished).days
+        if last is None:
+            verdict = "never_run"
+        elif age_days is not None and age_days > max_age:
+            verdict = "stale"
+        elif last["last_assertion"] == "fail":
+            verdict = "failing"
+        elif transitions >= 2:
+            verdict = "flapping"
+        else:
+            verdict = "ok"
+        previous = runs[1]["violations"] if len(runs) > 1 else None
+        trend = None
+        if last is not None and previous is not None:
+            delta = int(str(last["last_violations"])) - int(str(previous))
+            trend = "rising" if delta > 0 else "falling" if delta < 0 else "flat"
+        out.append({
+            "kind": kind,
+            "state": "completed" if last is not None else "never_run",
+            "verdict": verdict,
+            "age_days": age_days,
+            "transitions": transitions,
+            "violation_trend": trend,
+            "last_finished": last["last_finished"] if last is not None else None,
+            "last_actor": last["last_actor"] if last is not None else None,
+            "last_assertion": last["last_assertion"] if last is not None else None,
+            "last_violations": last["last_violations"] if last is not None else None,
             "runs": counted[kind]["runs"] if kind in counted else 0,
             "failures": counted[kind]["failures"] if kind in counted else 0,
             "total_violations": counted[kind]["total_violations"] if kind in counted else 0,
-        }
-        for kind in PIPELINE_KINDS
-    ]
-    never = [r["kind"] for r in out if r["state"] == "never_run"]
+        })
+    by_verdict = {
+        verdict: [r["kind"] for r in out if r["verdict"] == verdict]
+        for verdict in ("never_run", "stale", "failing", "flapping")
+    }
     payload: Payload = {
+        "as_of": as_of.isoformat(),
+        "max_age_days": max_age,
         "kinds": out,
-        "never_run": never,
+        "never_run": by_verdict["never_run"],
+        "stale": by_verdict["stale"],
+        "failing": by_verdict["failing"],
+        "flapping": by_verdict["flapping"],
         "dq_assertions": len(DQ_KINDS),
         "dq_failing": sum(1 for r in out if r["last_assertion"] == "fail"),
-        "dq_never_run": sum(1 for kind in never if kind in DQ_KINDS),
+        "dq_never_run": sum(1 for kind in by_verdict["never_run"] if kind in DQ_KINDS),
     }
-    return payload, 1 if never else 0
+    unhealthy = any(by_verdict.values())
+    return payload, 1 if unhealthy else 0
 
 
 def _version(ctx: Context, values: dict[str, object]) -> Payload:
@@ -335,5 +401,7 @@ def system_commands() -> list[Command]:
             (Arg("kind", required=True, choices=PIPELINE_KINDS), opt("as_of")),
             help="run and record a pipeline check",
         ),
-        query("pipeline health", _pipeline_health, help="pipeline run freshness"),
+        query("pipeline health", _pipeline_health,
+              (opt("as_of"), num("max_age_days", 7)),
+              help="pipeline run freshness, failure and flapping verdicts"),
     ]
