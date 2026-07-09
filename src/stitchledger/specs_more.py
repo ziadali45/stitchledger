@@ -22,7 +22,8 @@ MORE_ENTITIES: tuple[Entity, ...] = entities(
     "create=fabric guarded=verdict guarded_to=closed",
     "remnant | code roll_id:ref=fabric_rolls metres:decimal=0..100000 colour? shade_lot? "
     "status:status=available/reserved/used/scrapped | available>reserved,used,scrapped "
-    "reserved>available,used,scrapped used> scrapped> | create=fabric",
+    "reserved>available,used,scrapped used> scrapped> | create=fabric "
+    "create_validators=remnant_roll_cap",
     "finishing-entry | code po_id:ref=purchase_orders "
     "process:choice=wash/iron/press/fold/tag/pack@wash quantity:pos defects:nonneg=0 "
     "entry_date:date status:status=open/done/rework | open>done,rework rework>open,done done> | "
@@ -44,5 +45,5 @@ MORE_ENTITIES: tuple[Entity, ...] = entities(
     "create_validators=cost_actual_order",
     "chemical-restriction | code substance limit_value:decimal=0z..1000000 unit?:text=mg/kg "
     "applies_to? status:status=active/superseded | active>superseded superseded> | "
-    "create=quality",
+    "create=quality create_validators=chemical_substance_unique",
 )
