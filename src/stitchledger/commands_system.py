@@ -6,6 +6,7 @@ Discovery rows (reports, calculators, search) live in
 
 from __future__ import annotations
 
+import itertools
 import json
 from datetime import date
 
@@ -298,7 +299,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         runs = history.get(kind, [])
         assertions = [str(r["assertion"]) for r in runs if r["assertion"]]
         transitions = sum(
-            1 for before, after in zip(assertions, assertions[1:], strict=False)
+            1 for before, after in itertools.pairwise(assertions)
             if before != after
         )
         age_days = None
