@@ -3,7 +3,10 @@
 Each validator receives one :class:`UpdateCheck` and states only
 its own invariant; the floor and reassignment guard shapes live on
 that value once. The registry must agree with the declared
-validator set in the entity specs.
+validator set in the entity specs. Transition guards below state
+the same kind of invariant for status moves: a target status the
+transition graph allows can still be refused while dependent
+records make it a lie.
 """
 
 from __future__ import annotations
@@ -63,6 +66,87 @@ Validator = Callable[[UpdateCheck], None]
 
 def _exists(session: Session, sql: str, row_id: int) -> bool:
     return session.scalar_int(sql, (row_id,) * sql.count("?")) > 0
+
+
+# --- Transition guards ----------------------------------------------
+# One table keyed by (entity, target status); each row is the reason
+# stated in the refusal and one COUNT probe over the records that
+# block the move, bound to the moving row's id. The definitions of
+# "open" match the rest of the ledger: orders are open while
+# confirmed or in production, CAPA actions while neither done nor
+# verified, maintenance jobs while scheduled or in progress, and a
+# roster while its operators are active. Cancelled shipments and
+# void invoices are history, not dependents, so they never block a
+# cancellation; production entries have no status and always count.
+# A bundle completes only once it has left the cut stage: the stage
+# field, not the cut plan's status, says whether sewing happened.
+# An invoice with recorded payment normally sits in part_paid or
+# paid, which the graph already keeps from void; the probe also
+# covers imported or legacy rows still marked issued.
+_TRANSITION_GUARDS: dict[tuple[str, str], tuple[str, str]] = {
+    ("invoice", "void"): (
+        "payment has been recorded against it",
+        "SELECT COUNT(*) AS n FROM invoices WHERE id = ? AND paid_cents > 0",
+    ),
+    ("audit-finding", "verified"): (
+        "CAPA actions are still open",
+        "SELECT COUNT(*) AS n FROM capa_actions"
+        " WHERE finding_id = ? AND status NOT IN ('done', 'verified')",
+    ),
+    ("bundle", "complete"): (
+        "the bundle is still at the cut stage",
+        "SELECT COUNT(*) AS n FROM bundles WHERE id = ? AND stage = 'cut'",
+    ),
+    ("purchase-order", "cancelled"): (
+        "shipments, invoices or production entries depend on it",
+        "SELECT (SELECT COUNT(*) FROM shipments"
+        " WHERE po_id = ? AND status != 'cancelled')"
+        " + (SELECT COUNT(*) FROM invoices WHERE po_id = ? AND status != 'void')"
+        " + (SELECT COUNT(*) FROM production_entries WHERE po_id = ?) AS n",
+    ),
+    ("buyer", "closed"): (
+        "open orders remain for the buyer",
+        "SELECT COUNT(*) AS n FROM purchase_orders"
+        " WHERE buyer_id = ? AND status IN ('confirmed', 'in_production')",
+    ),
+    ("style", "discontinued"): (
+        "open orders remain for the style",
+        "SELECT COUNT(*) AS n FROM purchase_orders"
+        " WHERE style_id = ? AND status IN ('confirmed', 'in_production')",
+    ),
+    ("machine", "retired"): (
+        "open maintenance jobs remain for the machine",
+        "SELECT COUNT(*) AS n FROM maintenance_jobs"
+        " WHERE machine_id = ? AND status IN ('scheduled', 'in_progress')",
+    ),
+    ("sewing-line", "maintenance"): (
+        "operators are still assigned to the line",
+        "SELECT COUNT(*) AS n FROM line_operators WHERE line_id = ? AND status = 'active'",
+    ),
+}
+
+
+def check_transition_guard(
+    session: Session, entity: Entity, current: Row, to_status: str
+) -> None:
+    """Refuse a declared transition its dependents still contradict.
+
+    Runs inside the transition's write transaction, after the
+    graph check, so an undeclared move keeps its ``bad_transition``
+    refusal and a guarded one names the blocking records instead.
+    """
+    guard = _TRANSITION_GUARDS.get((entity.name, to_status))
+    if guard is None:
+        return
+    reason, probe = guard
+    blockers = session.scalar_int(probe, (row_int(current, "id"),) * probe.count("?"))
+    if blockers:
+        refuse("transition_guard",
+            f"{entity.name} cannot move to {to_status}: {reason}",
+            entity=entity.name,
+            to=to_status,
+            blockers=blockers,
+        )
 
 
 def _buyer_currency(check: UpdateCheck) -> None:
