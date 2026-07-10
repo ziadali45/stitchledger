@@ -13,10 +13,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from tests.conftest import Cli, refused_call
 
 from stitchledger import validate as v
-from stitchledger.errors import StitchError
-from tests.conftest import Cli, refused_call
 
 
 @pytest.mark.parametrize("text", ["a\x00b", "a\x07b", "a\x1bb", "a\x7fb"])
