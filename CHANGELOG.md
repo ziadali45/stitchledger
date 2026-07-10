@@ -6,6 +6,27 @@ semantic versioning; the package version has one source of truth in
 
 ## Unreleased
 
+Depth pass on existing commands: shipment cartons are domain-owned
+(the generic writer refuses them), buyer currency locks once any
+purchase order exists, and declared create validators guard
+cross-entity rows at write time (invoice/order buyer match, bundle
+and finishing caps, defect and rework caps, LC shares, freight
+routes, duplicate order lines, operations, BOM items, remnants
+against roll length, active chemical restrictions). The audit log
+is hash-chained and append-only (schema v15) with filtered list,
+export and whole-chain verification. Money boards state totals per
+currency and never sum across currencies; order margins state an
+FX rate or refuse the mix. Bundle check simulates the import in a
+rolled-back transaction and reports the data-quality delta.
+Pipeline health answers stale, failing and flapping verdicts with
+violation trends. Input validation bounds control characters,
+decimal digits and date years. Conversion offset the depth:
+calculator case tables, command binder runs and shared test
+wrappers are declared rows with one home each; duplicate-extra
+measured 3,868 with repeated blocks and near-duplicate pairs zero
+against the unchanged 800 ceiling -- the gate remains red on
+extra and is stated plainly.
+
 Verified-fix pass: seven insight reports (cutting progress, carton
 shipment cover, invoice shipment lag, roll order allocation,
 bookings by carrier, shade-lot depth, remnant recovery) pre-aggregate
