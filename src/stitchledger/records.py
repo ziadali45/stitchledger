@@ -13,7 +13,12 @@ from typing import cast
 
 from stitchledger import validate as v
 from stitchledger.errors import bad_transition, duplicate, fail, refuse
-from stitchledger.record_checks import UPDATE_VALIDATOR_FNS, UpdateCheck, other_active_admins
+from stitchledger.record_checks import (
+    UPDATE_VALIDATOR_FNS,
+    UpdateCheck,
+    check_transition_guard,
+    other_active_admins,
+)
 from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
 from stitchledger.record_create_checks import CREATE_VALIDATOR_FNS
 from stitchledger.render import Payload
@@ -236,6 +241,11 @@ def transition_record(session: Session, entity: Entity,
             raise bad_transition(f"{entity.name} cannot move {current_status} -> {to_status}",
                 **{"from": current_status, "to": to_status, "allowed": list(allowed)},
             )
+        # The graph allows the move; dependent records may still
+        # forbid it (open CAPA, open orders, an assigned roster).
+        # The probe runs in this transaction, so the count and the
+        # write it guards cannot be split by a concurrent change.
+        check_transition_guard(session, entity, current, to_status)
         session.update(entity.table, row_int(current, "id"),
             {entity.status_field: to_status},
             action=f"{entity.name}.transition", actor=actor,
