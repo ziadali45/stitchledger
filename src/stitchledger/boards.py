@@ -21,6 +21,7 @@ from typing import Protocol, cast
 
 from stitchledger import validate as v
 from stitchledger.board_helpers import (
+    _cap_rows,
     _column_totals,
     _entry_helpers,
     _helpers,
@@ -80,7 +81,8 @@ def declared_board(session: Session, as_of: date,
     counts: str = "", *,
     sort_by: str = "",
     keep: str = "",
-    extra: dict[str, object] | None = None) -> Payload:
+    extra: dict[str, object] | None = None,
+    limit: int | None = None) -> Payload:
     """Run one declared board: query, shape entries, verdict, counts.
 
     ``fields`` and ``counts`` are ``name=expr;...`` assignments (a
@@ -94,7 +96,14 @@ def declared_board(session: Session, as_of: date,
     whose order is not the query order. ``keep`` is an entry
     expression filtering the emitted rows; verdict and counts still
     see every entry, so a board can report only its exceptions
-    while counting the whole book.
+    while counting the whole book. Emitted rows are capped (see
+    :func:`stitchledger.board_helpers._cap_rows`): ``limit`` below
+    the cap is honoured, above it clamped with ``truncated``
+    stated, and the payload states ``total``/``returned``/
+    ``truncated`` over the rows eligible to emit. The cap bounds
+    emitted output, not fetch memory -- the query still fetches
+    the whole book, and verdict and counts are computed over it
+    before the page is cut.
     """
     _validate_board_row(fields, verdict, counts, sort_by, keep)
     field_specs = model_assignments(fields)
@@ -136,7 +145,10 @@ def declared_board(session: Session, as_of: date,
         if keep
         else entries
     )
-    return board_payload(as_of, shown, verdict_value, **count_values)
+    # Cut the page last: verdict and counts above already saw the
+    # whole book, so capping emitted rows cannot change them.
+    page, cap_values = _cap_rows(shown, limit)
+    return board_payload(as_of, page, verdict_value, **count_values, **cap_values)
 
 
 def declared_rows(session: Session, sql: str,
@@ -144,7 +156,8 @@ def declared_rows(session: Session, sql: str,
     fields: str,
     verdict: str,
     counts: str = "", *,
-    extra: dict[str, object] | None = None) -> BoardResult:
+    extra: dict[str, object] | None = None,
+    limit: int | None = None) -> BoardResult:
     """Run one undated declared board: query, shape entries, verdict.
 
     The tuple-board counterpart of :func:`declared_board` for domain
@@ -154,7 +167,11 @@ def declared_rows(session: Session, sql: str,
     target, a period) into every expression; counts state which of
     them the answer repeats. The
     fetch/shape/count loop lives here once instead of being copied
-    into every hand board.
+    into every hand board. Emitted rows are capped exactly as in
+    :func:`declared_board`: ``limit`` below the cap honoured,
+    above it clamped with ``truncated`` stated, verdict and counts
+    whole-book, and the cap bounds emitted output, not fetch
+    memory.
     """
     _validate_board_row(fields, verdict, counts, "", "")
     rows = _exact_rows(session, sql, bound)
@@ -169,7 +186,8 @@ def declared_rows(session: Session, sql: str,
     count_values = {
         name: model_expr(expr, board_env) for name, expr in model_assignments(counts)
     }
-    return verdict_value, {"rows": entries, **count_values}
+    page, cap_values = _cap_rows(entries, limit)
+    return verdict_value, {"rows": page, **count_values, **cap_values}
 
 
 def board( sql: str, fields: str,
@@ -189,7 +207,14 @@ def board( sql: str, fields: str,
     convention -- so a board states params only when a placeholder
     binds a derived parameter or literal instead. The mechanics --
     session, fetch, shaping, payload -- live here once instead of
-    scaffolding repeated at every board call site.
+    scaffolding repeated at every board call site. A board
+    parameter named ``limit`` is the emitted-row limit: honoured
+    below the central cap, clamped to it above, with the payload
+    stating ``total``/``returned``/``truncated`` either way. A
+    board whose query also binds that limit fetches only that
+    many rows -- fetch semantics are the board's declaration and
+    stay unchanged; the cap bounds what is emitted from what was
+    fetched and shaped.
     """
 
     _validate_board_row(fields, verdict, counts, sort_by, keep)
@@ -218,6 +243,7 @@ def board( sql: str, fields: str,
             return declared_board(
                 session, as_of, sql, bound, fields, verdict, counts,
                 sort_by=sort_by, keep=keep, extra=dict(kwargs),
+                limit=cast("int | None", kwargs.get("limit")),
             )
 
         wraps(fn)(run)
@@ -332,9 +358,13 @@ def board_row( name: str,
             raw = kwargs[param_name]
             if kind == "int":
                 number = v.parse_int(raw, param_name)
-                values[param_name] = (
-                    v.require_range(number, param_name, int(low), int(high)) if low else number
-                )
+                # A stated limit above the emitted-row cap is
+                # clamped by the cap, with truncation stated in
+                # the payload, not refused here; its lower bound
+                # still refuses with the stated range, unchanged.
+                if low and not (param_name == "limit" and number >= int(low)):
+                    number = v.require_range(number, param_name, int(low), int(high))
+                values[param_name] = number
             elif kind == "decimal":
                 values[param_name] = ( v.decimal_range(raw, param_name, low, high)
                     if low
