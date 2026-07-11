@@ -7,6 +7,7 @@ fetch/shape/count mechanics that use them.
 
 from __future__ import annotations
 
+import ast
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
@@ -22,6 +23,47 @@ from stitchledger.calc_model_expr import (
 from stitchledger.dates import add_business_days, business_days_between
 from stitchledger.errors import fail
 from stitchledger.render import Payload
+
+# Emitted rows per board, however large the book behind it. This
+# bounds emitted output only, not fetch memory: the board query
+# still fetches and shapes every row, and verdict and counts are
+# computed over that whole book before the page is cut, so a capped
+# page never changes what the board concludes -- only how much of
+# it the payload repeats.
+BOARD_ROW_CAP = 500
+
+# Payload keys the cap states on every board; a board count may not
+# reuse them, or the count and the cap would silently overwrite
+# each other in the same payload.
+_CAP_KEYS = frozenset({"total", "returned", "truncated"})
+
+
+def _cap_rows(
+    entries: list[Payload], limit: int | None = None
+) -> tuple[list[Payload], Payload]:
+    """Cut shaped entries to the emitted page, stating the cut.
+
+    ``total`` counts every row eligible to emit (after any ``keep``
+    filter), ``returned`` the rows on the page, and ``truncated``
+    whether eligible rows were left off it. An explicit ``limit``
+    below the cap is honoured as the page size; a limit above the
+    cap is clamped to the cap, with ``truncated`` stating whether
+    the clamp (or the limit) actually left rows off -- never a
+    silent cut. The cap bounds emitted output, not fetch memory:
+    callers fetch and shape the whole book first, so verdicts and
+    counts computed before this cut stay whole-book.
+    """
+    if limit is not None and (
+        isinstance(limit, bool) or not isinstance(limit, int) or limit < 1
+    ):
+        fail("bad_board_row", f"board limit {limit!r} is not a positive integer")
+    page_size = BOARD_ROW_CAP if limit is None else min(limit, BOARD_ROW_CAP)
+    page = entries[:page_size]
+    return page, {
+        "total": len(entries),
+        "returned": len(page),
+        "truncated": len(entries) > len(page),
+    }
 
 
 def _pct_of(part: object, whole: object) -> Decimal:
@@ -119,15 +161,25 @@ def _totals_by(
     the board, zero-filled, so a stage or horizon with no money in a
     currency reads as zero there rather than vanishing.
     """
-    chosen = [
-        entry
-        for entry in entries
-        if where_field is None or entry.get(where_field) in where_values
-    ]
-    return {
-        value: _total([e for e in chosen if str(e[field]) == value])(summed)
-        for value in sorted({str(e[field]) for e in entries})
-    }
+    # One pass over the entries, not one scan per group: a board
+    # with many groups over a large book stays linear. Group keys
+    # come from every entry (zero-filled when the filter excludes
+    # them all); only chosen entries add to a group's sum, staying
+    # integer while every summed value is.
+    sums: dict[str, int | Decimal] = {}
+    for entry in entries:
+        group = str(entry[field])
+        sums.setdefault(group, 0)
+        if where_field is not None and entry.get(where_field) not in where_values:
+            continue
+        value = entry.get(summed)
+        if value is None:
+            continue
+        if isinstance(value, int) and not isinstance(value, bool):
+            sums[group] += value
+        else:
+            sums[group] = Decimal(str(sums[group])) + Decimal(str(value))
+    return {group: sums[group] for group in sorted(sums)}
 
 
 def _amounts_by(totals: dict[str, int]) -> dict[str, str]:
@@ -147,6 +199,20 @@ def _share_pct_by(part: dict[str, int], extra: dict[str, int]) -> dict[str, str]
         )
         for value in sorted(set(part) | set(extra))
     }
+
+
+def _counts_by(entries: list[Payload], field: str) -> dict[object, int]:
+    """Entry count per field value, first-seen order, in one pass.
+
+    Counting by rescanning the entries per distinct value is
+    quadratic on a large book with many values; the tally below
+    keeps the same keys, order and counts in linear time.
+    """
+    counts: dict[object, int] = {}
+    for entry in entries:
+        value = entry[field]
+        counts[value] = counts.get(value, 0) + 1
+    return counts
 
 
 def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
@@ -175,9 +241,7 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
         "first_where": lambda field, value: next(
             (entry for entry in entries if entry.get(field) == value), None
         ),
-        "counts_by": lambda field: { value: sum(1 for entry in entries if entry.get(field) == value)
-            for value in dict.fromkeys(entry[field] for entry in entries)
-        },
+        "counts_by": lambda field: _counts_by(entries, field),
         "totals_by": lambda field, summed: _totals_by(entries, field, summed),
         "totals_by_where": lambda field, summed, where_field, where_values: _totals_by(
             entries, field, summed, where_field, tuple(where_values)
@@ -203,6 +267,30 @@ def _column_totals(rows: list[dict[str, object]]) -> dict[str, object]:
     return totals
 
 
+def _uses_prior(field_specs: list[tuple[str, str]]) -> bool:
+    """Whether any field expression names ``prior`` as a value.
+
+    Detection is conservative: any load of the name counts, even
+    one a comprehension variable would shadow, so a board that
+    reads ``prior`` can never lose it -- the worst case is a copy
+    a board did not need. An unparseable field counts as naming
+    nothing here; shaping refuses it loudly when it is evaluated.
+    """
+    for _name, expr in field_specs:
+        try:
+            tree = ast.parse(expr, mode="eval")
+        except SyntaxError:
+            continue
+        if any(
+            isinstance(node, ast.Name)
+            and node.id == "prior"
+            and isinstance(node.ctx, ast.Load)
+            for node in ast.walk(tree)
+        ):
+            return True
+    return False
+
+
 def _shape_entries(
     rows: list[dict[str, object]],
     field_specs: list[tuple[str, str]],
@@ -215,7 +303,13 @@ def _shape_entries(
     Underscore fields are intermediates later fields may use, never
     emitted; ``prior`` carries intermediates of rows already shaped
     so a board can state cumulative quantities without a Python loop.
+    ``prior`` is materialised only when a field actually names it:
+    copying the intermediates list for every row of every board is
+    quadratic in the book size, paid by boards that never read it.
+    A board that does name it still gets a copy per row, so an
+    emitted field holding ``prior`` cannot grow as later rows shape.
     """
+    uses_prior = _uses_prior(field_specs)
     entries: list[Payload] = []
     intermediates: list[Payload] = []
     for row in rows:
@@ -224,8 +318,9 @@ def _shape_entries(
             **(extra or {}),
             **totals,
             **row,
-            "prior": list(intermediates),
         }
+        if uses_prior:
+            env["prior"] = list(intermediates)
         entry: Payload = {}
         intermediate: Payload = {}
         for name, expr in field_specs:
@@ -265,7 +360,10 @@ def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, ke
                 expr, seen, open_names=True, callables=callables, code="bad_board_row"
             )
     for name, expr in model_assignments(counts):
-        if not name.replace("_", "a").isalnum():
-            fail("bad_board_row", f"board count {name!r} is not a name")
+        if not name.replace("_", "a").isalnum() or name in _CAP_KEYS:
+            fail(
+                "bad_board_row",
+                f"board count {name!r} is not a name or states the row cap",
+            )
         validate_model_expr( expr, seen, open_names=True, callables=callables, code="bad_board_row"
         )
