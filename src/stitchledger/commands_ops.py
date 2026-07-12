@@ -132,7 +132,20 @@ def ops_commands() -> list[Command]:
                 {"args": (KEY, req("ratio_spec"), num("pieces_per_carton")), "unless": "planned"},
             ),
         ),
-        ("write", "shipment link-cartons", link_shipment_cartons),
+        (
+            "write",
+            "shipment link-cartons",
+            link_shipment_cartons,
+            {
+                "args": (
+                    KEY,
+                    req("carton_codes"),
+                    Arg("unlink", kind="bool", help="remove cartons instead of linking them"),
+                    opt("reason", ""),
+                ),
+                "help": "link packed cartons to a booked shipment, or unlink with a reason",
+            },
+        ),
         ("query", "shipment cartons", shipment_cartons, {"unless": "complete"}),
         production_read_rows( ("purchase-order mixed-carton-plan", mixed_carton_plan),
             (
