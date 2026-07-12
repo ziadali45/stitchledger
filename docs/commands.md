@@ -671,8 +671,8 @@ Leaf commands: 502
   Operators below a target efficiency with sessions to close the gap. Permission: production.
 ## pipeline
 
-- `stitchledger pipeline health `
-  pipeline run freshness. Permission: read.
+- `stitchledger pipeline health --as-of VALUE --max-age-days VALUE`
+  pipeline run freshness, failure and flapping verdicts. Permission: read.
 - `stitchledger pipeline run --kind VALUE* --as-of VALUE`
   run and record a pipeline check. Permission: write; mutation.
 ## planning
@@ -1005,8 +1005,8 @@ Leaf commands: 502
   create shipment record. Permission: write; mutation.
 - `stitchledger shipment documents --key VALUE*`
   Document completeness for one shipment, missing pieces named. Permission: read.
-- `stitchledger shipment link-cartons --key VALUE* --carton-codes VALUE*`
-  Link packed cartons to a shipment and mark them shipped. Permission: write; mutation.
+- `stitchledger shipment link-cartons --key VALUE* --carton-codes VALUE* --unlink --reason VALUE`
+  link packed cartons to a booked shipment, or unlink with a reason. Permission: write; mutation.
 - `stitchledger shipment list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list shipment records. Permission: read.
 - `stitchledger shipment show --key VALUE*`
