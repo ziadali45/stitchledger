@@ -8,6 +8,8 @@ create/list/update/transition operations on these primitives.
 
 from __future__ import annotations
 
+import json
+
 from stitchledger import validate as v
 from stitchledger.errors import fail, not_found, refuse
 from stitchledger.spec_types import Entity, Field
@@ -129,7 +131,58 @@ def _buyer_currency(session: Session, row: Row) -> str:
     return str(found["currency"]) if found is not None else ""
 
 
-def present(entity: Entity, row: Row, session: Session | None = None) -> Row:
+def _buyer_currencies(session: Session, rows: list[Row]) -> dict[tuple[str, int], str]:
+    """Currencies for many rows in at most two batched probes.
+
+    Rows name their buyer directly or through their purchase order;
+    both id sets resolve with one json_each IN-list each, so listing
+    a page of invoices costs the same probes as listing one.
+    """
+    buyer_ids = sorted({row_int(r, "buyer_id") for r in rows
+                        if isinstance(r.get("buyer_id"), int)})
+    po_ids = sorted({row_int(r, "po_id") for r in rows
+                     if not isinstance(r.get("buyer_id"), int)
+                     and isinstance(r.get("po_id"), int)})
+    currencies: dict[tuple[str, int], str] = {}
+    if buyer_ids:
+        for found in session.fetchall(
+            "SELECT id, currency FROM buyers"
+            " WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(buyer_ids),),
+        ):
+            currencies[("buyer", row_int(found, "id"))] = str(found["currency"])
+    if po_ids:
+        for found in session.fetchall(
+            "SELECT po.id AS id, b.currency AS currency FROM purchase_orders po"
+            " JOIN buyers b ON b.id = po.buyer_id"
+            " WHERE po.id IN (SELECT value FROM json_each(?))",
+            (json.dumps(po_ids),),
+        ):
+            currencies[("po", row_int(found, "id"))] = str(found["currency"])
+    return currencies
+
+
+def present_many(entity: Entity, rows: list[Row], session: Session) -> list[Row]:
+    """Present a page of rows with batched currency resolution."""
+    cents = [f for f in entity.declared_fields if f.kind == "cents"]
+    if not (entity.buyer_money and cents):
+        return [present(entity, row, session) for row in rows]
+    currencies = _buyer_currencies(session, rows)
+    presented = []
+    for row in rows:
+        if isinstance(row.get("buyer_id"), int):
+            key = ("buyer", row_int(row, "buyer_id"))
+        elif isinstance(row.get("po_id"), int):
+            key = ("po", row_int(row, "po_id"))
+        else:
+            key = None
+        currency = currencies.get(key) if key is not None else None
+        presented.append(present(entity, row, session, currency=currency or ""))
+    return presented
+
+
+def present(entity: Entity, row: Row, session: Session | None = None,
+            currency: str | None = None) -> Row:
     """Add human money companions without hiding the stored cents value.
 
     Factory money is USD and says so (``*_usd``). Buyer-linked cents
@@ -143,9 +196,9 @@ def present(entity: Entity, row: Row, session: Session | None = None) -> Row:
         if item.kind == "cents" and isinstance(out.get(item.name), int)
     ]
     if entity.buyer_money and cents_fields and session is not None:
-        currency = _buyer_currency(session, out)
-        if currency:
-            out["currency"] = currency
+        resolved = _buyer_currency(session, out) if currency is None else currency
+        if resolved:
+            out["currency"] = resolved
     suffix = "amount" if entity.buyer_money else "usd"
     for spec_field in cents_fields:
         out[f"{spec_field.name.removesuffix('_cents')}_{suffix}"] = v.format_money(
