@@ -1,0 +1,178 @@
+"""Carton and shipment integrity at the packing-list gate.
+
+Cartons are recorded before they ship, so the link command is where a
+carton must agree with its order: colour and sizes in the matrix, size
+counts summing to the carton quantity, a weight behind a label, and
+cumulative packed pieces within the order quantity. The packing list
+itself changes only while the shipment is booked.
+"""
+
+from __future__ import annotations
+
+from tests.conftest import Cli, accept_final
+
+
+def _shipment(factory: Cli, quantity: int) -> None:
+    accept_final(factory)
+    factory.shipment(quantity=quantity)
+
+
+def _link(factory: Cli, codes: str) -> dict:
+    return factory.ok("shipment link-cartons", key="SHP-1", carton_codes=codes)
+
+
+def _refused_link(factory: Cli, codes: str, error: str) -> dict:
+    return factory.refused(
+        "shipment link-cartons", key="SHP-1", carton_codes=codes, error=error
+    )
+
+
+def test_explicit_size_counts_link(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="S=25,M=50,L=25", quantity=100,
+        gross_weight_kg="5")
+    _shipment(factory, 100)
+    linked = _link(factory, "CTN-1")
+    assert linked["verdict"] == "complete"
+    assert linked["linked_pieces"] == 100
+    assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
+
+
+def test_ratio_size_mix_links(factory: Cli) -> None:
+    # The ratio form states proportions; ten pieces at 1:2:1 still
+    # account for the whole carton.
+    factory.carton("CTN-1", quantity=10)
+    _shipment(factory, 10)
+    assert _link(factory, "CTN-1")["linked_pieces"] == 10
+
+
+def test_cumulative_packed_cannot_exceed_order(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=600)
+    factory.carton("CTN-2", size_mix="M", quantity=500)
+    _shipment(factory, 600)
+    refused = _refused_link(factory, "CTN-1", "packed_exceeds_po")
+    assert refused["details"] == {"po": "PO-1", "packed": 1100, "ordered": 1000}
+    assert factory.ok("carton show", key="CTN-1")["status"] == "packed"
+    # Correcting the overpacked carton reopens the gate.
+    factory.ok("carton update", key="CTN-2", quantity=400)
+    assert _link(factory, "CTN-1")["linked_pieces"] == 600
+
+
+def test_carton_colour_must_be_in_matrix(factory: Cli) -> None:
+    factory.carton("CTN-1", colour="red", size_mix="M", quantity=100)
+    _shipment(factory, 100)
+    refused = _refused_link(factory, "CTN-1", "carton_colour_not_in_matrix")
+    assert refused["details"] == {"carton": "CTN-1", "colour": "red"}
+    assert factory.negative("shipment cartons", key="SHP-1")["linked_pieces"] == 0
+
+
+def test_carton_size_must_be_in_colour_matrix(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="XXL=100", quantity=100)
+    _shipment(factory, 100)
+    refused = _refused_link(factory, "CTN-1", "carton_size_not_in_matrix")
+    assert refused["details"] == {"carton": "CTN-1", "colour": "navy", "size": "XXL"}
+
+
+def test_size_mix_counts_must_sum_to_quantity(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="S=10,M=20", quantity=100)
+    _shipment(factory, 100)
+    refused = _refused_link(factory, "CTN-1", "carton_size_mix_sum")
+    assert refused["details"]["expected"] == 100
+    assert refused["details"]["actual"] == 30
+
+
+def test_size_mix_without_distribution_refuses(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="S:M:L", quantity=100)
+    factory.carton("CTN-2", size_mix="M=0,S=100", quantity=100)
+    _shipment(factory, 100)
+    _refused_link(factory, "CTN-1", "bad_size_mix")
+    _refused_link(factory, "CTN-2", "bad_size_mix")
+
+
+def test_labelled_carton_requires_weight(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=100)
+    factory.ok("carton transition", key="CTN-1", to="labelled")
+    _shipment(factory, 100)
+    _refused_link(factory, "CTN-1", "carton_weight_required")
+    factory.ok("carton update", key="CTN-1", gross_weight_kg="5.5")
+    assert _link(factory, "CTN-1")["linked_pieces"] == 100
+
+
+def test_link_refused_once_loaded_or_in_transit(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=600)
+    factory.carton("CTN-2", size_mix="M", quantity=100)
+    _shipment(factory, 700)
+    _link(factory, "CTN-1")
+    for status in ("loaded", "in_transit"):
+        factory.ok("shipment transition", key="SHP-1", to=status)
+        _refused_link(factory, "CTN-2", "bad_transition")
+    assert factory.ok("carton show", key="CTN-2")["status"] == "packed"
+
+
+def test_unlink_before_loading_with_reason_and_audit(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=600)
+    factory.carton("CTN-2", size_mix="M", quantity=400)
+    _shipment(factory, 1000)
+    _link(factory, "CTN-1,CTN-2")
+    unlinked = factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-2",
+        unlink=True, reason="wrong carton picked")
+    assert unlinked["linked_pieces"] == 600
+    assert unlinked["unlinked"] == ["CTN-2"]
+    assert unlinked["reason"] == "wrong carton picked"
+    assert factory.ok("carton show", key="CTN-2")["status"] == "packed"
+    audit = factory.ok("audit list", action="shipment-carton.unlink")
+    assert audit["returned"] == 1
+    assert audit["rows"][0]["actor"] == "amina"
+    assert "wrong carton picked" in audit["rows"][0]["detail"]
+    assert "CTN-2" in audit["rows"][0]["detail"]
+    # The carton can join the packing list again after correction.
+    assert _link(factory, "CTN-2")["verdict"] == "complete"
+
+
+def test_unlink_refusals(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=600)
+    factory.carton("CTN-2", size_mix="M", quantity=400)
+    _shipment(factory, 1000)
+    _link(factory, "CTN-1")
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
+        unlink=True, expect=2, error="blank_field")
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-2",
+        reason="not linking", expect=2, error="reason_without_unlink")
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-2",
+        unlink=True, reason="not on list", error="carton_not_linked")
+    factory.ok("shipment transition", key="SHP-1", to="loaded")
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
+        unlink=True, reason="too late", error="bad_transition")
+    assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
+
+
+def test_unlink_requires_actor(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=100)
+    _shipment(factory, 100)
+    _link(factory, "CTN-1")
+    code, _payload, stderr = factory.text("shipment link-cartons", key="SHP-1",
+        carton_codes="CTN-1", unlink=True, reason="picked in error", actor=None)
+    assert code == 2
+    assert "--actor" in stderr
+    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
+        unlink=True, reason="picked in error", actor="nobody", error="actor_unknown")
+    assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
+
+
+def test_shipped_carton_quantity_is_immutable(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=100)
+    _shipment(factory, 100)
+    _link(factory, "CTN-1")
+    refused = factory.refused("carton update", key="CTN-1", quantity=50,
+        error="update_guard")
+    assert refused["details"]["field"] == "quantity"
+    assert factory.ok("carton show", key="CTN-1")["quantity"] == 100
+
+
+def test_link_text_output(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="M", quantity=100)
+    _shipment(factory, 100)
+    code, text, _stderr = factory.text(
+        "shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+    assert code == 0
+    assert "CTN-1" in text
+    assert "100" in text
