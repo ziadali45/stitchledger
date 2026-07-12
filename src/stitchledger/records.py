@@ -19,7 +19,14 @@ from stitchledger.record_checks import (
     check_transition_guard,
     other_active_admins,
 )
-from stitchledger.record_coerce import coerce, coerce_field, get_record, present, resolve_ref
+from stitchledger.record_coerce import (
+    coerce,
+    coerce_field,
+    get_record,
+    present,
+    present_many,
+    resolve_ref,
+)
 from stitchledger.record_create_checks import CREATE_VALIDATOR_FNS
 from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
@@ -156,7 +163,7 @@ def list_records(session: Session,
         "returned": len(rows),
         "limit": limit,
         "offset": offset,
-        "rows": [present(entity, row, session) for row in rows],
+        "rows": present_many(entity, rows, session),
     }
 
 
