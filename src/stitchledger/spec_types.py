@@ -187,12 +187,12 @@ class Field:
 # set here lets the parser refuse a misspelled validator at import
 # instead of silently skipping a cross-entity floor on update.
 CREATE_VALIDATORS = frozenset({
-    "bom_line_unique", "bundle_plan_cap", "chemical_substance_unique",
-    "cost_actual_order", "defect_record_cap",
+    "bom_line_unique", "bundle_matrix", "bundle_plan_cap",
+    "chemical_substance_unique", "cost_actual_order", "defect_record_cap",
     "finishing_process_cap", "freight_route", "invoice_buyer_match",
-    "lc_share_cap", "operation_seq_unique", "po_line_unique",
-    "production_entry_bounds", "remnant_roll_cap", "rework_bundle_cap",
-    "subcontract_cap",
+    "invoice_cumulative_cap", "lc_share_cap", "line_operator_unique",
+    "operation_seq_unique", "po_line_unique", "production_entry_bounds",
+    "remnant_roll_cap", "rework_bundle_cap", "subcontract_cap",
 })
 
 UPDATE_VALIDATORS = frozenset({

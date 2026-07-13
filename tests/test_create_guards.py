@@ -161,3 +161,73 @@ def test_chemical_substance_active_unique(factory: Cli) -> None:
         limit_value="50", error="create_guard",
     )
     assert refused["details"]["field"] == "substance"
+
+
+def test_invoice_cumulative_cap_at_order_value(factory: Cli) -> None:
+    # Seeded PO-1 is 1000 pieces at 6.25, so its buyer-currency
+    # order value caps cumulative invoicing at 6250.00 exactly.
+    factory.invoice("INV-A", amount_cents="6000.00")
+    refused = factory.refused_create(
+        "invoice", "INV-B", amount_cents="250.01", error="create_guard"
+    )
+    assert refused["details"]["field"] == "amount_cents"
+    assert refused["details"]["floor"] == "25000"
+    exact = factory.invoice("INV-C", amount_cents="250.00")
+    assert exact["amount_cents"] == 25000
+    # Voiding releases the amount: the same exact invoice lands again.
+    factory.ok("invoice transition", key="INV-C", to="void")
+    reissued = factory.invoice("INV-D", amount_cents="250.00")
+    assert reissued["amount_cents"] == 25000
+
+
+def test_bundle_colour_size_must_be_in_order_matrix(factory: Cli) -> None:
+    # Seeded PO-1 matrix is navy S/M/L; the cut plan joins that order.
+    factory.cut_plan("CP-M", marker_length_m="5", plies=10, planned_qty=100)
+    wrong_colour = factory.refused_create(
+        "bundle", "BND-M1", cut_plan_id="CP-M", colour="black", size="M",
+        quantity=10, error="create_guard",
+    )
+    assert wrong_colour["details"]["field"] == "colour"
+    assert wrong_colour["details"]["floor"] == "black"
+    wrong_size = factory.refused_create(
+        "bundle", "BND-M2", cut_plan_id="CP-M", colour="navy", size="XL",
+        quantity=10, error="create_guard",
+    )
+    assert wrong_size["details"]["field"] == "size"
+    assert wrong_size["details"]["floor"] == "XL"
+    edge_cell = factory.bundle(
+        "BND-M3", cut_plan_id="CP-M", colour="navy", size="L", quantity=10
+    )
+    assert (edge_cell["colour"], edge_cell["size"]) == ("navy", "L")
+
+
+def test_line_operator_active_unique_and_roster_cap(factory: Cli) -> None:
+    factory.sewing_line("L-SMALL", name="Small line", operators=2)
+    factory.create(
+        "line-operator", line_id="L-SMALL", operator_code="OP-A", name="Ana"
+    )
+    duplicate = factory.refused_create(
+        "line-operator", line_id="L-1", operator_code="OP-A", name="Ana",
+        error="create_guard",
+    )
+    assert duplicate["details"]["field"] == "operator_code"
+    assert duplicate["details"]["floor"] == "OP-A"
+    second = factory.create(
+        "line-operator", line_id="L-SMALL", operator_code="OP-B", name="Bea"
+    )
+    over_roster = factory.refused_create(
+        "line-operator", line_id="L-SMALL", operator_code="OP-C", name="Cid",
+        error="create_guard",
+    )
+    assert over_roster["details"]["field"] == "line_id"
+    assert over_roster["details"]["floor"] == "0"
+    # Absent releases both the code and the roster place.
+    factory.ok("line-operator transition", key=str(second["id"]), to="absent")
+    moved = factory.create(
+        "line-operator", line_id="L-1", operator_code="OP-B", name="Bea"
+    )
+    assert moved["status"] == "active"
+    exact = factory.create(
+        "line-operator", line_id="L-SMALL", operator_code="OP-C", name="Cid"
+    )
+    assert exact["operator_code"] == "OP-C"
