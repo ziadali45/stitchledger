@@ -8,7 +8,6 @@ rather than database queries.
 from __future__ import annotations
 
 import contextlib
-import os
 import re
 import shutil
 import sqlite3
@@ -17,8 +16,10 @@ from urllib.parse import quote
 
 from stitchledger import validate as v
 from stitchledger.bundle import (
+    atomic_private_file,
     check_bundle,
     contract_schema,
+    copy_atomic_0600,
     export_bundle,
     import_bundle,
     load_bundle,
@@ -33,37 +34,14 @@ from stitchledger.store import Session
 admin = bound("admin")
 
 
-def _private_tmp(path: Path) -> Path:
-    """Create ``path`` empty at 0600 so no copy window is world-readable."""
-    if path.exists() or path.is_symlink():
-        path.unlink()
-    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    os.close(fd)
-    return path
-
-
-def _fsync_file(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
 def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
     target = Path(v.require_text(values["path"], "path", max_len=500))
     refuse_live_database_path(session, target, "backup")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = _private_tmp(target.with_suffix(target.suffix + ".tmp"))
-    try:
-        session.backup_to(tmp)
-        _fsync_file(tmp)
-        os.replace(tmp, target)
-    finally:
-        if tmp.exists():
-            tmp.unlink()
-    os.chmod(target, 0o600)
+    # SQLite's backup API is the producer; fsync is declared
+    # because the result is a database file, not a reproducible
+    # export.
+    atomic_private_file(target, session.backup_to, fsync=True)
     with session.transaction():
         session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
     return {"path": str(target), "bytes": target.stat().st_size,
@@ -145,15 +123,7 @@ def _validate_backup(source: Path, actor: str) -> int:
 def _safety_copy(session: Session, target: Path) -> Path:
     """Copy the live database aside before a restore replaces it."""
     safety = target.with_suffix(target.suffix + ".pre-restore")
-    tmp = _private_tmp(safety.with_suffix(safety.suffix + ".tmp"))
-    try:
-        session.backup_to(tmp)
-        _fsync_file(tmp)
-        os.replace(tmp, safety)
-    finally:
-        if tmp.exists():
-            tmp.unlink()
-    os.chmod(safety, 0o600)
+    atomic_private_file(safety, session.backup_to, fsync=True)
     return safety
 
 
@@ -168,13 +138,10 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
     safety = _safety_copy(session, target)
     session.close()
     ctx.session = None
-    tmp = target.with_suffix(target.suffix + ".restore-tmp")
     try:
-        _private_tmp(tmp)
-        shutil.copyfile(source, tmp)
-        _fsync_file(tmp)
-        os.replace(tmp, target)
-        os.chmod(target, 0o600)
+        # Streaming copy variant, fsync declared: the swap installs
+        # a database, so it flushes before replacing like a backup.
+        copy_atomic_0600(source, target, copier=shutil.copyfile, fsync=True)
         for suffix in ("-wal", "-shm"):
             side = Path(str(target) + suffix)
             if side.exists():
@@ -194,9 +161,6 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
             with contextlib.suppress(OSError, sqlite3.Error):
                 ctx.session = Session.connect(target)
         raise
-    finally:
-        if tmp.exists():
-            tmp.unlink()
     return {"path": str(source),
         "database": str(target),
         "schema_version": version,
