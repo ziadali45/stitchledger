@@ -288,7 +288,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         " ROW_NUMBER() OVER (PARTITION BY kind ORDER BY id DESC) AS rn"
         " FROM pipeline_runs) WHERE rn <= 5 ORDER BY kind, rn"
     )
-    history: dict[str, list[object]] = {}
+    history: dict[str, list[dict[str, object]]] = {}
     for row in recent:
         history.setdefault(str(row["kind"]), []).append(row)
     seen = {str(r["kind"]): r for r in latest}
