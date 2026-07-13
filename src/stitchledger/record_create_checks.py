@@ -45,6 +45,30 @@ def _invoice_buyer_match(session: Session, entity: Entity,
         _guard(entity, "buyer_id", "does not match the order buyer", order["buyer_id"])
 
 
+def _invoice_cumulative_cap(session: Session, entity: Entity,
+                            values: Mapping[str, object]) -> None:
+    # Order value and invoice amount are both buyer-currency cents
+    # (money=buyer on both specs), so the cap compares exact integer
+    # cents with no conversion. Void invoices release their amount
+    # back to the order; every other state still claims it.
+    if str(values.get("status", "issued")) == "void":
+        return
+    order = session.fetchone(
+        "SELECT quantity, unit_price_cents FROM purchase_orders WHERE id = ?",
+        (_value(values, "po_id"),),
+    )
+    if order is None:
+        return
+    _cumulative_cap(
+        session, entity, "amount_cents",
+        "SELECT COALESCE(SUM(amount_cents), 0) AS n FROM invoices"
+        " WHERE po_id = ? AND status != 'void'",
+        (_value(values, "po_id"),), _value(values, "amount_cents"),
+        row_int(order, "quantity") * row_int(order, "unit_price_cents"),
+        "invoiced cents for this order",
+    )
+
+
 def _bundle_plan_cap(session: Session, entity: Entity,
                      values: Mapping[str, object]) -> None:
     plan = session.fetchone(
@@ -66,6 +90,34 @@ def _bundle_plan_cap(session: Session, entity: Entity,
                f"takes bundled pieces over planned {plan['planned_qty']}",
                row_int(plan, "planned_qty") - bundled)
 
+
+
+def _bundle_matrix(session: Session, entity: Entity,
+                   values: Mapping[str, object]) -> None:
+    # A bundle is cut for one cell of its order's colour-size
+    # matrix, reached through the cut plan's order. Cells match
+    # exactly, as po_line_unique states them; one aggregate query
+    # tells a missing colour from a missing size within a colour
+    # so the refusal names the field that is actually absent.
+    plan = session.fetchone(
+        "SELECT po_id FROM cut_plans WHERE id = ?",
+        (_value(values, "cut_plan_id"),),
+    )
+    if plan is None:
+        return
+    colour, size = str(values["colour"]), str(values["size"])
+    matrix = session.fetchone(
+        "SELECT COALESCE(SUM(colour = ? AND size = ?), 0) AS pair_n,"
+        " COALESCE(SUM(colour = ?), 0) AS colour_n"
+        " FROM po_lines WHERE po_id = ?",
+        (colour, size, colour, row_int(plan, "po_id")),
+    )
+    if matrix is None or row_int(matrix, "pair_n"):
+        return
+    if not row_int(matrix, "colour_n"):
+        _guard(entity, "colour", "is not in the order colour-size matrix", colour)
+    _guard(entity, "size",
+           f"has no {colour} line in the order colour-size matrix", size)
 
 
 def _cumulative_cap(session: Session, entity: Entity, field_name: str,
@@ -96,6 +148,36 @@ def _production_entry_bounds(session: Session, entity: Entity,
     if duplicate:
         _guard(entity, "hour", "already has an entry for this line, order and date",
                values["hour"])
+
+
+def _line_operator_unique(session: Session, entity: Entity,
+                          values: Mapping[str, object]) -> None:
+    # Only an active row holds a place: absent/left rows neither
+    # block the operator code nor count toward the line roster
+    # (the same active count the line_roster update floor uses).
+    # Operator codes are stated codes, so they match exactly.
+    if str(values.get("status", "active")) != "active":
+        return
+    duplicate = session.scalar_int(
+        "SELECT COUNT(*) AS n FROM line_operators"
+        " WHERE operator_code = ? AND status = 'active'",
+        (str(values["operator_code"]),),
+    )
+    if duplicate:
+        _guard(entity, "operator_code",
+               "already holds an active line-operator row", values["operator_code"])
+    line = session.fetchone(
+        "SELECT operators FROM sewing_lines WHERE id = ?", (_value(values, "line_id"),)
+    )
+    if line is None:
+        return
+    _cumulative_cap(
+        session, entity, "line_id",
+        "SELECT COUNT(*) AS n FROM line_operators"
+        " WHERE line_id = ? AND status = 'active'",
+        (_value(values, "line_id"),), 1,
+        row_int(line, "operators"), "active roster",
+    )
 
 
 def _defect_record_cap(session: Session, entity: Entity,
@@ -265,6 +347,7 @@ def _chemical_substance_unique(session: Session, entity: Entity,
 
 CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
     "bom_line_unique": _bom_line_unique,
+    "bundle_matrix": _bundle_matrix,
     "bundle_plan_cap": _bundle_plan_cap,
     "chemical_substance_unique": _chemical_substance_unique,
     "cost_actual_order": _cost_actual_order,
@@ -272,7 +355,9 @@ CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
     "finishing_process_cap": _finishing_process_cap,
     "freight_route": _freight_route,
     "invoice_buyer_match": _invoice_buyer_match,
+    "invoice_cumulative_cap": _invoice_cumulative_cap,
     "lc_share_cap": _lc_share_cap,
+    "line_operator_unique": _line_operator_unique,
     "operation_seq_unique": _operation_seq_unique,
     "po_line_unique": _po_line_unique,
     "production_entry_bounds": _production_entry_bounds,

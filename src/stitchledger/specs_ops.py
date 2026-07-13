@@ -17,13 +17,15 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "stage:choice=cut/sewing/finishing/packing/shipped@cut "
     "status:status=open/complete/rework/shipped/short | open>complete,rework,short "
     "rework>open,complete,short complete>shipped short> shipped> | create=production "
-    "guarded_to=shipped validators=bundle_quantity create_validators=bundle_plan_cap",
+    "guarded_to=shipped validators=bundle_quantity "
+    "create_validators=bundle_plan_cap,bundle_matrix",
     "sewing-line | code name operators:pos shift_minutes:pos=480 "
     "status:status=active/idle/maintenance | active>idle,maintenance idle>active,maintenance "
     "maintenance>active,idle | create=production validators=line_roster",
     "line-operator | line_id:ref=sewing_lines operator_code name skill_grade:choice=A/B/C/D@B "
     "efficiency_bp:bp=7000 status:status=active/absent/left | active>absent,left "
-    "absent>active,left left> | create=production created=no",
+    "absent>active,left left> | create=production created=no "
+    "create_validators=line_operator_unique",
     "production-entry | line_id:ref=sewing_lines po_id:ref=purchase_orders entry_date:date "
     "hour:int=0..23 produced:nonneg=0 defects:nonneg=0 operators_present:nonneg=0 |  | "
     "create=production status=none created=no create_validators=production_entry_bounds",
@@ -55,7 +57,7 @@ OPS_ENTITIES: tuple[Entity, ...] = entities(
     "status:status=issued/part_paid/paid/overdue/void | issued>part_paid,paid,overdue,void "
     "part_paid>paid,overdue overdue>part_paid,paid paid> void> | create=finance money=buyer "
     "guarded=paid_cents guarded_to=part_paid,paid validators=invoice_floor "
-    "create_validators=invoice_buyer_match",
+    "create_validators=invoice_buyer_match,invoice_cumulative_cap",
     "certificate | code "
     "kind:choice=social_audit/quality_system/organic/recycled/chemical/fire_safety@social_audit "
     "issuer scope? issued_date:date expiry_date:date "
