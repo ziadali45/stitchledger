@@ -2,145 +2,58 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-from stitchledger.engine import run_calc
+OPERATIONS_CASES = calc_rows(
+    "bundle-flow-time|stage_minutes,stations,bundles",
+    "30,45,20;2,3,1;40|stages=3;bottleneck_stage_index=2;bottleneck_cycle_minutes=20.0000;"
+    "first_bundle_minutes=95.00;makespan_minutes=875.00;throughput_bundles_per_hour=3.00;"
+    "verdict=flow_balanced",
+    "10,90,10;1,1,1;10|verdict=stage_imbalanced",
+    "sewing-line-ramp-plan|target_daily_pieces,start_efficiency_bp,daily_gain_bp,days",
+    "1200;5500;600;10|cumulative_pieces=8700;steady_target_pieces=12000;ramp_loss_pieces=3301;"
+    "average_efficiency_pct=72.49;final_efficiency_pct=92.92;target_reached_day=0;"
+    "verdict=still_ramping",
+    "1200;5500;2000;10|verdict=ramp_complete;target_reached_day=5",
+    "press-capacity-plan|pieces,cycle_seconds,stations,efficiency_bp",
+    "9000;24;6;8500|pieces_per_hour=765.00;required_hours=11.7647;shifts=2;capacity_pieces=12240;"
+    "shift_utilisation_pct=73.53;verdict=press_overtime",
+    "5000;24;6;8500|shifts=1;verdict=press_within_shift",
+    "finishing-line-balance|operation_minutes,operators,target_pitch_minutes",
+    "1.2,0.8,2.4,0.6;2,1,3,1;0.75|operations=4;total_operators=7;labour_minutes_per_piece=5.0000;"
+    "bottleneck_operation_index=1;bottleneck_pitch_minutes=0.8000;overloaded_operations=1,2;"
+    "pieces_per_hour_at_bottleneck=75.00;verdict=finishing_overloaded",
+    "1.2,0.8,2.4,0.6;2,2,4,1;0.75|verdict=finishing_balanced;overloaded_operations=",
+    "dye-machine-scheduling|cycle_minutes,machines",
+    "240,180,300,150,210;2|batches=5;makespan_minutes=600.00;makespan_hours=10.0000;"
+    "average_completion_minutes=378.00;machine_utilisation_pct=90.00;verdict=dyehouse_balanced",
+    "240,180,300,150,210;1|makespan_minutes=1080.00;machine_utilisation_pct=100.00",
+    "wash-machine-load-factor|load_kg,capacity_kg,cycle_minutes",
+    "180,150,90,200;200;75|loads=4;total_kg=620.00;average_load_kg=155.00;"
+    "average_load_factor_pct=77.50;underloaded_loads=1;machine_hours=5.0000;"
+    "kg_per_machine_hour=124.00;verdict=wash_underloaded",
+    "print-table-repeat|pieces,colours,setup_minutes_per_colour,speed_pieces_per_hour,tables,"
+    "efficiency_bp",
+    "6000;6;45;300;2;8000|setup_hours=4.5000;run_hours=12.5000;total_hours=17.0000;"
+    "setup_share_pct=26.47;effective_pieces_per_hour=352.94;verdict=print_run_efficient",
+    "1000;6;45;300;2;8000|verdict=setup_dominated",
+    "inspection-table-throughput|metres,speed_m_per_minute,tables,total_stop_minutes",
+    "12000;20;3;180|running_minutes=200.00;elapsed_minutes=260.00;elapsed_hours=4.3333;"
+    "effective_metres_per_hour=2769.23;stop_share_pct=23.08;verdict=inspection_stop_heavy",
+    "12000;20;3;30|verdict=inspection_flowing",
+)
 
-
-def test_bundle_flow_time_bottleneck_paces_line() -> None:
-    flow_case = {"stage_minutes": "30,45,20", "stations": "2,3,1", "bundles": "40"}
-    flow_outcome = run_calc("bundle-flow-time", flow_case)
-    assert flow_outcome["stages"] == 3
-    assert flow_outcome["bottleneck_stage_index"] == 2
-    assert str(flow_outcome["bottleneck_cycle_minutes"]) == "20.0000"
-    assert str(flow_outcome["first_bundle_minutes"]) == "95.00"
-    assert str(flow_outcome["makespan_minutes"]) == "875.00"
-    assert str(flow_outcome["throughput_bundles_per_hour"]) == "3.00"
-    assert flow_outcome["verdict"] == "flow_balanced"
-    skewed_outcome = run_calc(
-        "bundle-flow-time", {"stage_minutes": "10,90,10", "stations": "1,1,1", "bundles": "10"}
-    )
-    assert skewed_outcome["verdict"] == "stage_imbalanced"
-    assert_calc_refusal("bundle-flow-time", {**flow_case, "stations": "2,3"}, "length_mismatch")
-
-
-def test_sewing_line_ramp_plan_cumulative_output() -> None:
-    ramp_case = {
-        "target_daily_pieces": "1200",
-        "start_efficiency_bp": "5500",
-        "daily_gain_bp": "600",
-        "days": "10",
-    }
-    ramp_outcome = run_calc("sewing-line-ramp-plan", ramp_case)
-    assert ramp_outcome["cumulative_pieces"] == 8700
-    assert ramp_outcome["steady_target_pieces"] == 12000
-    assert ramp_outcome["ramp_loss_pieces"] == 3301
-    assert str(ramp_outcome["average_efficiency_pct"]) == "72.49"
-    assert str(ramp_outcome["final_efficiency_pct"]) == "92.92"
-    assert ramp_outcome["target_reached_day"] == 0
-    assert ramp_outcome["verdict"] == "still_ramping"
-    fast_outcome = run_calc("sewing-line-ramp-plan", {**ramp_case, "daily_gain_bp": "2000"})
-    assert fast_outcome["verdict"] == "ramp_complete"
-    assert fast_outcome["target_reached_day"] == 5
-
-
-def test_press_capacity_plan_shifts_round_up() -> None:
-    press_case = {"pieces": "9000", "cycle_seconds": "24", "stations": "6", "efficiency_bp": "8500"}
-    press_outcome = run_calc("press-capacity-plan", press_case)
-    assert str(press_outcome["pieces_per_hour"]) == "765.00"
-    assert str(press_outcome["required_hours"]) == "11.7647"
-    assert press_outcome["shifts"] == 2
-    assert press_outcome["capacity_pieces"] == 12240
-    assert str(press_outcome["shift_utilisation_pct"]) == "73.53"
-    assert press_outcome["verdict"] == "press_overtime"
-    small_outcome = run_calc("press-capacity-plan", {**press_case, "pieces": "5000"})
-    assert small_outcome["shifts"] == 1
-    assert small_outcome["verdict"] == "press_within_shift"
+OPERATIONS_REFUSALS = refusal_rows(
+    "bundle-flow-time|stage_minutes=30,45,20;stations=2,3;bundles=40|length_mismatch",
+    "wash-machine-load-factor|load_kg=250;capacity_kg=200;cycle_minutes=75",
+)
 
 
-def test_finishing_line_balance_overloaded_operations() -> None:
-    balance_case = {
-        "operation_minutes": "1.2,0.8,2.4,0.6",
-        "operators": "2,1,3,1",
-        "target_pitch_minutes": "0.75",
-    }
-    balance_outcome = run_calc("finishing-line-balance", balance_case)
-    assert balance_outcome["operations"] == 4
-    assert balance_outcome["total_operators"] == 7
-    assert str(balance_outcome["labour_minutes_per_piece"]) == "5.0000"
-    assert balance_outcome["bottleneck_operation_index"] == 1
-    assert str(balance_outcome["bottleneck_pitch_minutes"]) == "0.8000"
-    assert balance_outcome["overloaded_operations"] == "1,2"
-    assert str(balance_outcome["pieces_per_hour_at_bottleneck"]) == "75.00"
-    assert balance_outcome["verdict"] == "finishing_overloaded"
-    staffed_outcome = run_calc("finishing-line-balance", {**balance_case, "operators": "2,2,4,1"})
-    assert staffed_outcome["verdict"] == "finishing_balanced"
-    assert staffed_outcome["overloaded_operations"] == ""
+@calc_cases(OPERATIONS_CASES, group="production")
+def test_operations_model_cases() -> None:
+    pass
 
 
-def test_dye_machine_scheduling_makespan() -> None:
-    dye_case = {"cycle_minutes": "240,180,300,150,210", "machines": "2"}
-    dye_outcome = run_calc("dye-machine-scheduling", dye_case)
-    assert dye_outcome["batches"] == 5
-    assert str(dye_outcome["makespan_minutes"]) == "600.00"
-    assert str(dye_outcome["makespan_hours"]) == "10.0000"
-    assert str(dye_outcome["average_completion_minutes"]) == "378.00"
-    assert str(dye_outcome["machine_utilisation_pct"]) == "90.00"
-    assert dye_outcome["verdict"] == "dyehouse_balanced"
-    single_outcome = run_calc("dye-machine-scheduling", {**dye_case, "machines": "1"})
-    assert str(single_outcome["makespan_minutes"]) == "1080.00"
-    assert str(single_outcome["machine_utilisation_pct"]) == "100.00"
-
-
-def test_wash_machine_load_factor_underloaded() -> None:
-    wash_case = {"load_kg": "180,150,90,200", "capacity_kg": "200", "cycle_minutes": "75"}
-    wash_outcome = run_calc("wash-machine-load-factor", wash_case)
-    assert wash_outcome["loads"] == 4
-    assert str(wash_outcome["total_kg"]) == "620.00"
-    assert str(wash_outcome["average_load_kg"]) == "155.00"
-    assert str(wash_outcome["average_load_factor_pct"]) == "77.50"
-    assert wash_outcome["underloaded_loads"] == 1
-    assert str(wash_outcome["machine_hours"]) == "5.0000"
-    assert str(wash_outcome["kg_per_machine_hour"]) == "124.00"
-    assert wash_outcome["verdict"] == "wash_underloaded"
-    assert_calc_refusal("wash-machine-load-factor", {**wash_case, "load_kg": "250"})
-
-
-def test_print_table_repeat_setup_share() -> None:
-    print_case = {
-        "pieces": "6000",
-        "colours": "6",
-        "setup_minutes_per_colour": "45",
-        "speed_pieces_per_hour": "300",
-        "tables": "2",
-        "efficiency_bp": "8000",
-    }
-    print_outcome = run_calc("print-table-repeat", print_case)
-    assert str(print_outcome["setup_hours"]) == "4.5000"
-    assert str(print_outcome["run_hours"]) == "12.5000"
-    assert str(print_outcome["total_hours"]) == "17.0000"
-    assert str(print_outcome["setup_share_pct"]) == "26.47"
-    assert str(print_outcome["effective_pieces_per_hour"]) == "352.94"
-    assert print_outcome["verdict"] == "print_run_efficient"
-    short_outcome = run_calc("print-table-repeat", {**print_case, "pieces": "1000"})
-    assert short_outcome["verdict"] == "setup_dominated"
-
-
-def test_inspection_table_throughput_stop_time() -> None:
-    inspection_case = {
-        "metres": "12000",
-        "speed_m_per_minute": "20",
-        "tables": "3",
-        "total_stop_minutes": "180",
-    }
-    inspection_outcome = run_calc("inspection-table-throughput", inspection_case)
-    assert str(inspection_outcome["running_minutes"]) == "200.00"
-    assert str(inspection_outcome["elapsed_minutes"]) == "260.00"
-    assert str(inspection_outcome["elapsed_hours"]) == "4.3333"
-    assert str(inspection_outcome["effective_metres_per_hour"]) == "2769.23"
-    assert str(inspection_outcome["stop_share_pct"]) == "23.08"
-    assert inspection_outcome["verdict"] == "inspection_stop_heavy"
-    flowing_outcome = run_calc(
-        "inspection-table-throughput", {**inspection_case, "total_stop_minutes": "30"}
-    )
-    assert flowing_outcome["verdict"] == "inspection_flowing"
+@calc_refusals(OPERATIONS_REFUSALS)
+def test_operations_model_refusals() -> None:
+    pass
