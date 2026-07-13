@@ -11,6 +11,7 @@ import contextlib
 import re
 import shutil
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import quote
 
@@ -25,11 +26,13 @@ from stitchledger.bundle import (
     load_bundle,
     refuse_live_database_path,
 )
-from stitchledger.command_types import Command, Context, bound, req
+from stitchledger.command_types import Arg, Command, Context, bound, req
 from stitchledger.errors import StitchError, fail, refuse, refused
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES
 from stitchledger.render import Payload
-from stitchledger.store import Session
+from stitchledger.specs import BY_TABLE
+from stitchledger.sql_fragments import table_sql
+from stitchledger.store import Session, verify_audit_rows
 
 admin = bound("admin")
 
@@ -120,6 +123,157 @@ def _validate_backup(source: Path, actor: str) -> int:
         probe.close()
 
 
+# Bookkeeping tables whose live counts move without the ledger
+# diverging: ``backup create`` audits into the live database after
+# the backup file is written, so a just-taken backup always trails
+# live ``audit_log`` by that entry, and an idempotency reservation
+# for the verify request itself lands in ``idempotency_keys``
+# before the handler runs. Their deltas are reported, but they
+# never make a sound backup "diverged" on their own.
+_VOLATILE_TABLES = frozenset({"audit_log", "idempotency_keys"})
+
+
+def _row_counts(present: set[str], count: Callable[[str], int]) -> dict[str, int]:
+    """Per-table row counts; ``table_sql`` allowlists every name.
+
+    Callers pass only tables ``_validate_backup`` (backup side) or
+    the frozen migrations (live side) have already vouched for, so
+    a name read from an untrusted file never reaches SQL unchecked.
+    """
+    return {table: count(table) for table in sorted(present)}
+
+
+def _count_deltas(
+    backup_counts: dict[str, int], live_counts: dict[str, int], tables: set[str]
+) -> dict[str, dict[str, int | None]]:
+    """Count deltas for ``tables``; ``delta`` is live minus backup.
+
+    A table present on one side only reports ``None`` for the
+    absent side and for the delta: inventing a zero would state a
+    count nobody measured.
+    """
+    deltas: dict[str, dict[str, int | None]] = {}
+    for table in sorted(tables):
+        backup = backup_counts.get(table)
+        live = live_counts.get(table)
+        if backup == live:
+            continue
+        delta = live - backup if backup is not None and live is not None else None
+        deltas[table] = {"backup": backup, "live": live, "delta": delta}
+    return deltas
+
+
+def _backup_verify(ctx: Context, source: Path) -> tuple[Payload, int]:
+    """Verify a backup against the live database, swapping nothing.
+
+    ``_validate_backup`` is the gate, exactly as for a restore:
+    corrupt, truncated, foreign, wrong-version, foreign-key-broken
+    or actor-locking files refuse typed with its stable codes
+    before any answer is composed. A file that passes is then
+    probed read-only for the report itself — integrity and
+    foreign-key results restated, schema version against
+    ``LATEST_VERSION``, the audit hash chain walked by the shared
+    ``verify_audit_rows``, per-table row counts, and a diff
+    against live. Nothing writes: the probe is ``mode=ro``, the
+    live side is only counted, and no audit entry is appended, so
+    verifying cannot move the counts it reports.
+
+    Exit contract mirrors ``bundle check``'s partial answer: 0
+    when the backup is sound and matches live (volatile
+    bookkeeping aside, see ``_VOLATILE_TABLES``), 1 when it is
+    sound but diverged — or readable yet unsound, which in
+    practice means a broken audit chain, the one soundness check
+    the restore gate does not already refuse on. The payload
+    states which: ``sound``, ``diverged`` and the diff itself.
+    """
+    version = _validate_backup(source, ctx.actor)
+    session = ctx.db()
+    probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
+    probe.row_factory = sqlite3.Row
+    try:
+        integrity = [str(row[0]) for row in probe.execute("PRAGMA integrity_check")]
+        foreign_key_violations = len(probe.execute("PRAGMA foreign_key_check").fetchall())
+        present = {
+            str(row[0])
+            for row in probe.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+                " AND name NOT LIKE 'sqlite_%'"
+            )
+        }
+        backup_counts = _row_counts(
+            present,
+            lambda table: int(
+                probe.execute(table_sql("SELECT COUNT(*) FROM {table}", table)).fetchone()[0]
+            ),
+        )
+        audit_rows = [
+            dict(row)
+            for row in probe.execute(
+                "SELECT id, actor, action, entity, entity_id, detail, created_at,"
+                " prev_hash, entry_hash FROM audit_log ORDER BY id ASC"
+            )
+        ]
+    except sqlite3.DatabaseError as exc:
+        # The gate passed moments ago, so this is the file changing
+        # under the probe; it refuses with the same stable code a
+        # corrupt backup gets at the gate, never a bare crash.
+        raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
+    finally:
+        probe.close()
+    live_present = {
+        str(row["name"])
+        for row in session.fetchall(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+            " AND name NOT LIKE 'sqlite_%'"
+        )
+    }
+    live_counts = _row_counts(
+        live_present,
+        lambda table: session.scalar_int(table_sql("SELECT COUNT(*) AS n FROM {table}", table)),
+    )
+    chain = verify_audit_rows(audit_rows)
+    only_in_backup = sorted((present - live_present) - _VOLATILE_TABLES)
+    only_in_live = sorted((live_present - present) - _VOLATILE_TABLES)
+    deltas = _count_deltas(
+        backup_counts, live_counts, (present & live_present) - _VOLATILE_TABLES
+    )
+    volatile_deltas = _count_deltas(
+        backup_counts, live_counts, (present | live_present) & _VOLATILE_TABLES
+    )
+    sound = integrity == ["ok"] and foreign_key_violations == 0 and chain["valid"] is True
+    diverged = bool(only_in_backup or only_in_live or deltas)
+    payload: Payload = {
+        "path": str(source),
+        "valid": sound and not diverged,
+        "sound": sound,
+        "diverged": diverged,
+        "integrity_check": "; ".join(integrity),
+        "foreign_key_violations": foreign_key_violations,
+        "schema_version": version,
+        "latest_schema_version": LATEST_VERSION,
+        "schema_current": version == LATEST_VERSION,
+        "audit_chain": chain,
+        "row_counts": backup_counts,
+        "live_row_counts": live_counts,
+        "total_rows": sum(backup_counts.values()),
+        "live_total_rows": sum(live_counts.values()),
+        "diff": {
+            "tables_only_in_backup": only_in_backup,
+            "tables_only_in_live": only_in_live,
+            "row_count_deltas": deltas,
+            "differing_tables": sorted(deltas),
+            # Entity kinds behind the differing tables, so the
+            # answer names the record kind that moved (buyers ->
+            # buyer); non-entity tables state their own name.
+            "differing_kinds": [
+                BY_TABLE[table].name if table in BY_TABLE else table for table in sorted(deltas)
+            ],
+            "volatile_deltas": volatile_deltas,
+        },
+    }
+    return payload, 0 if payload["valid"] else 1
+
+
 def _safety_copy(session: Session, target: Path) -> Path:
     """Copy the live database aside before a restore replaces it."""
     safety = target.with_suffix(target.suffix + ".pre-restore")
@@ -127,11 +281,17 @@ def _safety_copy(session: Session, target: Path) -> Path:
     return safety
 
 
-def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload:
+def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload | tuple[Payload, int]:
     source = Path(v.require_text(values["path"], "path", max_len=500))
     if not source.exists():
         fail("backup_missing", f"backup {source} does not exist")
     refuse_live_database_path(ctx.db(), source, "backup restore source")
+    if values.get("verify") is True:
+        # Verify is a mode of this leaf, not a new one: it shares
+        # the path argument, the admin permission and the actor
+        # gate, and short-circuits before the safety copy and swap
+        # below, so nothing is written on either side.
+        return _backup_verify(ctx, source)
     version = _validate_backup(source, ctx.actor)
     session = ctx.db()
     target = ctx.settings.db_path
@@ -197,8 +357,11 @@ def data_commands() -> list[Command]:
         ),
         admin( "backup restore",
             _backup_restore,
-            (req("path"),), mutation=True,
-            help="restore a verified backup",
+            (req("path"),
+                Arg("verify", kind="bool",
+                    help="verify the backup against the live database without restoring"),
+            ), mutation=True,
+            help="restore a verified backup, or verify only with --verify",
         ),
         admin( "bundle export",
             _bundle_export,
