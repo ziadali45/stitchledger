@@ -45,8 +45,8 @@ Leaf commands: 502
 
 - `stitchledger backup create --path VALUE*`
   write a 0600 database backup. Permission: admin; mutation.
-- `stitchledger backup restore --path VALUE*`
-  restore a verified backup. Permission: admin; mutation.
+- `stitchledger backup restore --path VALUE* --verify`
+  restore a verified backup, or verify only with --verify. Permission: admin; mutation.
 ## barcode
 
 - `stitchledger barcode validate --upc VALUE*`
@@ -693,7 +693,7 @@ Leaf commands: 502
   Cut plans, planned pieces and efficiency spread by status. Permission: read.
 - `stitchledger planning dispatch-board --as-of VALUE --efficiency-bp VALUE`
   Open orders ranked by critical ratio, most urgent first. Permission: read.
-- `stitchledger planning dispatch-sequence --as-of VALUE --rule VALUE --efficiency-bp VALUE`
+- `stitchledger planning dispatch-sequence --as-of VALUE --rule VALUE --efficiency-bp VALUE --extra-operators VALUE --overtime-minutes VALUE --exclude-line VALUE`
   Simulate pooled capacity running open work in dispatch order. Permission: read.
 - `stitchledger planning expedite-plan --as-of VALUE --efficiency-bp VALUE --overtime-bp VALUE`
   Capacity uplift each expedite order needs to still ship on time. Permission: read.
