@@ -95,6 +95,14 @@ def ops_commands() -> list[Command]:
             req("colour"),
             req("required_m"),
             Arg("allow_mixed_shade", kind="bool"),
+            Arg(
+                "mode",
+                default="shade",
+                choices=("shade", "allocation"),
+                help="shade: does one lot cover; allocation: simulate a "
+                "greedy best-fit roll allocation, writing nothing",
+            ),
+            opt("shade_lot"),
             ),
             "unless": "covered",
             },
