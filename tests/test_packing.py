@@ -244,7 +244,7 @@ def test_packing_reports(factory: Cli) -> None:
     assert packing_reports_row["ordered"] == 1000
     assert packing_reports_row["packed"] == 264
     assert packing_reports_row["cartons"] == 11
-    assert packing_reports_row["packed_pct"] == 26.4
+    assert packing_reports_row["packed_pct"] == "26.40"
     outliers = factory.ok("report run", name="carton-weight-outliers", as_of="2026-04-01")
     assert [item["code"] for item in outliers["rows"]] == ["CTN-99"]
     fill = factory.ok("report run", name="carton-fill-by-colour", as_of="2026-04-01")
@@ -252,7 +252,7 @@ def test_packing_reports(factory: Cli) -> None:
     assert colour["colour"] == "navy"
     assert colour["cartons"] == 11
     assert colour["pieces"] == 264
-    assert colour["pieces_per_carton"] == 24.0
+    assert colour["pieces_per_carton"] == "24.00"
     assert colour["gross_kg"] == "100.000"
 
 
