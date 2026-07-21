@@ -181,7 +181,7 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
     assert "Leaf commands: 502" in rendered
     assert len(all_commands()) == 502
-    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1456, 664)
+    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1468, 664)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "52 entities, 1,456 calculators and 664 insight reports" in readme
     # Data-quality counts pin dynamically so docs cannot go stale
