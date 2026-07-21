@@ -287,7 +287,7 @@ Leaf commands: 502
   Whole rolls from one shade lot covering a lay, least remnant left. Permission: fabric.
 - `stitchledger fabric shade-fragmentation --as-of VALUE`
   Shade lots split across small inspected remainders, by fabric. Permission: read.
-- `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade`
+- `stitchledger fabric shade-plan --fabric-code VALUE* --colour VALUE* --required-m VALUE* --allow-mixed-shade --mode VALUE --shade-lot VALUE`
   Plan roll coverage for a fabric requirement, shade lot by lot. Permission: read.
 - `stitchledger fabric shade-risk --as-of VALUE --required-m VALUE`
   Shade lots whose free metres cannot cover a typical order lay. Permission: read.
@@ -299,7 +299,7 @@ Leaf commands: 502
   Inspection and lab-test record for one fabric supplier. Permission: read.
 - `stitchledger fabric trim-cover --as-of VALUE --daily-pieces VALUE`
   Trim stock cover in days at a stated daily piece rate. Permission: read.
-- `stitchledger fabric trim-queue --item-code VALUE*`
+- `stitchledger fabric trim-queue --item-code VALUE* --incoming VALUE`
   Allocate one trim item's stock to open orders by ship date. Permission: read.
 - `stitchledger fabric trim-reorder `
   Trim items whose open demand exceeds stock, priced to reorder. Permission: read.
