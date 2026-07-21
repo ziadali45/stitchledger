@@ -540,9 +540,12 @@ def test_dq_bundle_cancelled_plan_fails(factory: Cli) -> None:
 
 
 def test_dq_operator_maintenance_line_fails(factory: Cli) -> None:
+    # The transition guard refuses this state through the CLI now;
+    # seed it as legacy data the assertion exists to catch.
     operator(factory, "L-1", "OP-MAINT", "B", 8000)
-    factory.ok("sewing-line transition", key="L-1", to="maintenance")
-    dq_fails(factory, "dq_operator_maintenance_line",
+    legacy_dq_fails(factory,
+        "UPDATE sewing_lines SET status = 'maintenance' WHERE code = 'L-1'",
+        "dq_operator_maintenance_line",
         "active_operators_on_maintenance_lines")
 
 
