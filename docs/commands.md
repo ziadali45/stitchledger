@@ -279,7 +279,7 @@ Leaf commands: 502
   Fabric, trim and remnant stock valued at declared cost. Permission: read.
 - `stitchledger fabric relaxation-board --as-of VALUE --relaxation-days VALUE`
   Received rolls still inside their relaxation window before cutting. Permission: fabric.
-- `stitchledger fabric reservation-continuity --min-dominant-bp VALUE`
+- `stitchledger fabric reservation-continuity --min-dominant-bp VALUE --lose-roll VALUE --lose-supplier VALUE --delay-days VALUE --as-of VALUE`
   Held reservations per order: does one shade lot dominate?. Permission: fabric.
 - `stitchledger fabric reservation-expiry --as-of VALUE`
   Held reservations by order with hold age and days to ship. Permission: read.
