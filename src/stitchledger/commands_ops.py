@@ -236,7 +236,11 @@ def ops_commands() -> list[Command]:
         ),
         fabric_read_rows( ("fabric roll-end-plan", roll_end_plan, ("shortfall",)),
             ("fabric cutting-stock-plan", cutting_stock_plan, ("shortfall", "fragmented_remnants")),
-            ("fabric reservation-continuity", reservation_continuity_board, ("multi_lot_present",)),
+            (
+                "fabric reservation-continuity",
+                reservation_continuity_board,
+                ("multi_lot_present", "cover_lost"),
+            ),
             ("fabric relaxation-board", relaxation_board, ("relaxing_present",)),
         ),
     )
