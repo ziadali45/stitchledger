@@ -176,3 +176,16 @@ def test_link_text_output(factory: Cli) -> None:
     assert code == 0
     assert "CTN-1" in text
     assert "100" in text
+
+
+def test_shipped_carton_facts_immutable(factory: Cli) -> None:
+    factory.carton("CTN-1", size_mix="S=25,M=50,L=25", quantity=100,
+        gross_weight_kg="5")
+    _shipment(factory, 100)
+    factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+    for fields in ({"colour": "black"}, {"size_mix": "M"},
+                   {"gross_weight_kg": "9.9"}):
+        refused = factory.refused(
+            "carton update", key="CTN-1", error="update_guard", **fields
+        )
+        assert refused["details"]["field"] in fields

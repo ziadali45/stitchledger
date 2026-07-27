@@ -276,7 +276,12 @@ def _carton_reassign(check: UpdateCheck) -> None:
         row_int(check.current, "id"),
     )
     if linked or row_text(check.current, "status") == "shipped":
-        check.reassign(("po_id", "quantity"), "the carton is shipped")
+        # The packing list states colour, size mix and weight; once
+        # linked or shipped those are the shipped facts, not edits.
+        check.reassign(
+            ("po_id", "quantity", "colour", "size_mix", "gross_weight_kg"),
+            "the carton is shipped",
+        )
 
 
 def _shipment_floor(check: UpdateCheck) -> None:
