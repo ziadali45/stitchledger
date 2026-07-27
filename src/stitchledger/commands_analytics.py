@@ -45,7 +45,11 @@ from stitchledger.domain_planning_boards import (
     certification_gap_board,
     tna_slack_board,
 )
-from stitchledger.domain_quality_analytics import defect_trend_board, inspector_calibration_board
+from stitchledger.domain_quality_analytics import (
+    aql_oc_analysis,
+    defect_trend_board,
+    inspector_calibration_board,
+)
 from stitchledger.domain_quality_boards import (
     defect_severity_mix,
     inspector_workload_board,
@@ -103,6 +107,7 @@ def analytics_commands() -> list[Command]:
             ("purchase-order defect-profile", defect_profile, ("critical_present",)),
             ("quality defect-trend", defect_trend_board, ("rising_defects",)),
             ("quality inspector-calibration", inspector_calibration_board, ("calibration_review",)),
+            ("quality aql-oc", aql_oc_analysis, ("risk_exceeded",)),
             (
                 "quality rework-economics",
                 rework_economics_board,
