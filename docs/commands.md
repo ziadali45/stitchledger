@@ -341,7 +341,7 @@ Leaf commands: 502
   Billed, paid and overdue invoice value grouped by buyer. Permission: finance.
 - `stitchledger finance buyer-risk-board --as-of VALUE`
   Composite buyer risk scores, worst first, components stated. Concentration and the factory open total group by buyer currency. Permission: finance.
-- `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE`
+- `stitchledger finance cash-forecast --as-of VALUE --weeks VALUE --fx-shock-bp VALUE --delay-weeks VALUE --haircut-bp VALUE`
   Invoice balances and LC milestones due per ISO week and currency. Permission: finance.
 - `stitchledger finance cash-gap --as-of VALUE --weeks VALUE`
   Weekly cash in from due invoices against order value shipping. Permission: finance.
