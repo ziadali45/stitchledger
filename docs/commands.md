@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 503
+Leaf commands: 504
 
 ## actor
 
@@ -271,7 +271,7 @@ Leaf commands: 503
   Fabric rolls and value by receipt-age bucket. Permission: read.
 - `stitchledger fabric cover-horizon --as-of VALUE`
   Inspected free metres against held demand, by fabric and colour. Permission: read.
-- `stitchledger fabric cutting-stock-plan --fabric-code VALUE* --colour VALUE* --lay-length-m VALUE* --lays-required VALUE* --end-loss-m VALUE`
+- `stitchledger fabric cutting-stock-plan --fabric-code VALUE* --colour VALUE* --lay-length-m VALUE* --lays-required VALUE* --end-loss-m VALUE --min-remnant-m VALUE`
   Plan lays from free rolls of one fabric and colour. Permission: fabric.
 - `stitchledger fabric gsm-variance --as-of VALUE`
   GSM mean, spread and spread share by fabric and supplier. Permission: read.
@@ -553,6 +553,8 @@ Leaf commands: 503
   Job history and lifetime totals for one machine. Permission: read.
 - `stitchledger machine list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list machine records. Permission: production.
+- `stitchledger machine reliability-forecast --as-of VALUE --horizon-days VALUE`
+  MTBF/MTTR by machine plus a Weibull horizon forecast. Permission: production.
 - `stitchledger machine replacement-candidates --as-of VALUE`
   Machines scored for replacement: age, breakdowns, downtime, cost. Permission: production.
 - `stitchledger machine show --key VALUE*`
