@@ -27,6 +27,19 @@ measured 3,868 with repeated blocks and near-duplicate pairs zero
 against the unchanged 800 ceiling -- the gate remains red on
 extra and is stated plainly.
 
+Simulation depth on existing leaves: dispatch what-if capacity,
+fabric allocation planning, trim shortage/substitution, cash FX
+shock/delay/haircut scenarios, reservation-cover disruption, TNA
+critical-path float with delay simulation, line-balancing
+assignment optimisation, and AQL operating-characteristic analysis
+(producer/consumer risk, AOQ, ATI). Backup restore gains a
+read-only verify mode with live diff. Calculator families
+(resource, warehouse, people, order, planning, safety, style)
+converted to declared model rows with behaviour snapshots
+identical. Duplicate-extra measured 4,663, repeated blocks 1,
+near-duplicate pairs zero against the unchanged 800 ceiling --
+the gate remains red on extra and is stated plainly.
+
 Verified-fix pass: seven insight reports (cutting progress, carton
 shipment cover, invoice shipment lag, roll order allocation,
 bookings by carrier, shade-lot depth, remnant recovery) pre-aggregate
