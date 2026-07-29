@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 502
+Leaf commands: 503
 
 ## actor
 
@@ -815,8 +815,8 @@ Leaf commands: 502
   Create the TNA calendar backwards from the PO ship date. Permission: write; mutation.
 - `stitchledger purchase-order tna-slack --key VALUE* --as-of VALUE`
   Critical-path slack: pending TNA work versus business days to ship. Permission: read.
-- `stitchledger purchase-order tna-status --key VALUE* --as-of VALUE`
-  purchase-order tna-status. Permission: read.
+- `stitchledger purchase-order tna-status --key VALUE* --as-of VALUE --delay-milestone VALUE --delay-days VALUE`
+  TNA status board with critical-path analysis over the milestone chain. Permission: read.
 - `stitchledger purchase-order transition --key VALUE* --to VALUE*`
   move purchase-order record to a new status. Permission: write; mutation.
 - `stitchledger purchase-order trim-position --key VALUE*`
@@ -827,6 +827,8 @@ Leaf commands: 502
   Bundle pieces and earned value by stage for one order. Permission: read.
 ## quality
 
+- `stitchledger quality aql-oc --lot-size VALUE* --sample-size VALUE* --accept-no VALUE* --defect-rates-pct VALUE --aql-pct VALUE --ltpd-pct VALUE --model VALUE --compare-plan VALUE`
+  Operating-characteristic analysis of an AQL sampling plan. Permission: quality.
 - `stitchledger quality aql-pass-rate --as-of VALUE`
   Decided inspections, accept share and defects by kind. Permission: quality.
 - `stitchledger quality audit-readiness --as-of VALUE`
@@ -1055,7 +1057,7 @@ Leaf commands: 502
   create style record. Permission: write; mutation.
 - `stitchledger style grade-chart --key VALUE* --base-size VALUE`
   Derive the full measurement chart from base-size grade rules. Permission: read.
-- `stitchledger style line-balance --key VALUE* --operators VALUE* --shift-minutes VALUE --efficiency-bp VALUE`
+- `stitchledger style line-balance --key VALUE* --operators VALUE --shift-minutes VALUE --efficiency-bp VALUE --line-id VALUE --target-output VALUE`
   Allocate operators across operations and derive pitch/output. Permission: read.
 - `stitchledger style line-rebalance --key VALUE* --line-id VALUE* --target-hourly-output VALUE* --efficiency-bp VALUE`
   Operators per operation to hit a target hourly output. Permission: read.
