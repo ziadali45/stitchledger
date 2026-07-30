@@ -84,6 +84,7 @@ from stitchledger.domain_trade_boards import (
     lc_milestone_board,
     penalty_exposure_board,
 )
+from stitchledger.domain_trade import landed_cost_board
 from stitchledger.domain_trend_boards import defect_cusum_board, line_efficiency_trend
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
@@ -252,6 +253,7 @@ def analytics_commands() -> list[Command]:
             ("subcontract_overdue",),
         ),
         ("finance_read", "finance freight-quotes", freight_quote_board, ("quotes_stale",)),
+        ("finance_read", "finance landed-cost", landed_cost_board, ("trade_off",)),
         ("query", "planning booking-cutoffs", booking_cutoff_board, ("cutoff_missed",)),
         ("finance_read", "finance lc-milestones", lc_milestone_board, ("lc_claims_overdue",)),
         ("finance_read", "finance penalty-exposure", penalty_exposure_board,
