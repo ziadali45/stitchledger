@@ -20,6 +20,7 @@ from stitchledger.domain_maintenance import complete_job, machine_board, machine
 from stitchledger.domain_reliability import (
     downtime_pareto_board,
     maintenance_backlog_board,
+    reliability_forecast_board,
     replacement_candidates,
 )
 from stitchledger.domain_schedule_risk import (
@@ -141,6 +142,20 @@ def maintenance_commands() -> list[Command]:
             "machine replacement-candidates",
             replacement_candidates,
             ("replacement_due", "watch_present"),
+        ),
+        (
+            "production_read",
+            "machine reliability-forecast",
+            reliability_forecast_board,
+            (
+                "degenerate_failure_history",
+                "weibull_fit_unbounded",
+                "insufficient_failure_history",
+                "downtime_exceeds_horizon",
+                "low_confidence_forecast",
+                "wear_out_pattern",
+                "early_failure_pattern",
+            ),
         ),
     )
 
