@@ -103,11 +103,19 @@ def test_risk_board_concentration_splits_across_buyers(factory: Cli) -> None:
 
 
 def test_payment_profile_ageing_buckets(factory: Cli, invoice_made: Cli) -> None:
+    # INV-1 already invoices PO-1 in full; further invoices need
+    # their own orders under the cumulative invoice cap.
+    factory.purchase_order("PO-2", quantity=500)
     factory.invoice(
-        "INV-2", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
+        "INV-2", po_id="PO-2", amount_cents="1000.00",
+        issued_date="2026-02-01", due_date="2026-03-01",
     )
     factory.ok("invoice pay", key="INV-2", amount="400.00")
-    factory.invoice("INV-3", amount_cents="500.00", issued_date="2025-11-01", due_date="2025-12-01")
+    factory.purchase_order("PO-3", quantity=500)
+    factory.invoice(
+        "INV-3", po_id="PO-3", amount_cents="500.00",
+        issued_date="2025-11-01", due_date="2025-12-01",
+    )
     payment_profile_payload = factory.negative(
         "buyer payment-profile", key="B-01", as_of="2026-04-10"
     )
