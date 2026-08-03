@@ -521,7 +521,9 @@ class Session:
                     "latest audit entry hash is malformed; refusing to chain onto it",
                 )
             created_at = now_iso()
-            entry_hash = _entry_hash(prev_hash, actor, action, entity, entity_id, detail, created_at)
+            entry_hash = _entry_hash(
+                prev_hash, actor, action, entity, entity_id, detail, created_at
+            )
             self.execute(
                 "INSERT INTO audit_log(actor, action, entity, entity_id, detail,"
                 " created_at, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

@@ -78,13 +78,13 @@ from stitchledger.domain_supply_boards import (
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
 from stitchledger.domain_tna_owner_load import tna_owner_load_board
+from stitchledger.domain_trade import landed_cost_board
 from stitchledger.domain_trade_boards import (
     booking_cutoff_board,
     freight_quote_board,
     lc_milestone_board,
     penalty_exposure_board,
 )
-from stitchledger.domain_trade import landed_cost_board
 from stitchledger.domain_trend_boards import defect_cusum_board, line_efficiency_trend
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
