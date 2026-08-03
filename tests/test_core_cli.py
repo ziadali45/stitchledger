@@ -203,7 +203,8 @@ def test_report_commands(factory: Cli) -> None:
     assert "orders-by-status" in {row["name"] for row in listing["rows"]}
     report_commands_result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert report_commands_result["rows"] == [
-        {"currency": "USD", "status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
+        {"currency": "USD", "status": "confirmed", "orders": 1,
+         "pieces": 1000, "value_cents": 625000}
     ]
     unknown = factory.refused("report run", name="nope", expect=2)
     assert unknown["error"] == "unknown_report"
