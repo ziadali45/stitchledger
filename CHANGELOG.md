@@ -38,7 +38,10 @@ read-only verify mode with live diff. Calculator families
 converted to declared model rows with behaviour snapshots
 identical. Duplicate-extra measured 4,663, repeated blocks 1,
 near-duplicate pairs zero against the unchanged 800 ceiling --
-the gate remains red on extra and is stated plainly.
+the gate remains red on extra and is stated plainly. Five modules
+now exceed 500 lines after the simulation depth (store, reliability,
+balancing, trim, bundle); the earlier under-500 claim below was true
+of that conversion pass and is superseded.
 
 Verified-fix pass: seven insight reports (cutting progress, carton
 shipment cover, invoice shipment lag, roll order allocation,
