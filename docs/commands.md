@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 504
+Leaf commands: 505
 
 ## actor
 
@@ -349,6 +349,8 @@ Leaf commands: 504
   Active freight quotes by lane and method with rate spread. Permission: finance.
 - `stitchledger finance incentive-payouts --as-of VALUE`
   Incentive payouts by period and scheme with zero-payout count. Permission: finance.
+- `stitchledger finance landed-cost --routes VALUE* --deadline-days VALUE*`
+  Landed-cost comparison board over stated route terms. Permission: finance.
 - `stitchledger finance lc-milestones --as-of VALUE --horizon-days VALUE`
   Unpaid letter-of-credit milestones due inside the horizon, by order. Permission: finance.
 - `stitchledger finance penalty-exposure --as-of VALUE`
