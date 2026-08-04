@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 505
+Leaf commands: 506
 
 ## actor
 
@@ -203,6 +203,10 @@ Leaf commands: 505
   move chemical-restriction record to a new status. Permission: quality; mutation.
 - `stitchledger chemical-restriction update --key VALUE* --substance VALUE --limit-value VALUE --unit VALUE --applies-to VALUE`
   update chemical-restriction record. Permission: quality; mutation.
+## compliance
+
+- `stitchledger compliance blocking-graph --as-of VALUE --buyer-code VALUE --order-code VALUE`
+  Blocking chains from open orders to certificates, findings, CAPA. Permission: quality.
 ## cost-actual
 
 - `stitchledger cost-actual create --po-id VALUE* --category VALUE --amount-cents VALUE* --recorded-date VALUE* --note VALUE`
@@ -769,8 +773,8 @@ Leaf commands: 505
   Close a shipped order only when pieces and money reconcile. Permission: write; mutation.
 - `stitchledger purchase-order committed-value --key VALUE*`
   Fabric held or issued against one order, valued at BOM cost. Permission: read.
-- `stitchledger purchase-order container-load-plan --key VALUE* --carton-cbm VALUE* --container-cbm VALUE --max-payload-kg VALUE`
-  Containers for an order's packed cartons, volume or payload bound. Permission: production.
+- `stitchledger purchase-order container-load-plan --key VALUE* --carton-cbm VALUE* --container-cbm VALUE --max-payload-kg VALUE --max-containers VALUE --max-cartons-per-container VALUE`
+  Containers for an order's packed cartons, with a stowage plan. Permission: production.
 - `stitchledger purchase-order cost-variance --key VALUE*`
   Actual cost by category versus target cost and order value. Permission: read.
 - `stitchledger purchase-order create --code VALUE* --buyer-id VALUE* --style-id VALUE* --quantity VALUE* --unit-price-cents VALUE* --order-date VALUE* --ship-date VALUE* --penalty-bp-per-week VALUE`
