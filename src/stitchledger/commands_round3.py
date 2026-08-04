@@ -20,9 +20,9 @@ from stitchledger.domain_maintenance import complete_job, machine_board, machine
 from stitchledger.domain_reliability import (
     downtime_pareto_board,
     maintenance_backlog_board,
-    reliability_forecast_board,
     replacement_candidates,
 )
+from stitchledger.domain_reliability_forecast import reliability_forecast_board
 from stitchledger.domain_schedule_risk import (
     amendment_queue_board,
     booking_cutoff_board,
