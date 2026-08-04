@@ -17,7 +17,7 @@ from datetime import date, timedelta
 import pytest
 from tests.conftest import Cli, machine, refused_call
 
-from stitchledger.domain_reliability import WeibullFit, expected_failures, fit_weibull
+from stitchledger.domain_reliability_forecast import WeibullFit, expected_failures, fit_weibull
 
 
 def quantile_sample(beta: float, eta: float, n: int) -> list[float]:
