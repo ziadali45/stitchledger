@@ -173,8 +173,10 @@ def test_cash_forecast_empty_and_beyond_horizon(factory: Cli) -> None:
 
 def test_cash_gap_judges_each_currency_alone(factory: Cli) -> None:
     eur_buyer(factory)
+    factory.purchase_order("PO-9", quantity=2000)
     factory.invoice(
-        "INV-1", amount_cents="7000.00", issued_date="2026-03-01", due_date="2026-03-27"
+        "INV-1", po_id="PO-9", amount_cents="7000.00",
+        issued_date="2026-03-01", due_date="2026-03-27",
     )
     payload = factory.negative("finance cash-gap", as_of="2026-03-25", weeks=4)
     # The USD surplus would cover the EUR shipping value if the two
