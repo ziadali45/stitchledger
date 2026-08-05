@@ -471,6 +471,16 @@ _V15: tuple[str, ...] = (
         BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END""",
 )
 
+_V16: tuple[str, ...] = (
+    # The debit note that invoiced an accrual is a column, not audit
+    # prose: settlement scopes by this link. Rows invoiced before
+    # v16 keep NULL and settle through the legacy audit-detail path.
+    """ALTER TABLE penalty_accruals ADD COLUMN debit_note_id INTEGER
+        REFERENCES debit_notes(id)""",
+    """CREATE INDEX idx_penalty_accruals_note
+        ON penalty_accruals(debit_note_id, status)""",
+)
+
 MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (1, _V1),
     (2, _V2),
@@ -487,4 +497,5 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
     (13, _V13),
     (14, _V14),
     (15, _V15),
+    (16, _V16),
 )

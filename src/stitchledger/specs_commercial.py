@@ -6,10 +6,11 @@ from stitchledger.spec_parse import entities
 from stitchledger.spec_types import Entity
 
 COMMERCIAL_ENTITIES: tuple[Entity, ...] = entities(
-    "penalty-accrual | code po_id:ref=purchase_orders week_no:pos days_late:nonneg=0 "
+    "penalty-accrual | code po_id:ref=purchase_orders debit_note_id?:ref=debit_notes "
+    "week_no:pos days_late:nonneg=0 "
     "amount_cents:cents=0 accrued_date:date waiver_reason? "
     "status:status=accrued/invoiced/waived/settled | accrued>invoiced,waived invoiced>settled "
-    "waived> settled> | create=finance guarded=amount_cents,waiver_reason "
+    "waived> settled> | create=finance guarded=amount_cents,waiver_reason,debit_note_id "
     "guarded_to=invoiced,waived,settled validators=penalty_reassign money=buyer",
     "debit-note | code po_id:ref=purchase_orders amount_cents:cents=0 paid_cents:cents=0 "
     "reason?:text=late+delivery+penalty issued_date:date "
