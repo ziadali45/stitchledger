@@ -53,7 +53,7 @@ def test_migration_frozen_and_contiguous() -> None:
     assert [(len(stmts), migration_digest(stmts)) for _, stmts in MIGRATIONS] == list(
         MIGRATION_PINS
     )
-    assert LATEST_VERSION == 15
+    assert LATEST_VERSION == 16
 
 
 def test_connect_missing_refused(tmp_path: Path) -> None:
@@ -65,9 +65,9 @@ def test_connect_missing_refused(tmp_path: Path) -> None:
 def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
     path = tmp_path / "factory.db"
     with Session.connect(path, create=True) as session:
-        assert session.migrate() == 15
-        assert session.migrate() == 15  # idempotent
-        assert session.schema_version() == 15
+        assert session.migrate() == 16
+        assert session.migrate() == 16  # idempotent
+        assert session.schema_version() == 16
         row_id = insert_buyer(session, "B-1", "Buyer", actor="amina")
         assert row_id == 1
         audit = session.fetchall("SELECT actor, action, entity FROM audit_log")
@@ -222,7 +222,7 @@ def test_upgrade_from_frozen_v1_preserves_rows(tmp_path: Path) -> None:
         rows = session.fetchall("SELECT code, name FROM buyers")
         assert rows == [{"code": "B-9", "name": "Legacy"}]
         assert session.fetchall("SELECT * FROM grade_rules") == []
-        assert session.schema_version() == 15
+        assert session.schema_version() == 16
 
 
 def test_declared_sql_assembly_and_allowlist(tmp_path: Path) -> None:

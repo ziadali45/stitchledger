@@ -222,11 +222,11 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
             session, entity("debit-note"), {**raw, "amount_cents": issue_debit_total}, internal=True
         )
         for row in accrued:
-            # The audit detail names the note: there is no
-            # debit_note_id column, so the trail is the link that
-            # later scopes settlement to this note's own accruals.
-            session.transition("penalty_accruals", row_int(row, "id"), "invoiced",
-                action="penalty-accrual.invoice", expect_status="accrued",
+            # The note link is a column (v16); the audit detail
+            # still names it for the trail and for legacy readers.
+            session.update("penalty_accruals", row_int(row, "id"),
+                {"status": "invoiced", "debit_note_id": row_int(note, "id")},
+                action="penalty-accrual.invoice", expect={"status": "accrued"},
                 detail=f"debit-note id={row_int(note, 'id')}",
             )
         note["po_code"] = issue_debit_order["code"]
@@ -275,15 +275,25 @@ def _settle_note_accruals(session: Session, note: dict[str, object]) -> int:
     """
     note_id = row_int(note, "id")
     scoped = session.fetchall(
-        "SELECT pa.id FROM penalty_accruals pa"
-        " WHERE pa.po_id = ? AND pa.status = 'invoiced'"
-        " AND EXISTS (SELECT 1 FROM audit_log al"
-        "   WHERE al.action = 'penalty-accrual.invoice'"
-        "   AND al.entity = 'penalty_accruals' AND al.entity_id = pa.id"
-        "   AND al.detail LIKE ? ESCAPE '\\')"
-        " ORDER BY pa.week_no, pa.id",
-        (row_int(note, "po_id"), f"%| debit-note id={note_id}"),
+        "SELECT id FROM penalty_accruals"
+        " WHERE debit_note_id = ? AND status = 'invoiced'"
+        " ORDER BY week_no, id",
+        (note_id,),
     )
+    if not scoped:
+        # Pre-v16 rows carry no column link; their invoice audit
+        # detail is the only scope record that exists.
+        scoped = session.fetchall(
+            "SELECT pa.id FROM penalty_accruals pa"
+            " WHERE pa.po_id = ? AND pa.status = 'invoiced'"
+            " AND pa.debit_note_id IS NULL"
+            " AND EXISTS (SELECT 1 FROM audit_log al"
+            "   WHERE al.action = 'penalty-accrual.invoice'"
+            "   AND al.entity = 'penalty_accruals' AND al.entity_id = pa.id"
+            "   AND al.detail LIKE ? ESCAPE '\\')"
+            " ORDER BY pa.week_no, pa.id",
+            (row_int(note, "po_id"), f"%| debit-note id={note_id}"),
+        )
     if not scoped:
         invoiced = session.fetchall( "SELECT id, amount_cents FROM penalty_accruals"
             " WHERE po_id = ? AND status = 'invoiced' ORDER BY week_no, id",

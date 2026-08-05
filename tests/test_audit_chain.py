@@ -31,9 +31,9 @@ def chained_session(tmp_path: Path) -> Session:
 
 def test_migration_v15_frozen_and_latest() -> None:
     check_contiguous()
-    assert LATEST_VERSION == 15
+    assert LATEST_VERSION == 16
     version, statements = MIGRATIONS[-1]
-    assert version == 15
+    assert version == 16
     assert (len(statements), migration_digest(statements)) == V15_PIN
 
 
