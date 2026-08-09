@@ -40,7 +40,12 @@ from stitchledger.domain_finishing import (
     shipment_cartons,
 )
 from stitchledger.domain_freight_quotes import freight_quote_board
-from stitchledger.domain_grading import allocate_matrix, consumption_by_size, grade_chart
+from stitchledger.domain_grading import (
+    allocate_matrix,
+    consumption_by_size,
+    grade_chart,
+    size_curve,
+)
 from stitchledger.domain_line_plans import line_rebalance_plan, overtime_plan
 from stitchledger.domain_materials import (
     close_fabric_test,
@@ -74,6 +79,7 @@ def ops_commands() -> list[Command]:
             ("drift",),
             {"args": (KEY, opt("base_size", "M"))},
         ),
+        ("query", "style size-curve", size_curve, ("inconsistent",)),
         (
             "query",
             "style consumption-by-size",
