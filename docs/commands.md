@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 506
+Leaf commands: 509
 
 ## actor
 
@@ -265,6 +265,8 @@ Leaf commands: 506
 
 - `stitchledger energy board --period VALUE*`
   Consumption and cost by utility kind for one month. Permission: production.
+- `stitchledger energy load-shift --period VALUE* --peak-start-hour VALUE --peak-end-hour VALUE --peak-rate-cents-per-kwh VALUE* --offpeak-rate-cents-per-kwh VALUE* --shiftable-bp VALUE --peak-cap-kw VALUE`
+  Load-shifting / peak-shaving plan from recorded meter intervals. Permission: production.
 - `stitchledger energy meter-freshness --as-of VALUE --stale-days VALUE`
   Active meters by days since last reading; never-read is stale. Permission: production.
 - `stitchledger energy peak-demand --period VALUE*`
@@ -1073,6 +1075,8 @@ Leaf commands: 506
   list style records. Permission: read.
 - `stitchledger style show --key VALUE*`
   show one style record. Permission: read.
+- `stitchledger style size-curve --key VALUE* --base-size VALUE --demand VALUE --quantity VALUE`
+  Propose a production size ratio from order history or stated demand. Permission: read.
 - `stitchledger style tech-pack-check --key VALUE*`
   Completeness verdict for one style tech pack, gaps named. Permission: read.
 - `stitchledger style transition --key VALUE* --to VALUE*`
@@ -1157,6 +1161,8 @@ Leaf commands: 506
   Wash load by process with pass rate on completed batches. Permission: read.
 - `stitchledger wash process-board `
   Liquor, chemical and shrinkage load per wash recipe. Permission: production.
+- `stitchledger wash schedule --machine-capacity-kg VALUE --deadline-minutes VALUE --changeover-minutes VALUE --flush-litres VALUE`
+  Sequence planned wash batches on one machine, minimising changeover. Permission: read.
 - `stitchledger wash shrinkage `
   Measured shrinkage against target by recipe on completed batches. Permission: read.
 ## wash-batch

@@ -7,7 +7,7 @@ from stitchledger.commands_commercial import commercial_commands
 from stitchledger.commands_common import KEY, command_table, domain_rows, production, query_rows
 from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
 from stitchledger.domain_capacity_profile import schedule_capacity_profile
-from stitchledger.domain_energy import energy_board, meter_history
+from stitchledger.domain_energy import energy_board, load_shift_plan, meter_history
 from stitchledger.domain_labels import (
     label_payload,
     label_plan,
@@ -47,6 +47,7 @@ from stitchledger.domain_washing import (
     recipe_cost,
     shrinkage_trend,
     wash_board,
+    wash_schedule,
 )
 
 
@@ -102,6 +103,7 @@ def washing_commands() -> list[Command]:
         ("query", "wash-recipe cost", recipe_cost),
         ("query", "wash board", wash_board, {"unless": "clear"}),
         ("query", "wash shrinkage", shrinkage_trend, {"unless": "within"}),
+        ("query", "wash schedule", wash_schedule, {"unless": "scheduled"}),
         ("production_read", "wash process-board", wash_process_board, ("shrinkage_over_target",)),
     )
 
@@ -164,6 +166,8 @@ def energy_commands() -> list[Command]:
     return command_table( ("production_read", "energy board", energy_board, {"unless": "recorded"}),
         ("query", "utility-meter history", meter_history, {"unless": "recorded"}),
         ("production_read", "energy peak-demand", peak_demand_board, ("peak_spike_present",)),
+        ("production_read", "energy load-shift", load_shift_plan,
+         {"unless": "shift_saving_available"}),
         (
             "production_read",
             "energy meter-freshness",
