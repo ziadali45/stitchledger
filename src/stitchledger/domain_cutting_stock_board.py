@@ -10,7 +10,11 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.domain_cutting_stock import cutting_stock_analysis
+from stitchledger.domain_cutting_stock import (
+    cutting_stock_analysis,
+    parse_pooled_orders,
+    pooled_cutting_simulation,
+)
 from stitchledger.errors import out_of_range
 from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_decimal
@@ -22,7 +26,10 @@ def cutting_stock_plan(session: Session, *,
     lay_length_m: str,
     lays_required: int,
     end_loss_m: str = "0",
-    min_remnant_m: str = "0") -> BoardResult:
+    min_remnant_m: str = "0",
+    pooled: bool = False,
+    pooled_orders: str = "",
+    remnant_value_per_m: str = "0") -> BoardResult:
     """Plan lays from free rolls of one fabric and colour.
 
     Shade lots are named per roll in the plan rather than filtered
@@ -32,13 +39,26 @@ def cutting_stock_plan(session: Session, *,
     analysis states waste and utilisation per lay, the greedy gap
     where exact search can certify it, and the remnants generated;
     a positive min_remnant_m adds a simulation refusing remnants
-    below that size. Neither changes the verdict or writes.
+    below that size. ``pooled`` adds a multi-order simulation over
+    the same rolls: pooled_orders states each order as
+    CODE:LAY_MxLAYS sharing this fabric and colour, planned jointly
+    against siloed per-order cutting, with reusable remnants valued
+    at remnant_value_per_m. Neither changes the verdict or writes.
     """
     lay_length = v.decimal_range(lay_length_m, "lay_length_m", "0", "100000")
     end_loss = v.decimal_range(end_loss_m, "end_loss_m", "0", "1000", allow_zero=True)
     min_remnant = v.decimal_range(min_remnant_m, "min_remnant_m", "0", "100000", allow_zero=True)
+    remnant_value = v.decimal_range(
+        remnant_value_per_m, "remnant_value_per_m", "0", "100000", allow_zero=True
+    )
     if lays_required <= 0:
         raise out_of_range("lays_required must be positive", field="lays_required")
+    if pooled and not pooled_orders:
+        raise out_of_range("pooled needs pooled_orders", field="pooled_orders")
+    if not pooled and (pooled_orders or remnant_value):
+        raise out_of_range(
+            "pooled_orders and remnant_value_per_m need pooled", field="pooled"
+        )
     roll_rows = session.fetchall(
         "SELECT fr.code, fr.shade_lot,"
         " dec_sub(fr.inspected_m, COALESCE(dec_sum(CASE WHEN r.status IN ('held','issued')"
@@ -84,4 +104,8 @@ def cutting_stock_plan(session: Session, *,
     }
     if analysis.simulation is not None:
         payload["min_remnant_simulation"] = analysis.simulation.payload()
+    if pooled:
+        payload["pooled_simulation"] = pooled_cutting_simulation(
+            candidates, parse_pooled_orders(pooled_orders), end_loss, remnant_value
+        ).payload()
     return verdict, payload

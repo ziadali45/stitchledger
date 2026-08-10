@@ -19,7 +19,13 @@ from decimal import Decimal
 
 from tests.conftest import Cli, inspect_roll_ok, refused_call
 
-from stitchledger.domain_cutting_stock import cutting_stock_analysis, plan_cutting_stock
+from stitchledger.domain_cutting_stock import (
+    OrderDemand,
+    cutting_stock_analysis,
+    parse_pooled_orders,
+    plan_cutting_stock,
+    pooled_cutting_simulation,
+)
 
 BOARD = "fabric cutting-stock-plan"
 
@@ -212,4 +218,135 @@ def test_analysis_refuses_unusable_inputs() -> None:
         error = refused_call(cutting_stock_analysis, *args)
         assert error.code == "out_of_range"
     error = refused_call(plan_cutting_stock, candidates, Decimal("Infinity"), 5)
+    assert error.code == "out_of_range"
+
+
+# Pooled multi-order cutting: rolls 25/25/19m, orders 10mx3 and
+# 7mx2. Siloed, the 10m order strands 5m on a 25m roll and the 7m
+# order strands 5m on the 19m roll (waste 10m, reusable 15m).
+# Pooled, each 25m roll carries one lay of each order (remnant 8m)
+# and the 19m roll one 10m lay (remnant 9m): waste 0, reusable
+# 25m, worth 25.00 more at 2.50/m and 25.00 less net fabric value.
+def test_cli_pooled_simulation_compares_waste_and_values_remnants(factory: Cli) -> None:
+    make_roll(factory, "R-A", "25")
+    make_roll(factory, "R-B", "25")
+    make_roll(factory, "R-C", "19")
+    before = table_counts(factory)
+    payload = factory.ok(
+        BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10", lays_required=3,
+        pooled=True, pooled_orders="ORD-A:10x3,ORD-B:7x2", remnant_value_per_m="2.50",
+    )
+    assert table_counts(factory) == before
+    assert payload["verdict"] == "covered"
+    sim = payload["pooled_simulation"]
+    assert sim["verdict"] == "pooled_better"
+    assert sim["optimality"] == "certified_exact"
+    assert sim["remnant_boundary_m"] == "7"
+    pooled_rolls = sim["pooled"]["rolls"]
+    assert [(r["roll"], r["lays_by_order"], r["remnant_m"]) for r in pooled_rolls] == [
+        ("R-A", {"ORD-A": 1, "ORD-B": 1}, "8"),
+        ("R-B", {"ORD-A": 1, "ORD-B": 1}, "8"),
+        ("R-C", {"ORD-A": 1}, "9"),
+    ]
+    assert sim["per_order"]["waste_m"] == "10"
+    assert sim["pooled"]["waste_m"] == "0"
+    assert sim["pooled"]["valuation"]["reusable_remnant_value"] == "62.50"
+    assert sim["per_order"]["valuation"]["reusable_remnant_value"] == "37.50"
+    assert sim["pooled"]["valuation"]["stranded_remnant_value"] == "0.00"
+    assert sim["pooled_minus_per_order"] == {
+        "shortfall_lays": 0, "waste_m": "-10", "waste_saved_m": "10", "rolls_opened": 0,
+        "opened_m": "0", "reusable_m": "10", "reusable_remnant_value": "25.00",
+        "net_fabric_value": "-25.00",
+    }
+    # Without --pooled the simulation and its args are refused, not ignored.
+    for fields in ({"pooled": True}, {"pooled_orders": "ORD-A:10x3,ORD-B:7x2"}):
+        refused = factory.unusable(
+            BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10",
+            lays_required=3, **fields,
+        )
+        assert refused["error"] == "out_of_range"
+
+
+def pooled_brute_force_objective(rolls, orders, end_loss):
+    """Best pooled objective by enumerating every roll assignment."""
+    effectives = [order.lay_length_m + end_loss for order in orders]
+    boundary = min(effectives)
+    per_roll = [
+        [taken for taken in itertools.product(
+            *(range(order.lays_required + 1) for order in orders))
+         if sum(eff * count for eff, count in zip(effectives, taken, strict=True)) <= free]
+        for free in rolls
+    ]
+    best = None
+    for assignment in itertools.product(*per_roll):
+        planned = [sum(taken[i] for taken in assignment) for i in range(len(orders))]
+        if any(planned[i] > orders[i].lays_required for i in range(len(orders))):
+            continue
+        waste = end_loss * sum(planned)
+        reusable = opened = Decimal(0)
+        opened_rolls = 0
+        for free, taken in zip(rolls, assignment, strict=True):
+            if not any(taken):
+                continue
+            opened_rolls += 1
+            opened += free
+            remnant = free - sum(
+                eff * count for eff, count in zip(effectives, taken, strict=True))
+            if Decimal(0) < remnant < boundary:
+                waste += remnant
+            elif remnant >= boundary:
+                reusable += remnant
+        objective = (
+            sum(order.lays_required for order in orders) - sum(planned),
+            waste, opened_rolls, -reusable, opened,
+        )
+        if best is None or objective < best:
+            best = objective
+    assert best is not None
+    return best
+
+
+def test_pooled_exact_matches_brute_force_oracle_on_small_cases() -> None:
+    rng = random.Random(20261228)
+    for _case in range(40):
+        rolls = [Decimal(rng.randrange(8, 48)) for _ in range(rng.randrange(1, 6))]
+        orders = tuple(
+            OrderDemand(f"ORD-{i}", Decimal(rng.choice([6, 7, 10])), rng.randrange(1, 5))
+            for i in range(rng.randrange(2, 4))
+        )
+        end_loss = Decimal(rng.choice(["0", "0.5"]))
+        rate = Decimal("1.75")
+        candidates = [(f"R-{index}", "S1", free) for index, free in enumerate(rolls)]
+        sim = pooled_cutting_simulation(candidates, orders, end_loss, rate)
+        usable = [free for free in rolls if free >= min(o.lay_length_m for o in orders) + end_loss]
+        assert sim.exact_available
+        assert sim.pooled.objective() == pooled_brute_force_objective(usable, orders, end_loss)
+        # The siloed plan is a feasible pooled assignment, never better.
+        assert sim.pooled.objective() <= sim.per_order.objective()
+        # Valuation identity: net value is marker plus waste, priced.
+        for plan in (sim.pooled, sim.per_order):
+            payload = plan.payload(rate)
+            marker = Decimal(payload["marker_m"])
+            assert Decimal(payload["valuation"]["net_fabric_value"]) == (
+                marker + Decimal(payload["waste_m"])) * rate
+
+
+def test_pooled_beyond_exact_bound_names_sequential_fallback() -> None:
+    many = [(f"R-{index:02d}", "S1", Decimal(39)) for index in range(25)]
+    orders = parse_pooled_orders("ORD-A:10x60,ORD-B:7x60,ORD-C:9x60")
+    sim = pooled_cutting_simulation(many, orders)
+    assert not sim.exact_available
+    assert sim.assignment_bound > sim.payload()["exact_assignment_bound_limit"]
+    assert sim.payload()["optimality"] == "sequential_uncertified"
+    assert sim.pooled.method.startswith("shared_remnant_sequential_")
+
+
+def test_pooled_orders_refuse_unusable_specs() -> None:
+    for spec in ("ORD-A:10x3", "ORD-A:10x3,ORD-A:7x2", "ORD-A:10,ORD-B:7x2",
+                 "ORD-A:0x3,ORD-B:7x2", "ORD-A:10x0,ORD-B:7x2", "ORD-A:tenx3,ORD-B:7x2"):
+        assert refused_call(parse_pooled_orders, spec).code == "out_of_range"
+    candidates = [("R-A", "S1", Decimal(50))]
+    orders = parse_pooled_orders("ORD-A:10x3,ORD-B:7x2")
+    error = refused_call(
+        pooled_cutting_simulation, candidates, orders, Decimal(0), Decimal(-1))
     assert error.code == "out_of_range"
