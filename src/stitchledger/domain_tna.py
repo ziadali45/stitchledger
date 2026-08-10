@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import ROUND_CEILING, Decimal
 
 from stitchledger import report_types as rt
 from stitchledger import validate as v
@@ -14,7 +15,7 @@ from stitchledger.render import BoardResult, Payload, dated_payload
 from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.specs import entity
 from stitchledger.sql_fragments import declared_sql
-from stitchledger.store import Session, row_int
+from stitchledger.store import Session, row_decimal, row_int
 
 # Default time-and-action milestones as business days before ship date.
 TNA_TEMPLATE: tuple[tuple[str, int], ...] = (
@@ -319,6 +320,244 @@ def _critical_path_payload(
     }
 
 
+@dataclass(frozen=True)
+class CapacityJob:
+    """One order's remaining sewing work competing for the shared pool.
+
+    ``work_minutes`` is exact Decimal standard minutes still to sew;
+    ``release_date`` is the first day sewing may start; ``tail_days``
+    is the planned finishing-to-ship lead time after sewing completes,
+    so projected ship is sewing finish plus tail.
+    """
+
+    code: str
+    ship_date: date
+    release_date: date
+    work_minutes: Decimal
+    tail_days: int = 0
+
+
+@dataclass(frozen=True)
+class CapacityAllocation:
+    """Resource-constrained placement of one job on the shared pool."""
+
+    code: str
+    start_date: date
+    finish_date: date
+    projected_ship_date: date
+    unconstrained_ship_date: date
+    wait_days: int
+    ship_slip_days: int
+    capacity_induced_slip_days: int
+
+
+# A placement spanning more than ten years is a data problem (a tiny
+# pool against a huge book), refused rather than simulated day by day.
+_CAPACITY_HORIZON_DAYS = 3650
+
+
+def resource_constrained_schedule(
+    jobs: tuple[CapacityJob, ...], *, daily_capacity_minutes: Decimal
+) -> tuple[CapacityAllocation, ...]:
+    """Serial schedule generation over one shared daily minute pool.
+
+    Jobs are placed in earliest-ship-date order (code breaks ties) —
+    the priority rule is stated, never hidden — and each job takes the
+    earliest pool minutes on or after its release date, backfilling
+    days a higher-priority job released too late to use. That is what
+    makes delay propagate: minutes an early order consumes are minutes
+    a later order waits for, and ``capacity_induced_slip_days`` prices
+    the sharing by comparing each projected ship date with the same
+    job alone on the full pool. Calendar days are all working days;
+    the pool already states operators, shift and efficiency. A
+    duplicate code, negative work or tail, a non-positive pool, or a
+    placement beyond the horizon is a typed refusal.
+    """
+    if daily_capacity_minutes <= 0:
+        refuse("no_sewing_capacity",
+            "daily sewing capacity must be positive to schedule against",
+            daily_capacity_minutes=str(daily_capacity_minutes))
+    seen: set[str] = set()
+    for job in jobs:
+        if job.code in seen:
+            refuse("capacity_duplicate_order", f"order {job.code!r} is scheduled twice",
+                po=job.code)
+        seen.add(job.code)
+        if job.work_minutes < 0 or job.tail_days < 0:
+            fail("out_of_range", f"order {job.code!r} has negative work or tail",
+                po=job.code, work_minutes=str(job.work_minutes), tail_days=job.tail_days)
+    used: dict[date, Decimal] = {}
+    placed: dict[str, CapacityAllocation] = {}
+    for job in sorted(jobs, key=lambda j: (j.ship_date, j.code)):
+        alone_days = int(
+            (job.work_minutes / daily_capacity_minutes).to_integral_value(
+                rounding=ROUND_CEILING
+            )
+        )
+        unconstrained_finish = job.release_date + timedelta(days=max(alone_days - 1, 0))
+        remaining = job.work_minutes
+        day = job.release_date
+        start = finish = job.release_date
+        started = remaining == 0
+        while remaining > 0:
+            if (day - job.release_date).days > _CAPACITY_HORIZON_DAYS:
+                refuse("capacity_horizon_exceeded",
+                    f"order {job.code!r} cannot finish within "
+                    f"{_CAPACITY_HORIZON_DAYS} days of its release on this pool",
+                    po=job.code, release_date=job.release_date.isoformat())
+            available = daily_capacity_minutes - used.get(day, Decimal(0))
+            if available > 0:
+                taken = min(available, remaining)
+                used[day] = used.get(day, Decimal(0)) + taken
+                remaining -= taken
+                if not started:
+                    start, started = day, True
+                finish = day
+            day += timedelta(days=1)
+        projected = finish + timedelta(days=job.tail_days)
+        unconstrained = unconstrained_finish + timedelta(days=job.tail_days)
+        placed[job.code] = CapacityAllocation(
+            code=job.code,
+            start_date=start,
+            finish_date=finish,
+            projected_ship_date=projected,
+            unconstrained_ship_date=unconstrained,
+            wait_days=(start - job.release_date).days,
+            ship_slip_days=max(0, (projected - job.ship_date).days),
+            capacity_induced_slip_days=(projected - unconstrained).days,
+        )
+    return tuple(placed[job.code] for job in jobs)
+
+
+def _capacity_payload(
+    session: Session,
+    target: dict[str, object],
+    *,
+    as_of: date,
+    efficiency_bp: int,
+    release_shift_days: int,
+) -> Payload:
+    """Shared line/operator capacity simulation across every open order.
+
+    The pool is the active sewing lines (operators x shift minutes,
+    scaled by ``efficiency_bp``) as one fungible daily minute budget —
+    lines are not pre-assigned to orders, which is exactly the sharing
+    being tested. Each open order's remaining work is its unproduced
+    pieces (quantity less good production, floored at zero) times its
+    style SMV. Sewing releases at the later of ``as_of``, the order
+    date and its ``sewing_start`` TNA milestone (done date when done,
+    planned date while open, ignored when waived; no milestone means
+    ``as_of``); the tail is the planned ``finishing_complete``-to-ship
+    gap, zero without that milestone. ``release_shift_days`` carries
+    a composed delay simulation into the target order's release.
+    Nothing is written.
+    """
+    if target["status"] not in {"confirmed", "in_production"}:
+        refuse("capacity_order_not_open",
+            f"purchase order {target['code']} is {target['status']}; "
+            "only open orders compete for sewing capacity",
+            po=str(target["code"]), status=str(target["status"]))
+    lines = session.fetchall(
+        "SELECT code, operators, shift_minutes FROM sewing_lines"
+        " WHERE status = 'active' ORDER BY code"
+    )
+    gross_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
+    daily_capacity = Decimal(gross_minutes) * v.bp_fraction(efficiency_bp, "efficiency_bp")
+    if daily_capacity <= 0:
+        refuse("no_sewing_capacity",
+            "no active sewing-line capacity at the stated efficiency",
+            active_lines=len(lines), efficiency_bp=efficiency_bp)
+    orders = session.fetchall(
+        declared_sql(
+        "SELECT po.id, po.code, po.quantity, po.order_date, po.ship_date, s.smv_minutes,"
+        " COALESCE((SELECT SUM(produced - defects) FROM production_entries"
+        "   WHERE po_id = po.id), 0) AS good_produced"
+        " FROM purchase_orders po JOIN styles s ON s.id = po.style_id"
+        , OPEN_PO_WHERE, " ORDER BY po.ship_date, po.code")
+    )
+    milestones: dict[int, dict[str, dict[str, object]]] = {}
+    for row in session.fetchall(
+        declared_sql(
+        "SELECT t.po_id, t.name, t.planned_date, t.done_date, t.status FROM tna_tasks t"
+        " JOIN purchase_orders po ON po.id = t.po_id"
+        , OPEN_PO_WHERE, " AND t.name IN ('sewing_start', 'finishing_complete')")
+    ):
+        milestones.setdefault(row_int(row, "po_id"), {})[str(row["name"])] = row
+    jobs: list[CapacityJob] = []
+    facts: dict[str, Payload] = {}
+    for order in orders:
+        ship = v.parse_date(order["ship_date"], "ship_date")
+        release = max(as_of, v.parse_date(order["order_date"], "order_date"))
+        tail_days = 0
+        own = milestones.get(row_int(order, "id"), {})
+        sewing = own.get("sewing_start")
+        if sewing is not None and sewing["status"] != "waived":
+            gate = (
+                v.parse_date(sewing["done_date"], "done_date")
+                if sewing["status"] == "done" and sewing["done_date"]
+                else v.parse_date(sewing["planned_date"], "planned_date")
+            )
+            release = max(release, gate)
+        finishing = own.get("finishing_complete")
+        if finishing is not None and finishing["status"] != "waived":
+            tail_days = max(
+                0, (ship - v.parse_date(finishing["planned_date"], "planned_date")).days
+            )
+        if row_int(order, "id") == row_int(target, "id"):
+            release += timedelta(days=release_shift_days)
+        remaining_pieces = max(0, row_int(order, "quantity") - row_int(order, "good_produced"))
+        smv = row_decimal(order, "smv_minutes")
+        work = Decimal(remaining_pieces) * smv
+        jobs.append(CapacityJob(str(order["code"]), ship, release, work, tail_days))
+        facts[str(order["code"])] = {
+            "po": order["code"],
+            "ship_date": ship.isoformat(),
+            "release_date": release.isoformat(),
+            "quantity": row_int(order, "quantity"),
+            "remaining_pieces": remaining_pieces,
+            "smv_minutes": str(smv),
+            "work_minutes": str(v.quantize(work)),
+            "tail_days": tail_days,
+        }
+    allocations = resource_constrained_schedule(
+        tuple(jobs), daily_capacity_minutes=daily_capacity
+    )
+    rows: list[Payload] = []
+    for job, allocation in zip(jobs, allocations, strict=True):
+        rows.append({
+            **facts[job.code],
+            "sewing_start": allocation.start_date.isoformat(),
+            "sewing_finish": allocation.finish_date.isoformat(),
+            "wait_days": allocation.wait_days,
+            "projected_ship_date": allocation.projected_ship_date.isoformat(),
+            "unconstrained_ship_date": allocation.unconstrained_ship_date.isoformat(),
+            "ship_slip_days": allocation.ship_slip_days,
+            "capacity_induced_slip_days": allocation.capacity_induced_slip_days,
+            "ship_date_breaks": allocation.ship_slip_days > 0,
+            "is_target": job.code == str(target["code"]),
+        })
+    target_row = next(r for r in rows if r["is_target"])
+    return {
+        "assumption": "one fungible pool: active lines' operators x shift minutes x "
+        "efficiency, every calendar day a working day; orders placed earliest "
+        "ship date first (code breaks ties), each taking the earliest free pool "
+        "minutes on or after its release; remaining work is unproduced pieces x "
+        "style SMV; release is the latest of as_of, order date and the "
+        "sewing_start milestone; projected ship is sewing finish plus the "
+        "planned finishing_complete-to-ship tail",
+        "as_of": as_of.isoformat(),
+        "efficiency_bp": efficiency_bp,
+        "active_lines": [r["code"] for r in lines],
+        "operators": sum(row_int(r, "operators") for r in lines),
+        "daily_capacity_minutes": str(v.quantize(daily_capacity)),
+        "orders_scheduled": len(rows),
+        "orders_breaking_ship_date": sum(1 for r in rows if r["ship_date_breaks"]),
+        "worst_ship_slip_days": max((a.ship_slip_days for a in allocations), default=0),
+        "target": target_row,
+        "rows": rows,
+    }
+
+
 def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", actor: str) -> Payload:
     """Create the TNA calendar backwards from the PO ship date.
 
@@ -359,6 +598,8 @@ def tna_status(
     as_of: date,
     delay_milestone: str = "",
     delay_days: int = 0,
+    capacity: bool = False,
+    efficiency_bp: int = 8000,
 ) -> BoardResult:
     """TNA status board with critical-path analysis over the milestone chain.
 
@@ -366,6 +607,16 @@ def tna_status(
     milestone finishing N days late and reports which milestones slip
     and whether the ship date breaks; the simulation writes nothing.
     The two flags are a pair: either alone is a typed refusal.
+    ``--capacity`` adds the resource-constrained simulation: every
+    open order's remaining sewing work placed on the shared active
+    line/operator pool (``--efficiency-bp``, default 8000 as on the
+    capacity board), stating each order's projected ship date and
+    slip. The two simulations compose — a delayed milestone shifts
+    this order's sewing release by the slip it causes at
+    ``sewing_start`` (or by its own slip when the calendar has no
+    ``sewing_start``), and the pool then propagates that delay into
+    every order queued behind it. ``--efficiency-bp`` without
+    ``--capacity`` is a typed refusal.
     """
     if bool(delay_milestone) != bool(delay_days):
         fail("delay_pair_required",
@@ -373,6 +624,12 @@ def tna_status(
             delay_milestone=delay_milestone, delay_days=delay_days)
     if delay_milestone:
         delay_days = v.positive_int(delay_days, "delay_days", high=3650)
+    if not capacity and efficiency_bp != 8000:
+        fail("capacity_pair_required",
+            "--efficiency-bp only applies with --capacity",
+            efficiency_bp=efficiency_bp)
+    if capacity:
+        efficiency_bp = v.bp_range(efficiency_bp, "efficiency_bp")
     tna_status_order = fetch_record(session, "purchase-order", po_id)
     tna_status_rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
@@ -390,6 +647,29 @@ def tna_status(
                 }
             )
     ship = v.parse_date(tna_status_order["ship_date"], "ship_date")
+    critical_path_board = _critical_path_payload(
+        tna_status_rows, ship=ship, as_of=as_of,
+        delay_milestone=delay_milestone, delay_days=delay_days,
+    )
+    capacity_simulation: Payload | None = None
+    if capacity:
+        # Compose the delay simulation: the slip it causes at
+        # sewing_start (its own slip without that milestone) shifts
+        # this order's release into the shared pool.
+        release_shift_days = 0
+        simulation = (critical_path_board or {}).get("simulation")
+        if isinstance(simulation, dict):
+            slipped = {
+                str(entry["name"]): int(entry["slip_days"])
+                for entry in simulation["slipped_milestones"]
+            }
+            release_shift_days = slipped.get(
+                "sewing_start", slipped.get(delay_milestone, 0)
+            )
+        capacity_simulation = _capacity_payload(
+            session, tna_status_order, as_of=as_of,
+            efficiency_bp=efficiency_bp, release_shift_days=release_shift_days,
+        )
     return ("late" if overdue and ship <= as_of else "at_risk" if overdue else "on_track"), {
         "po": tna_status_order["code"],
         "as_of": as_of.isoformat(),
@@ -398,10 +678,8 @@ def tna_status(
         "tasks": len(tna_status_rows),
         "done": sum(1 for r in tna_status_rows if r["status"] == "done"),
         "overdue": len(overdue),
-        "critical_path": _critical_path_payload(
-            tna_status_rows, ship=ship, as_of=as_of,
-            delay_milestone=delay_milestone, delay_days=delay_days,
-        ),
+        "critical_path": critical_path_board,
+        "capacity_simulation": capacity_simulation,
         "rows": overdue,
     }
 
