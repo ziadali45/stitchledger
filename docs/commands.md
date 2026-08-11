@@ -277,7 +277,7 @@ Leaf commands: 509
   Fabric rolls and value by receipt-age bucket. Permission: read.
 - `stitchledger fabric cover-horizon --as-of VALUE`
   Inspected free metres against held demand, by fabric and colour. Permission: read.
-- `stitchledger fabric cutting-stock-plan --fabric-code VALUE* --colour VALUE* --lay-length-m VALUE* --lays-required VALUE* --end-loss-m VALUE --min-remnant-m VALUE`
+- `stitchledger fabric cutting-stock-plan --fabric-code VALUE* --colour VALUE* --lay-length-m VALUE* --lays-required VALUE* --end-loss-m VALUE --min-remnant-m VALUE --pooled --pooled-orders VALUE --remnant-value-per-m VALUE`
   Plan lays from free rolls of one fabric and colour. Permission: fabric.
 - `stitchledger fabric gsm-variance --as-of VALUE`
   GSM mean, spread and spread share by fabric and supplier. Permission: read.
@@ -305,7 +305,7 @@ Leaf commands: 509
   Inspection and lab-test record for one fabric supplier. Permission: read.
 - `stitchledger fabric trim-cover --as-of VALUE --daily-pieces VALUE`
   Trim stock cover in days at a stated daily piece rate. Permission: read.
-- `stitchledger fabric trim-queue --item-code VALUE* --incoming VALUE`
+- `stitchledger fabric trim-queue --item-code VALUE* --incoming VALUE --optimise --shortage-penalty-cents VALUE --substitution-premium-cents VALUE --incoming-lead-days VALUE --substitution-lead-days VALUE --as-of VALUE`
   Allocate one trim item's stock to open orders by ship date. Permission: read.
 - `stitchledger fabric trim-reorder `
   Trim items whose open demand exceeds stock, priced to reorder. Permission: read.
@@ -825,7 +825,7 @@ Leaf commands: 509
   Create the TNA calendar backwards from the PO ship date. Permission: write; mutation.
 - `stitchledger purchase-order tna-slack --key VALUE* --as-of VALUE`
   Critical-path slack: pending TNA work versus business days to ship. Permission: read.
-- `stitchledger purchase-order tna-status --key VALUE* --as-of VALUE --delay-milestone VALUE --delay-days VALUE`
+- `stitchledger purchase-order tna-status --key VALUE* --as-of VALUE --delay-milestone VALUE --delay-days VALUE --capacity --efficiency-bp VALUE`
   TNA status board with critical-path analysis over the milestone chain. Permission: read.
 - `stitchledger purchase-order transition --key VALUE* --to VALUE*`
   move purchase-order record to a new status. Permission: write; mutation.
