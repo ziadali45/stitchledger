@@ -391,7 +391,7 @@ Leaf commands: 509
   Verify an addressed fit comment against the corrected sample. Permission: quality; mutation.
 ## freight
 
-- `stitchledger freight quote-board --as-of VALUE --horizon-days VALUE`
+- `stitchledger freight quote-board --as-of VALUE --horizon-days VALUE --consolidate VALUE`
   Freight quote freshness and rate spread by lane. Permission: finance.
 ## freight-quote
 
@@ -675,7 +675,7 @@ Leaf commands: 509
   Efficiency mean, range and spread share by sewing line. Permission: production.
 - `stitchledger people skill-coverage --as-of VALUE`
   Certified depth per skill; one operator is a single point of failure. Permission: production.
-- `stitchledger people skill-matrix `
+- `stitchledger people skill-matrix --optimise --days VALUE --shifts-per-day VALUE --standard-shifts VALUE --overtime-cap-shifts VALUE --min-rest-days VALUE --overtime-cost-cents VALUE --shortfall-penalty-cents VALUE`
   Active operators by line and skill grade with single-cover risk. Permission: read.
 - `stitchledger people training-plan --target-efficiency-bp VALUE*`
   Operators below a target efficiency with sessions to close the gap. Permission: production.
@@ -837,7 +837,7 @@ Leaf commands: 509
   Bundle pieces and earned value by stage for one order. Permission: read.
 ## quality
 
-- `stitchledger quality aql-oc --lot-size VALUE* --sample-size VALUE* --accept-no VALUE* --defect-rates-pct VALUE --aql-pct VALUE --ltpd-pct VALUE --model VALUE --compare-plan VALUE`
+- `stitchledger quality aql-oc --lot-size VALUE* --sample-size VALUE* --accept-no VALUE* --defect-rates-pct VALUE --aql-pct VALUE --ltpd-pct VALUE --model VALUE --compare-plan VALUE --double-plan VALUE --sequential-max-sample VALUE --lot-history VALUE`
   Operating-characteristic analysis of an AQL sampling plan. Permission: quality.
 - `stitchledger quality aql-pass-rate --as-of VALUE`
   Decided inspections, accept share and defects by kind. Permission: quality.
