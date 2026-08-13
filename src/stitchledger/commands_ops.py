@@ -22,10 +22,10 @@ from stitchledger.domain_compliance import (
     capa_status,
     chemical_check,
     close_finding,
-    compliance_graph,
     composition_label,
     verify_capa,
 )
+from stitchledger.domain_compliance_graph import compliance_graph
 from stitchledger.domain_continuity import (
     relaxation_board,
     reservation_continuity_board,

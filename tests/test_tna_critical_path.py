@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 from tests.conftest import Cli, refused_call
 
-from stitchledger.domain_tna import MilestoneNode, critical_path
+from stitchledger.domain_tna_schedule import MilestoneNode, critical_path
 
 # Hand-computed network: A(3) -> B(2) and A -> C(4), both -> D(1).
 # Forward: A 0-3, B 3-5, C 3-7, D 7-8 (projected finish day 8).

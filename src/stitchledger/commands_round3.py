@@ -47,8 +47,8 @@ from stitchledger.domain_washing import (
     recipe_cost,
     shrinkage_trend,
     wash_board,
-    wash_schedule,
 )
+from stitchledger.domain_washing_schedule import wash_schedule
 
 
 def scheduling_commands() -> list[Command]:

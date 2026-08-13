@@ -16,7 +16,7 @@ from decimal import Decimal
 import pytest
 from tests.conftest import Cli, refused_call, second_order
 
-from stitchledger.domain_tna import CapacityJob, resource_constrained_schedule
+from stitchledger.domain_tna_schedule import CapacityJob, resource_constrained_schedule
 
 JAN = date(2026, 1, 1)
 
