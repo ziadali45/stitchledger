@@ -8,7 +8,7 @@ from functools import cache
 import pytest
 from tests.conftest import Cli
 
-from stitchledger.domain_attendance import (
+from stitchledger.domain_attendance_roster import (
     RosterLine,
     RosterOperator,
     RosterTerms,

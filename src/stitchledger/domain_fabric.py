@@ -3,6 +3,9 @@
 A roll can only be reserved after inspection passes the four-point limit.
 Held reservations plus issued metres can never exceed inspected length;
 over-issue is refused inside the write transaction, never clamped.
+Roll position's depth switch carries the fabric depth simulations
+(shade continuity across orders, remnant valuation optimisation);
+see domain_fabric_depth.
 """
 
 from __future__ import annotations
@@ -11,6 +14,7 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_production import four_point
+from stitchledger.domain_fabric_depth import fabric_depth
 from stitchledger.engine import Values, calc_payload
 from stitchledger.errors import bad_transition, refuse
 from stitchledger.records import create_record, fetch_record, resolve_ref
@@ -21,11 +25,14 @@ from stitchledger.store import Session, row_decimal, row_int, row_text
 FOUR_POINT_LIMIT = Decimal(40)
 
 
-def roll_position(session: Session, roll_id: int) -> Payload:
+def roll_position(session: Session, roll_id: int, *, depth: bool = False) -> Payload:
     """Inspected, held, issued and free metres for one roll.
 
     Reservations for the single roll are summed by the exact
-    dec_sum aggregate grouped by status, in one query.
+    dec_sum aggregate grouped by status, in one query. The depth
+    switch attaches the fabric-wide continuity and remnant-valuation
+    optimisation simulations (writing nothing); without it the plain
+    position is returned exactly as before.
     """
     roll = fetch_record(session, "fabric-roll", roll_id)
     totals = {}
@@ -43,7 +50,7 @@ def roll_position(session: Session, roll_id: int) -> Payload:
     issued = totals.get("issued", Decimal(0))
     inspected = row_decimal(roll, "inspected_m")
     length = row_decimal(roll, "length_m")
-    return {"roll": roll["code"],
+    position = {"roll": roll["code"],
         "status": roll["status"],
         "length_m": str(length),
         "inspected_m": str(inspected),
@@ -52,6 +59,11 @@ def roll_position(session: Session, roll_id: int) -> Payload:
         "free_m": str(inspected - held - issued),
         "uninspected_m": str(length - inspected),
     }
+    if depth:
+        position["depth"] = fabric_depth(
+            session, str(roll["fabric_code"]), str(roll["colour"])
+        )
+    return position
 
 
 def inspect_roll(session: Session,
