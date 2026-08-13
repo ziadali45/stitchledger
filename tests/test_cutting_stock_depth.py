@@ -19,13 +19,10 @@ from decimal import Decimal
 
 from tests.conftest import Cli, inspect_roll_ok, refused_call
 
-from stitchledger.domain_cutting_stock import (
-    OrderDemand,
-    cutting_stock_analysis,
-    parse_pooled_orders,
-    plan_cutting_stock,
-    pooled_cutting_simulation,
-)
+from stitchledger.domain_cutting_stock import plan_cutting_stock
+from stitchledger.domain_cutting_stock_analysis import cutting_stock_analysis
+from stitchledger.domain_cutting_stock_pooled import OrderDemand, parse_pooled_orders
+from stitchledger.domain_cutting_stock_pooled_simulation import pooled_cutting_simulation
 
 BOARD = "fabric cutting-stock-plan"
 

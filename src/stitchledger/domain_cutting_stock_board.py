@@ -10,11 +10,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.domain_cutting_stock import (
-    cutting_stock_analysis,
-    parse_pooled_orders,
-    pooled_cutting_simulation,
-)
+from stitchledger.domain_cutting_stock_analysis import cutting_stock_analysis
+from stitchledger.domain_cutting_stock_pooled import parse_pooled_orders
+from stitchledger.domain_cutting_stock_pooled_simulation import pooled_cutting_simulation
 from stitchledger.errors import out_of_range
 from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_decimal
