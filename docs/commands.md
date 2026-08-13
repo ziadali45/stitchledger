@@ -317,7 +317,7 @@ Leaf commands: 509
   Record inspection; a failing four-point score rejects the roll. Permission: fabric; mutation.
 - `stitchledger fabric-roll list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list fabric-roll records. Permission: fabric.
-- `stitchledger fabric-roll position --key VALUE*`
+- `stitchledger fabric-roll position --key VALUE* --depth`
   Inspected, held, issued and free metres for one roll. Permission: read.
 - `stitchledger fabric-roll show --key VALUE*`
   show one fabric-roll record. Permission: fabric.
@@ -1067,7 +1067,7 @@ Leaf commands: 509
   create style record. Permission: write; mutation.
 - `stitchledger style grade-chart --key VALUE* --base-size VALUE`
   Derive the full measurement chart from base-size grade rules. Permission: read.
-- `stitchledger style line-balance --key VALUE* --operators VALUE --shift-minutes VALUE --efficiency-bp VALUE --line-id VALUE --target-output VALUE`
+- `stitchledger style line-balance --key VALUE* --operators VALUE --shift-minutes VALUE --efficiency-bp VALUE --line-id VALUE --target-output VALUE --wip-pieces VALUE --release-rate-per-hour VALUE --queue-horizon-minutes VALUE`
   Allocate operators across operations and derive pitch/output. Permission: read.
 - `stitchledger style line-rebalance --key VALUE* --line-id VALUE* --target-hourly-output VALUE* --efficiency-bp VALUE`
   Operators per operation to hit a target hourly output. Permission: read.
