@@ -20,6 +20,7 @@ from stitchledger.store import AUDIT_GENESIS_HASH, Session, audit_entry_hash, no
 # Frozen-DDL pin for v15: editing the shipped statements must fail
 # here first, exactly as the earlier pins in test_store guard v1-v14.
 V15_PIN = (6, "343a7a4a99d267e2393f44f9d90a9a0b33eb75ff40b03aef950f92a49da58225")
+V16_PIN = (2, "c34edd457e2fee2294f0f6341b912b5d41ee79932f42bc1eb2fb9d9ae623de82")
 
 
 def chained_session(tmp_path: Path) -> Session:
@@ -32,9 +33,9 @@ def chained_session(tmp_path: Path) -> Session:
 def test_migration_v15_frozen_and_latest() -> None:
     check_contiguous()
     assert LATEST_VERSION == 16
-    version, statements = MIGRATIONS[-1]
-    assert version == 16
-    assert (len(statements), migration_digest(statements)) == V15_PIN
+    by_version = dict(MIGRATIONS)
+    assert (len(by_version[15]), migration_digest(by_version[15])) == V15_PIN
+    assert (len(by_version[16]), migration_digest(by_version[16])) == V16_PIN
 
 
 def test_canonical_hash_vector_and_field_boundaries() -> None:
