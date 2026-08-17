@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from stitchledger.bundle import (
+from stitchledger.atomic_files import (
     atomic_private_file,
     copy_atomic_0600,
     write_atomic_0600,

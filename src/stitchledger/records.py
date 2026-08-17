@@ -32,7 +32,8 @@ from stitchledger.render import Payload
 from stitchledger.spec_types import Entity, role_can
 from stitchledger.specs import entity as _entity
 from stitchledger.sql_fragments import declared_sql
-from stitchledger.store import Session, Value, check_table, now_iso, row_int, row_text
+from stitchledger.store import Session, Value, now_iso, row_int, row_text
+from stitchledger.store_ident import check_table
 
 Row = dict[str, object]
 

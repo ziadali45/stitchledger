@@ -11,15 +11,8 @@ from tests.conftest import migration_digest, refused_call
 
 from stitchledger import validate as v
 from stitchledger.migrations import MIGRATIONS, check_contiguous
-from stitchledger.store import (
-    Session,
-    check_column,
-    check_table,
-    now_iso,
-    row_decimal,
-    row_int,
-    row_text,
-)
+from stitchledger.store import Session, now_iso, row_decimal, row_int, row_text
+from stitchledger.store_ident import check_column, check_table
 
 
 @pytest.fixture()

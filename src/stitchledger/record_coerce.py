@@ -15,7 +15,8 @@ from stitchledger.errors import fail, not_found, refuse
 from stitchledger.spec_types import Entity, Field
 from stitchledger.specs import BY_TABLE
 from stitchledger.sql_fragments import declared_sql
-from stitchledger.store import Session, Value, check_table, row_int
+from stitchledger.store import Session, Value, row_int
+from stitchledger.store_ident import check_table
 
 Row = dict[str, object]
 

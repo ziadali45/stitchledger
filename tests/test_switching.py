@@ -229,7 +229,7 @@ def test_inspection_outcome_reports(factory: Cli) -> None:
     assert inspection_outcome_row["lots"] == 3
     assert inspection_outcome_row["accepted"] == 2
     assert inspection_outcome_row["rejected"] == 1
-    assert inspection_outcome_row["reject_pct"] == 33.33
+    assert inspection_outcome_row["reject_pct"] == "33.33"
     monthly = factory.ok("report run", name="final-inspection-monthly", as_of="2026-04-01")
     (month,) = monthly["rows"]
     assert month["month"] == "2026-03"

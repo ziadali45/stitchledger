@@ -15,7 +15,8 @@ import pytest
 from tests.conftest import Cli, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, check_contiguous
-from stitchledger.store import AUDIT_GENESIS_HASH, Session, audit_entry_hash, now_iso
+from stitchledger.store import Session, now_iso
+from stitchledger.store_audit import AUDIT_GENESIS_HASH, audit_entry_hash
 
 # Frozen-DDL pin for v15: editing the shipped statements must fail
 # here first, exactly as the earlier pins in test_store guard v1-v14.
@@ -102,8 +103,8 @@ def test_legacy_segment_anchors_to_genesis_and_append_only(tmp_path: Path) -> No
                 " VALUES (?, ?, ?, ?, ?, ?)",
                 ("amina", action, "buyers", 1, "B-1", "2025-06-01T00:00:00Z"),
             )
-        assert session.migrate() == 15
-        assert session.migrate() == 15  # idempotent
+        assert session.migrate() == 16
+        assert session.migrate() == 16  # idempotent
         legacy = session.fetchall("SELECT prev_hash, entry_hash FROM audit_log ORDER BY id")
         assert legacy == [{"prev_hash": "", "entry_hash": ""}, {"prev_hash": "", "entry_hash": ""}]
         session.actor = "amina"

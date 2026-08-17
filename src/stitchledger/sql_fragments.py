@@ -8,7 +8,7 @@ placeholder, so concatenation cannot become interpolation.
 Identifiers never travel as fragments: a table name enters only
 through :func:`table_sql`, which checks it against the allowlist
 derived from the frozen DDL, and a column name only through
-``store.check_column`` before it is declared as a fragment.
+``store_ident.check_column`` before it is declared as a fragment.
 """
 
 from __future__ import annotations
