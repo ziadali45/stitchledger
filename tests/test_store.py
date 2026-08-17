@@ -13,7 +13,8 @@ from tests.conftest import Cli, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES, check_contiguous
 from stitchledger.sql_fragments import declared_sql, table_sql
-from stitchledger.store import Session, check_column, check_table, now_iso
+from stitchledger.store import Session, now_iso
+from stitchledger.store_ident import check_column, check_table
 
 # Frozen DDL pin: editing shipped statements must fail here first.
 MIGRATION_PINS = (
@@ -32,6 +33,7 @@ MIGRATION_PINS = (
     (3, "a2b8b886b867097f539273c7b4e4b6b0c8674b46941702511ae71e0083b7c54a"),
     (6, "42105fb87442f0afe874669cd9c1932a8825d0aed591b68e067c418fe94f7712"),
     (6, "343a7a4a99d267e2393f44f9d90a9a0b33eb75ff40b03aef950f92a49da58225"),
+    (2, "c34edd457e2fee2294f0f6341b912b5d41ee79932f42bc1eb2fb9d9ae623de82"),
 )
 
 

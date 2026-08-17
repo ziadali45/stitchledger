@@ -20,7 +20,8 @@ from stitchledger.pipeline_watches import DQ_KINDS, PIPELINE_KINDS, PIPELINE_WAT
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.sql_fragments import declared_sql
-from stitchledger.store import audit_filter, now_iso
+from stitchledger.store import now_iso
+from stitchledger.store_audit import audit_filter
 
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.

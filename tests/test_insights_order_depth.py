@@ -66,9 +66,9 @@ def test_ord_currency_ship_month_and_lead_band(factory: Cli) -> None:
          "pieces": 1000, "value_cents": 625000},
     ]
     assert rows(factory, "ord-ship-month-status") == [
-        {"ship_month": "2026-04", "status": "confirmed", "orders": 1,
+        {"currency": "USD", "ship_month": "2026-04", "status": "confirmed", "orders": 1,
          "pieces": 1000, "value_cents": 625000},
-        {"ship_month": "2026-05", "status": "confirmed", "orders": 1,
+        {"currency": "EUR", "ship_month": "2026-05", "status": "confirmed", "orders": 1,
          "pieces": 500, "value_cents": 400000},
     ]
     assert rows(factory, "ord-lead-time-band") == [
