@@ -4,7 +4,7 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
-## Unreleased
+## 0.9.0
 
 Depth pass on existing commands: shipment cartons are domain-owned
 (the generic writer refuses them), buyer currency locks once any
