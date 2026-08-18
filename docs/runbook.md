@@ -12,8 +12,13 @@ stitchledger --db factory.db purchase-order late-risk --actor amina
 `pipeline health` exits 1 while any pipeline kind has never run; schedule
 `pipeline run` for `due_work`, `certificate_watch`, `fabric_position`,
 `capa_watch`, `lc_watch`, `fabric_test_watch` and `finishing_watch`
-from cron or the factory task scheduler. Runs are recorded with their
-summary, including failures to find work.
+from cron or the factory task scheduler. The 124 `dq_` data-quality
+assertions answer exit 1 with the violation count when recorded data
+breaks an invariant (overpacked orders, inspections whose reject number
+does not exceed the accept number, waived penalties without a reason and
+similar); schedule them with the watches. Runs are recorded with actor,
+assertion outcome and violations, and `pipeline health` totals runs,
+failures and violations per kind.
 
 Before a shipment leaves, run its documents check and the order's
 readiness; both name blockers instead of answering a bare no:
@@ -42,12 +47,14 @@ stitchledger --db factory.db backup restore --actor amina --path backups/factory
 ```
 
 Backups use the SQLite backup API, land atomically with `0600`
-permissions, and restore verifies integrity and schema version before
-replacing the live file. Keep backups off the factory machine; test a
+permissions, and restore verifies integrity, schema shape, foreign
+keys and that the restoring actor is an active admin in the backup
+before replacing the live file; the replaced database is kept beside
+it as `<database>.pre-restore`. Keep backups off the factory machine; test a
 restore into a scratch database monthly:
 
 ```bash
-stitchledger --db /tmp/scratch.db init --actor amina
+stitchledger --db /tmp/scratch.db init --actor-name amina
 stitchledger --db /tmp/scratch.db backup restore --actor amina --path backups/factory-2026-01-01.db
 stitchledger --db /tmp/scratch.db health
 ```

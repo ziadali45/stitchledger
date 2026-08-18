@@ -9,7 +9,6 @@ from tests.conftest import (
     Cli,
     accept_final,
     cut_plan,
-    fabric_roll,
     finish,
     inspect_roll_ok,
     lc_milestone,
@@ -18,6 +17,7 @@ from tests.conftest import (
     reserve,
     ship,
     trim_stock,
+    unpriced_roll,
 )
 from tests.test_grading import seed_rules
 
@@ -32,8 +32,7 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     by_size = {row["size"]: row["consumption"] for row in consumption["rows"]}
     assert by_size == {"S": "1.1520", "M": "1.2000", "L": "1.2480"}
 
-    allocated = factory.ok(
-        "purchase-order matrix-allocate",
+    allocated = factory.ok( "purchase-order matrix-allocate",
         key="PO-1",
         colour="navy",
         ratios="S:1,M:1,L:1",
@@ -59,8 +58,8 @@ def test_round2_order_flow_grading_to_finishing(factory: Cli) -> None:
     assert lay["verdict"] == "covered"
     started = factory.ok("cut-plan start", key="CP-1")
     assert started["status"] == "cutting"
-    factory.bundle(code="BND-1", quantity=400)
-    factory.bundle(code="BND-2", size="S", quantity=334)
+    factory.bundle(quantity=400)
+    factory.bundle("BND-2", size="S", quantity=334)
     tickets = factory.ok("purchase-order bundle-tickets", key="PO-1")
     assert tickets["tickets"] == 2
     shortage = factory.refused("purchase-order cut-shortage", key="PO-1")
@@ -106,8 +105,8 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
     lc_milestone(factory)
     factory.ok("lc-milestone transition", key="LC-1", to="due")
     forecast = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
-    assert forecast["forecast_total_cents"] == 812500
-    assert forecast["overdue_cents"] == 187500
+    assert forecast["forecast_total_cents_by_currency"] == {"USD": 812500}
+    assert forecast["overdue_cents_by_currency"] == {"USD": 187500}
     factory.ok("lc-milestone claim", key="LC-1")
     documents = factory.ok("shipment documents", key="SHP-1")
     assert documents["verdict"] == "complete"
@@ -130,21 +129,12 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
     )
     assert exported["rows"] == 1
     assert export_path.read_bytes() == (
-        b"status,orders,pieces,value_cents\r\nconfirmed,1,1000,625000\r\n"
+        b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
     )
 
     unknown = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")
     assert unknown["error"] == "unknown_supplier"
-    fabric_roll(
-        factory,
-        "R-X1",
-        supplier="Beta Mills",
-        fabric_code="FAB-X",
-        length_m="100",
-        colour="black",
-        shade_lot="S9",
-        received_date="2026-01-12",
-    )
+    unpriced_roll(factory)
     unpriced = factory.refused("fabric inventory-value")
     assert unpriced["verdict"] == "unpriced_present"
     assert unpriced["unpriced_fabric_codes"] == ["FAB-X"]

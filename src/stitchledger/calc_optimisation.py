@@ -13,10 +13,9 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_service_models import SERVICE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
-
-C = grouped("planning")
+from stitchledger.engine import CalcResult, Values, calcs_from, paired_lengths, pct
+from stitchledger.engine import planning as C
+from stitchledger.errors import fail, out_of_range
 
 
 @C("task_minutes:t operators:i")
@@ -109,8 +108,7 @@ def first_fit_decreasing(values: Values) -> CalcResult:
         raise out_of_range("carton_kg entries must be positive")
     overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
-        raise unusable(
-            "carton_over_capacity",
+        fail("carton_over_capacity",
             f"{len(overweight)} carton(s) exceed the {first_fit_capacity} kg capacity",
         )
     pallets: list[Decimal] = []
@@ -172,8 +170,7 @@ def knapsack_carton(values: Values) -> CalcResult:
     chosen.reverse()
     best = table[-1]
     packed_weight = sum(weights[item - 1] for item in chosen)
-    return "full_value" if len(chosen) == items else "subset_chosen", {
-        "items": items,
+    return "full_value" if len(chosen) == items else "subset_chosen", { "items": items,
         "chosen": ",".join(str(item) for item in chosen),
         "packed_items": len(chosen),
         "packed_weight_g": packed_weight,
@@ -183,4 +180,4 @@ def knapsack_carton(values: Values) -> CalcResult:
     }
 
 
-OPTIMISATION_CALCS: tuple[Calc, ...] = C.calcs + SERVICE_MODEL_CALCS
+OPTIMISATION_CALCS = calcs_from(__name__) + SERVICE_MODEL_CALCS

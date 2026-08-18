@@ -11,24 +11,15 @@ from stitchledger.engine import run_calc
 
 def scheme(cli: Cli, code: str = "INC-STD", **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
         "name": "Standard piece incentive",
         "threshold_bp": 8000,
-        "rate_cents_per_piece": "0.05",
-        "dhu_limit": "2.0",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("incentive-scheme create", **fields)
+    return cli.incentive_scheme(code, **fields)
 
 
 def operator(cli: Cli, code: str, efficiency: int) -> dict:
-    return cli.create(
-        "line-operator",
-        operator_code=code,
-        name=f"Operator {code}",
-        skill_grade="A",
-        efficiency_bp=efficiency,
-    )
+    return cli.line_operator(operator_code=code, name=f"Operator {code}", efficiency_bp=efficiency)
 
 
 def seeded(cli: Cli) -> None:
@@ -75,7 +66,7 @@ def test_cap_bounds_payout(factory: Cli) -> None:
     scheme(factory, cap_cents_per_operator="10.00")
     operator(factory, "OP-1", 9000)
     produce(factory, 1000, entry_date="2026-03-20", defects=0)
-    payout = factory.incentive_payout(code="PAY-1", period="2026-03")
+    payout = factory.incentive_payout("PAY-1", period="2026-03")
     assert payout["pieces"] == 1000
     assert payout["amount_cents"] == 1000
     assert payout["reason"] == "capped"
@@ -84,7 +75,7 @@ def test_cap_bounds_payout(factory: Cli) -> None:
 
 def test_manual_payout_guards(factory: Cli) -> None:
     seeded(factory)
-    payout = factory.incentive_payout(code="PAY-1", period="2026-03")
+    payout = factory.incentive_payout("PAY-1", period="2026-03")
     assert payout["amount_usd"] == "28.10"
     duplicate = factory.refused_create("incentive-payout", code="PAY-2", period="2026-03")
     assert duplicate["error"] == "payout_exists"
@@ -108,7 +99,7 @@ def test_approve_then_pay_flow(factory: Cli) -> None:
     approve_then_code = "INC-L-1-2026-03-OP-1"
     early_pay = factory.refused("incentive-payout pay", key=approve_then_code)
     assert early_pay["error"] == "bad_transition"
-    factory.create("actor", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", "merch", name="Merch", role="merchandiser")
     denied = factory.negative(
         "incentive-payout", "approve", "--key", approve_then_code, actor="merch"
     )
@@ -176,8 +167,7 @@ def test_incentive_calculators() -> None:
     )
     assert share["share_pieces"] == 562
     assert share["share_pct"] == Decimal("56.25")
-    refused_call(
-        run_calc,
+    refused_call( run_calc,
         "operator-share",
         {"line_produced": 100, "own_efficiency_bp": 9000, "total_efficiency_bp": 8000},
     )

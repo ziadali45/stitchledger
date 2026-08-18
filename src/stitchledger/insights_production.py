@@ -5,7 +5,9 @@ Declared SQL rows over the shared runner in :mod:`stitchledger.insights`.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "remaining-work-by-order | Unproduced pieces and SMV minutes by open order | SELECT "
@@ -26,28 +28,26 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "date(:as_of, '-14 days') AND entry_date <= :as_of GROUP BY entry_date ORDER BY "
     "entry_date DESC",
     "inspection-outcomes-by-buyer | Closed final lots accepted and rejected by buyer | "
-    "SELECT b.code AS buyer, COUNT(*) AS lots, "
-    "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    "SELECT b.code AS buyer, COUNT(*) AS lots, " + rt.ACCEPTED_SUM +
     "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
-    "ROUND(SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
-    "AS reject_pct FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
+    + rt.pct("SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_pct")
+    + "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
     "JOIN buyers b ON b.id = po.buyer_id WHERE i.kind IN ('final','pre_shipment') "
     "AND i.status = 'closed' GROUP BY b.code ORDER BY reject_pct DESC, b.code",
-    "final-inspection-monthly | Final lot outcomes by inspected month | SELECT "
-    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, "
-    "SUM(CASE WHEN i.result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
+    declared_sql("final-inspection-monthly | Final lot outcomes by inspected month | SELECT "
+    "substr(i.inspected_date, 1, 7) AS month, COUNT(*) AS lots, ", rt.ACCEPTED_SUM,
     "SUM(i.defects_found) AS defects, SUM(i.sample_size) AS sampled FROM inspections i "
     "WHERE i.kind IN ('final','pre_shipment') AND i.status = 'closed' "
-    "GROUP BY month ORDER BY month DESC",
+    "GROUP BY month ORDER BY month DESC"),
     "open-inspections-ageing | Open inspections with days since the order ship date | "
     "SELECT i.code, po.code AS po, i.kind, i.lot_size, i.sample_size, po.ship_date, "
     "CAST(julianday(:as_of) - julianday(po.ship_date) AS INTEGER) AS days_past_ship "
-    "FROM inspections i JOIN purchase_orders po ON po.id = i.po_id "
-    "WHERE i.status = 'open' ORDER BY po.ship_date, i.code",
+    + rt.INSPECTION_ORDER_FROM + "WHERE i.status = 'open' ORDER BY po.ship_date, i.code",
     "packing-progress-by-order | Packed pieces versus ordered quantity by order | SELECT "
     "po.code AS po, po.quantity AS ordered, COALESCE(SUM(c.quantity), 0) AS packed, "
-    "COUNT(c.id) AS cartons, ROUND(COALESCE(SUM(c.quantity), 0) * 100.0 / po.quantity, 2) "
-    "AS packed_pct FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id "
+    "COUNT(c.id) AS cartons, "
+    + rt.pct("COALESCE(SUM(c.quantity), 0)", "po.quantity", "packed_pct")
+    + "FROM purchase_orders po LEFT JOIN cartons c ON c.po_id = po.id "
     "AND c.status != 'held' WHERE po.status IN ('confirmed','in_production') "
     "GROUP BY po.id ORDER BY packed_pct, po.code",
     "carton-weight-outliers | Cartons over 25kg or with no declared weight | SELECT c.code, "
@@ -57,7 +57,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "OR c.gross_weight_kg COLLATE DEC > '25') ORDER BY c.code",
     "carton-fill-by-colour | Cartons and average pieces per carton by colour | SELECT colour, "
     "COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "ROUND(SUM(quantity) * 1.0 / COUNT(*), 2) AS pieces_per_carton, "
+    "dec_round(dec_div(SUM(quantity), COUNT(*)), 2) AS pieces_per_carton, "
     "dec_round(dec_sum(gross_weight_kg), 3) AS gross_kg FROM cartons "
     "WHERE status != 'held' GROUP BY colour ORDER BY colour",
     "findings-by-category-severity | Audit findings by category and severity | SELECT "
@@ -103,12 +103,12 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY fabric_code, colour",
     "operators-by-grade-line | Active operators by line, grade and status | SELECT "
     "l.code AS line, lo.skill_grade, lo.status, COUNT(*) AS operators, "
-    "ROUND(AVG(lo.efficiency_bp), 0) AS avg_efficiency_bp FROM line_operators lo "
+    "dec_avg(lo.efficiency_bp, 0) AS avg_efficiency_bp FROM line_operators lo "
     "JOIN sewing_lines l ON l.id = lo.line_id "
     "GROUP BY l.id, lo.skill_grade, lo.status ORDER BY l.code, lo.skill_grade, lo.status ",
     "attendance-by-line-month | Recorded attendance and output by line and month | SELECT "
     "l.code AS line, substr(pe.entry_date, 1, 7) AS month, COUNT(*) AS entry_hours, "
-    "ROUND(AVG(pe.operators_present), 2) AS avg_present, l.operators AS staffed, "
+    "dec_avg(pe.operators_present) AS avg_present, l.operators AS staffed, "
     "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects "
     "FROM production_entries pe JOIN sewing_lines l ON l.id = pe.line_id "
     "GROUP BY l.id, month ORDER BY month DESC, l.code",
@@ -138,15 +138,17 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY chemical_kg COLLATE DEC DESC, wr.code",
     "wash-shrinkage-by-recipe | Average shrinkage against target by wash recipe | SELECT "
     "wr.code AS recipe, wr.target_shrinkage_bp, COUNT(wb.id) AS done_batches, "
-    "ROUND(AVG(wb.shrinkage_bp), 0) AS avg_shrinkage_bp, "
-    "ROUND(AVG(wb.shrinkage_bp) - wr.target_shrinkage_bp, 0) AS drift_bp, "
+    "dec_avg(wb.shrinkage_bp, 0) AS avg_shrinkage_bp, "
+    "dec_round(dec_div(dec_sub(dec_sum(wb.shrinkage_bp), "
+    "dec_mul(COUNT(wb.shrinkage_bp), wr.target_shrinkage_bp)), "
+    "COUNT(wb.shrinkage_bp)), 0) AS drift_bp, "
     "SUM(CASE WHEN wb.result = 'fail' THEN 1 ELSE 0 END) AS failed_results "
     "FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status = 'done' GROUP BY wr.id ORDER BY drift_bp DESC, wr.code",
     "downtime-by-machine-month | Breakdown downtime by machine and month | SELECT "
     "m.code AS machine, m.kind, substr(j.completed_date, 1, 7) AS month, "
     "COUNT(j.id) AS breakdowns, SUM(j.downtime_minutes) AS downtime_minutes, "
-    "ROUND(SUM(j.downtime_minutes) / 60.0, 2) AS downtime_hours, "
+    "dec_round(dec_div(SUM(j.downtime_minutes), 60), 2) AS downtime_hours, "
     "SUM(j.cost_cents) AS cost_cents FROM maintenance_jobs j "
     "JOIN machines m ON m.id = j.machine_id "
     "WHERE j.status = 'done' AND j.kind = 'breakdown' "
@@ -155,7 +157,7 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "kind, COUNT(*) AS open_jobs, "
     "SUM(CASE WHEN scheduled_date < :as_of THEN 1 ELSE 0 END) AS overdue_jobs, "
     "MIN(scheduled_date) AS oldest_scheduled, "
-    "ROUND(AVG(julianday(:as_of) - julianday(scheduled_date)), 1) AS avg_age_days "
+    "dec_avg(CAST(julianday(:as_of) - julianday(scheduled_date) AS INTEGER), 1) AS avg_age_days "
     "FROM maintenance_jobs WHERE status IN ('scheduled','in_progress') "
     "GROUP BY kind ORDER BY kind",
     "machines-by-age-band | Active machines by installed-age band | SELECT "
@@ -181,10 +183,10 @@ PRODUCTION_REPORTS: tuple[Report, ...] = reports(
     "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector, "
     "substr(inspected_date, 1, 7) AS month, COUNT(*) AS lots, "
     "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted, "
-    "ROUND(SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 2) "
-    "AS accept_rate_pct, SUM(sample_size) AS sampled, SUM(defects_found) AS defects, "
-    "ROUND(SUM(defects_found) * 100.0 / SUM(sample_size), 2) AS defects_per_hundred "
-    "FROM inspections WHERE status = 'closed' AND inspected_date IS NOT NULL "
+    + rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_rate_pct")
+    + ", SUM(sample_size) AS sampled, SUM(defects_found) AS defects, "
+    + rt.pct("SUM(defects_found)", "SUM(sample_size)", "defects_per_hundred")
+    + "FROM inspections WHERE status = 'closed' AND inspected_date IS NOT NULL "
     "GROUP BY inspector, month ORDER BY month DESC, inspector",
     "rework-queue-by-defect-age | Open rework pieces by defect code and age bucket | "
     "SELECT defect_code, "

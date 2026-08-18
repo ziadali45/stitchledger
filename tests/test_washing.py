@@ -4,52 +4,27 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, refused_call
+from tests.conftest import Cli, complete_wash, refused_call
 
 from stitchledger.engine import run_calc
 
 
 def recipe(cli: Cli, code: str = "WR-ENZ", **overrides: object) -> dict:
-    fields: dict[str, object] = {
-        "code": code,
-        "name": "Enzyme wash",
-        "process": "enzyme",
-        "liquor_ratio": "8",
-        "temp_c": 60,
-        "cycle_minutes": 45,
-        "chemical_name": "cellulase",
-        "dose_g_per_litre": "2.5",
-        "target_shrinkage_bp": 300,
-    }
-    fields.update(overrides)
-    return cli.ok("wash-recipe create", **fields)
+    return cli.wash_recipe(code, **{"target_shrinkage_bp": 300, **overrides})
 
 
 def batch(cli: Cli, code: str = "WB-1", **overrides: object) -> dict:
     fields: dict[str, object] = {
-        "code": code,
-        "po_id": "PO-1",
         "recipe_id": "WR-ENZ",
         "quantity": 1000,
         "garment_weight_kg": "250",
+        **overrides,
     }
-    fields.update(overrides)
-    return cli.ok("wash-batch create", **fields)
+    return cli.wash_batch(code, **fields)
 
 
 def run_batch(cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10") -> tuple[int, dict]:
-    cli.ok("wash-batch transition", key=code, to="running")
-    code_exit, run_batch_payload, _ = cli.run(
-        "wash-batch",
-        "complete",
-        "--key",
-        code,
-        "--shrinkage-bp",
-        str(shrinkage),
-        "--completed-date",
-        date,
-    )
-    return code_exit, run_batch_payload
+    return complete_wash(cli, code, shrinkage, date)
 
 
 def test_plan_computes_liquor_chemical_and_heat(factory: Cli) -> None:
@@ -163,9 +138,9 @@ def test_wash_reports(factory: Cli) -> None:
     assert by_recipe["rows"][0]["pieces"] == 500
     pass_rate = factory.ok("report run", name="wash-pass-rate", as_of="2026-03-20")
     assert pass_rate["rows"][0]["passed"] == 1
-    assert pass_rate["rows"][0]["avg_shrinkage_bp"] == 320
+    assert pass_rate["rows"][0]["avg_shrinkage_bp"] == "320"
     by_process = factory.ok("report run", name="recipes-by-process", as_of="2026-03-20")
-    assert by_process["rows"][0]["avg_cycle_minutes"] == 45
+    assert by_process["rows"][0]["avg_cycle_minutes"] == "45"
 
 
 def test_washing_calculators() -> None:

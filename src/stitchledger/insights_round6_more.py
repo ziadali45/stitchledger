@@ -13,7 +13,9 @@ functions; the runner appends the bound limit once.
 
 from __future__ import annotations
 
+from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "penalty-days-late-by-buyer | Accrued penalty value and days late by buyer | SELECT "
@@ -22,13 +24,14 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "FROM penalty_accruals p JOIN purchase_orders po ON po.id = p.po_id "
     "JOIN buyers b ON b.id = po.buyer_id WHERE p.status IN ('accrued','invoiced') "
     "GROUP BY b.code ORDER BY amount_cents DESC",
-    "debit-note-recovery-rate | Debit note value recovered by status | SELECT "
-    "status, COUNT(*) AS notes, SUM(amount_cents) AS amount_cents, "
+    "debit-note-recovery-rate | Debit "
+    "note value recovered by status | SELECT " + rt.NOTE_STATUS_SUM +
     "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC",
     "sample-round-cycle-by-kind | Sample decision cycle days by kind and round | SELECT "
     "kind, round_no, COUNT(*) AS samples, "
-    "ROUND(AVG(julianday(decision_date) - julianday(sent_date)), 1) AS avg_cycle_days, "
+    "dec_avg(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER), 1) "
+    "AS avg_cycle_days, "
     "SUM(CASE WHEN decision_date IS NULL OR decision_date = '' THEN 1 ELSE 0 END) "
     "AS undecided FROM samples GROUP BY kind, round_no ORDER BY kind, round_no",
     "fit-comment-verification-backlog | Open fit comments by area and severity | SELECT "
@@ -61,8 +64,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-by-fabric-colour | Held reservation metres by fabric and colour | SELECT "
     "fr.fabric_code, fr.colour, COUNT(*) AS reservations, "
     "dec_round(dec_sum(r.metres), 1) AS held_m, COUNT(DISTINCT r.po_id) AS orders "
-    "FROM reservations r JOIN fabric_rolls fr ON fr.id = r.roll_id "
-    "WHERE r.status = 'held' GROUP BY fr.fabric_code, fr.colour "
+    + rt.RESERVATION_ROLL_FROM + "WHERE r.status = 'held' GROUP BY fr.fabric_code, fr.colour "
     "ORDER BY held_m COLLATE DEC DESC",
     "label-serial-span-by-order | Label counts and serial span by order and kind | SELECT "
     "po.code AS po, lb.kind, COUNT(*) AS batches, SUM(lb.label_count) AS labels, "
@@ -77,16 +79,17 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN ba.upc IS NULL OR ba.upc = '' THEN 1 ELSE 0 END) AS missing_upc "
     "FROM barcode_assignments ba JOIN styles s ON s.id = ba.style_id "
     "GROUP BY s.code ORDER BY assignments DESC, s.code",
-    "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "
+    declared_sql(
+        "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "
     "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, "
     "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
     "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
-    "AS kg_per_piece FROM wash_batches wb "
-    "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
-    "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC",
+    "AS kg_per_piece FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
+    "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC"),
     "machine-kind-age-profile | Machine count and average age by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines, "
-    "ROUND(AVG(julianday(:as_of) - julianday(installed_date)) / 365.25, 1) "
+    "dec_round(dec_div(dec_sum(CAST(julianday(:as_of) - julianday(installed_date) AS "
+    "INTEGER)), dec_mul(COUNT(julianday(installed_date)), '365.25')), 1) "
     "AS avg_age_years, MIN(installed_date) AS oldest_installed "
     "FROM machines GROUP BY kind, status ORDER BY machines DESC, kind",
     "maintenance-kind-downtime-share | Maintenance downtime and cost by job kind | SELECT "
@@ -143,12 +146,10 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code ORDER BY pieces_per_operator_hour COLLATE DEC DESC",
     "certificate-issuer-coverage | Certificates by issuer with next expiry | SELECT "
     "issuer, COUNT(*) AS certificates, COUNT(DISTINCT kind) AS kinds, "
-    "MIN(expiry_date) AS next_expiry, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
+    "MIN(expiry_date) AS next_expiry, " + rt.CERT_EXPIRED_SUM +
     "FROM certificates GROUP BY issuer ORDER BY expired DESC, next_expiry",
     "audit-finding-due-horizon | Open audit findings by severity and due horizon | SELECT "
-    "severity, COUNT(*) AS open_findings, "
-    "SUM(CASE WHEN due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
+    "severity, COUNT(*) AS open_findings, " + rt.OVERDUE_SUM +
     "SUM(CASE WHEN due_date >= :as_of AND due_date <= date(:as_of, '+30 days') "
     "THEN 1 ELSE 0 END) AS due_30d, MIN(due_date) AS earliest_due "
     "FROM audit_findings WHERE status NOT IN ('closed','verified') "

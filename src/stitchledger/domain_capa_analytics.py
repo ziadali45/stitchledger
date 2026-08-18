@@ -15,38 +15,30 @@ same action due today. Every component is stated beside the total.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
-from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.specs import entity
+from stitchledger.boards import board_row
+from stitchledger.records import fetch_record
+from stitchledger.render import BoardResult, dated_payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 10, "major": 4, "minor": 1}
-AGEING_BUCKETS = ("not_due", "1_7", "8_30", "31_90", "over_90")
 
-
-@dataclass
-class _OwnerLoad:
-    owner: str
-    open_actions: int = 0
-    overdue: int = 0
-    exposure: Decimal = Decimal(0)
-
-
-def _bucket(days_overdue: int) -> str:
-    if days_overdue <= 0:
-        return "not_due"
-    if days_overdue <= 7:
-        return "1_7"
-    if days_overdue <= 30:
-        return "8_30"
-    if days_overdue <= 90:
-        return "31_90"
-    return "over_90"
+# Per-action exposure in SQL, one ? for as_of: severity weight aged a
+# thirtieth per overdue day, rounded per action. The exact value is
+# never a half-cent (denominators 3/15/30 after reduction), so SQL
+# half-up dec_round matches the half-even quantize in Python.
+EXPOSURE_SQL = (
+    "dec_round(dec_mul("
+    " CASE f.severity WHEN 'critical' THEN 10"
+    "   WHEN 'major' THEN 4 ELSE 1 END,"
+    " dec_div(30 + MAX(CAST(julianday(?) - julianday(c.due_date)"
+    "   AS INTEGER), 0), 30)), 2)"
+)
 
 
 def severity_exposure(severity: str, days_overdue: int) -> Decimal:
@@ -56,141 +48,108 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
     return v.quantize(aged)
 
 
-def capa_ageing_board(session: Session, *, as_of: date) -> BoardResult:
-    """Open CAPA actions aged into buckets, exposure-weighted, worst first."""
-    capa_ageing_rows = session.fetchall(
-        "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
-        " f.code AS finding, f.category, f.severity, b.code AS buyer"
-        " FROM capa_actions c"
-        " JOIN audit_findings f ON f.id = c.finding_id"
-        " LEFT JOIN buyers b ON b.id = f.buyer_id"
-        " WHERE c.status NOT IN ('done', 'verified')"
-        " ORDER BY c.due_date, c.code",
-        (),
-    )
-    buckets = dict.fromkeys(AGEING_BUCKETS, 0)
-    owners: dict[str, _OwnerLoad] = {}
-    capa_ageing_entries: list[Payload] = []
-    total_exposure = Decimal(0)
-    overdue = 0
-    critical_overdue = 0
-    due_within_7 = 0
-    for row in capa_ageing_rows:
-        due = v.parse_date(row["due_date"], "due_date")
-        days_overdue = (as_of - due).days
-        severity = str(row["severity"])
-        exposure = severity_exposure(severity, days_overdue)
-        total_exposure += exposure
-        buckets[_bucket(days_overdue)] += 1
-        if days_overdue > 0:
-            overdue += 1
-            if severity == "critical":
-                critical_overdue += 1
-        elif days_overdue >= -7:
-            due_within_7 += 1
-        owner = str(row["owner"] or "unassigned")
-        load = owners.setdefault(owner, _OwnerLoad(owner))
-        load.open_actions += 1
-        load.overdue += 1 if days_overdue > 0 else 0
-        load.exposure += exposure
-        capa_ageing_entries.append(
-            {
-                **row,
-                "buyer": row["buyer"] or "factory",
-                "owner": owner,
-                "days_overdue": days_overdue,
-                "bucket": _bucket(days_overdue),
-                "exposure": str(exposure),
-            }
-        )
-    capa_ageing_entries.sort(key=lambda item: (-Decimal(str(item["exposure"])), str(item["code"])))
-    owner_rows = [
+def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, object]:
+    """Derive CAPA owner exposure for the ageing board."""
+    owners = [
         {
-            "owner": load.owner,
-            "open_actions": load.open_actions,
-            "overdue": load.overdue,
-            "exposure": str(v.quantize(load.exposure)),
+            "owner": row["owner"],
+            "open_actions": row_int(row, "open_actions"),
+            "overdue": row_int(row, "overdue"),
+            "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
         }
-        for load in sorted(owners.values(), key=lambda load: (-load.exposure, load.owner))
+        for row in session.fetchall( "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
+            " COUNT(*) AS open_actions,"
+            " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
+            f" dec_sum({EXPOSURE_SQL}) AS exposure" + rt.CAPA_FINDING_FROM + rt.CAPA_OPEN_WHERE +
+            " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
+            (as_of.isoformat(), as_of.isoformat()),
+        )
     ]
-    if critical_overdue:
-        capa_ageing_verdict = "critical_overdue"
-    elif overdue:
-        capa_ageing_verdict = "overdue_present"
-    elif due_within_7:
-        capa_ageing_verdict = "due_within_7"
-    else:
-        capa_ageing_verdict = "clear"
-    return board_payload(
-        as_of,
-        capa_ageing_entries,
-        capa_ageing_verdict,
-        open_actions=len(capa_ageing_entries),
-        overdue=overdue,
-        critical_overdue=critical_overdue,
-        due_within_7=due_within_7,
-        buckets=buckets,
-        total_exposure=str(v.quantize(total_exposure)),
-        owners=owner_rows,
-    )
+    return {"owners": owners}
 
 
-def repeat_finding_board(session: Session, *, as_of: date, window_days: int = 365) -> BoardResult:
-    """Buyer/category pairs with recurring findings inside the window.
+capa_ageing_board = board_row(
+    "capa_ageing_board",
+    declared_sql("SELECT c.code, c.action, c.owner, c.due_date, c.status,"
+    " f.code AS finding, f.category, f.severity,"
+    " COALESCE(b.code, 'factory') AS buyer,"
+    " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
+    " FROM capa_actions c"
+    " JOIN audit_findings f ON f.id = c.finding_id"
+    " LEFT JOIN buyers b ON b.id = f.buyer_id", rt.CAPA_OPEN_WHERE,
+    " ORDER BY c.due_date, c.code"),
+    "code; action; owner=owner_name; due_date; status; finding; category;"
+    " severity; buyer; days_overdue=days_since(due_date);"
+    " bucket=ageing_bucket(days_overdue);"
+    " _weight=10 if severity == 'critical'"
+    "   else 4 if severity == 'major' else 1;"
+    " exposure=str(q(_weight * (1 + max(days_overdue, 0) / 30)))",
+    "'critical_overdue' if sum(1 for entry in entries"
+    "   if entry['days_overdue'] > 0 and entry['severity'] == 'critical')"
+    " else 'overdue_present'"
+    "   if sum(1 for entry in entries if entry['days_overdue'] > 0)"
+    " else 'due_within_7'"
+    "   if sum(1 for entry in entries if -7 <= entry['days_overdue'] <= 0)"
+    " else 'clear'",
+    "open_actions=len(entries);"
+    " overdue=int(sum(1 for entry in entries if entry['days_overdue'] > 0));"
+    " critical_overdue=int(sum(1 for entry in entries"
+    "   if entry['days_overdue'] > 0 and entry['severity'] == 'critical'));"
+    " due_within_7=int(sum(1 for entry in entries"
+    "   if -7 <= entry['days_overdue'] <= 0));"
+    " buckets=counts_where('bucket',"
+    "   ('not_due', '1_7', '8_30', '31_90', 'over_90'));"
+    " total_exposure=str(q(dec(total('exposure')))); owners=owners",
+    sort_by="(-dec(exposure), code)",
+    derive_fn=_capa_ageing_board_derived,
+    doc="""Open CAPA actions aged into buckets, exposure-weighted, worst first.
+
+    Owner load is one grouped query: exposure per action is the
+    declared severity weight aged a thirtieth per overdue day,
+    rounded per action before summing, matching the entry rows.
+    """,
+)
+
+
+repeat_finding_board = board_row(
+    "repeat_finding_board",
+    "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
+    " COUNT(*) AS findings,"
+    " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
+    " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
+    " SUM(CASE WHEN f.severity = 'major' THEN 1 ELSE 0 END) AS major,"
+    " MAX(f.due_date) AS latest_due,"
+    " COUNT(*) * 2"
+    "   + SUM(CASE WHEN f.severity = 'critical' THEN 5 ELSE 0 END)"
+    "   + SUM(CASE WHEN f.status != 'closed' THEN 3 ELSE 0 END) AS score"
+    " FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id"
+    " WHERE substr(f.created_at, 1, 10) >= ?"
+    " AND substr(f.created_at, 1, 10) <= ?"
+    " GROUP BY buyer, f.category"
+    " ORDER BY score DESC, buyer, findings DESC, f.category",
+    "buyer; category; findings; open_findings; critical; major; latest_due;"
+    " repeat=findings >= 3 or critical >= 2; score",
+    "'repeat_present' if n_where('repeat', True)"
+    " else 'watch' if entries and max(vals('findings')) >= 2 else 'clear'",
+    "window_days=window; since=since; pairs=len(entries);"
+    " repeat_pairs=n_where('repeat', True)",
+    params=("since", "as_of"),
+    board_params="window_days:int=365:30..1825",
+    derive="window=window_days; since=date_shift(as_of, -window)",
+    doc="""Buyer/category pairs with recurring findings inside the window.
 
     A pair is a repeat at three findings, or two criticals: either
     pattern says the corrective action treated the incident, not the
     cause. Score is declared arithmetic -- two per finding, five per
     critical, three per still-open finding -- stated beside the rows.
-    """
-    window = v.require_range(window_days, "window_days", 30, 1825)
-    since = (as_of - timedelta(days=window)).isoformat()
-    repeat_finding_rows = session.fetchall(
-        "SELECT COALESCE(b.code, 'factory') AS buyer, f.category,"
-        " COUNT(*) AS findings,"
-        " SUM(CASE WHEN f.status != 'closed' THEN 1 ELSE 0 END) AS open_findings,"
-        " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
-        " SUM(CASE WHEN f.severity = 'major' THEN 1 ELSE 0 END) AS major,"
-        " MAX(f.due_date) AS latest_due"
-        " FROM audit_findings f LEFT JOIN buyers b ON b.id = f.buyer_id"
-        " WHERE substr(f.created_at, 1, 10) >= ? AND substr(f.created_at, 1, 10) <= ?"
-        " GROUP BY buyer, f.category ORDER BY findings DESC, buyer, f.category",
-        (since, as_of.isoformat()),
-    )
-    repeat_finding_entries: list[Payload] = []
-    repeats = 0
-    for row in repeat_finding_rows:
-        findings = row_int(row, "findings")
-        critical = row_int(row, "critical")
-        open_findings = row_int(row, "open_findings")
-        repeat = findings >= 3 or critical >= 2
-        repeats += 1 if repeat else 0
-        repeat_finding_entries.append(
-            {**row, "repeat": repeat, "score": findings * 2 + critical * 5 + open_findings * 3}
-        )
-    repeat_finding_entries.sort(key=lambda item: (-int(str(item["score"])), str(item["buyer"])))
-    if repeats:
-        repeat_finding_verdict = "repeat_present"
-    elif any(int(str(item["findings"])) >= 2 for item in repeat_finding_entries):
-        repeat_finding_verdict = "watch"
-    else:
-        repeat_finding_verdict = "clear"
-    return board_payload(
-        as_of,
-        repeat_finding_entries,
-        repeat_finding_verdict,
-        window_days=window,
-        since=since,
-        pairs=len(repeat_finding_entries),
-        repeat_pairs=repeats,
-    )
+    """,
+)
 
 
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
-    findings = session.fetchall(
-        "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
+    audit_buyer = fetch_record(session, "buyer", buyer_id)
+    findings = session.fetchall( "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
         " WHERE buyer_id = ? GROUP BY severity, status",
         (buyer_id,),
     )
@@ -240,18 +199,16 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         buyer_audit_verdict = "open_findings"
     else:
         buyer_audit_verdict = "clear"
-    return buyer_audit_verdict, {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "findings": total_findings,
-        "open_findings": open_findings,
-        "closed_findings": closed_findings,
-        "by_severity": by_severity,
-        "capa_actions": len(actions),
-        "verified_actions": verified,
-        "open_actions": len(open_actions),
-        "overdue_actions": len(overdue_actions),
-        "closure_rate_pct": closure_rate,
-        "exposure": str(v.quantize(exposure)),
-        "audit_score": str(v.quantize(buyer_audit_score)),
-    }
+    return buyer_audit_verdict, dated_payload( as_of, buyer=audit_buyer["code"],
+        findings=total_findings,
+        open_findings=open_findings,
+        closed_findings=closed_findings,
+        by_severity=by_severity,
+        capa_actions=len(actions),
+        verified_actions=verified,
+        open_actions=len(open_actions),
+        overdue_actions=len(overdue_actions),
+        closure_rate_pct=closure_rate,
+        exposure=str(v.quantize(exposure)),
+        audit_score=str(v.quantize(buyer_audit_score)),
+    )

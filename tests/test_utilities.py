@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli
-
-
-def reading(factory: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> None:
-    factory.meter_reading(code=code, meter_id=meter, reading_date=day, value=value)
+from tests.conftest import Cli, complete_wash, only_row, reading
 
 
 def test_peak_demand_spike(factory: Cli) -> None:
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-14", "10200")
@@ -36,7 +32,7 @@ def test_peak_demand_steady_and_empty(factory: Cli) -> None:
     peak_demand_payload = factory.ok("energy peak-demand", period="2026-03")
     assert peak_demand_payload["verdict"] == "no_readings"
     assert peak_demand_payload["meters"] == 0
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-14", "10200")
@@ -49,7 +45,7 @@ def test_peak_demand_steady_and_empty(factory: Cli) -> None:
 
 
 def test_peak_demand_two_readings_never_spike(factory: Cli) -> None:
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10010")
     reading(factory, "RD-2", "2026-03-14", "11010")
@@ -63,23 +59,13 @@ def test_peak_demand_two_readings_never_spike(factory: Cli) -> None:
 
 def wash_batch(factory: Cli, code: str, quantity: int, kg: str, shrinkage: int) -> None:
     factory.wash_batch(code, recipe_id="WR-ENZ", quantity=quantity, garment_weight_kg=kg)
-    factory.ok("wash-batch transition", key=code, to="running")
-    code_exit, wash_batch_payload, _ = factory.run(
-        "wash-batch",
-        "complete",
-        "--key",
-        code,
-        "--shrinkage-bp",
-        str(shrinkage),
-        "--completed-date",
-        "2026-03-10",
-    )
+    code_exit, wash_batch_payload = complete_wash(factory, code, shrinkage)
     assert code_exit in (0, 1)
     assert wash_batch_payload["status"] == "done"
 
 
 def test_wash_process_board_over_target(factory: Cli) -> None:
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 600, "250", 500)
     wash_batch(factory, "WB-2", 400, "125", 350)
     wash_process_payload = factory.negative("wash process-board")
@@ -104,7 +90,7 @@ def test_wash_process_board_within_and_empty(factory: Cli) -> None:
     wash_process_payload = factory.ok("wash process-board")
     assert wash_process_payload["verdict"] == "no_batches"
     assert wash_process_payload["recipes"] == 0
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 500, "125", 320)
     wash_process_payload = factory.ok("wash process-board")
     assert wash_process_payload["verdict"] == "within_target"
@@ -114,7 +100,7 @@ def test_wash_process_board_within_and_empty(factory: Cli) -> None:
 
 
 def test_wash_process_board_failed_batches(factory: Cli) -> None:
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 500, "125", 300)
     factory.wash_batch("WB-2", recipe_id="WR-ENZ", quantity=100, garment_weight_kg="25")
     factory.ok("wash-batch fail", key="WB-2", reason="dye bleed")
@@ -129,9 +115,9 @@ def test_wash_process_board_failed_batches(factory: Cli) -> None:
 def test_meter_freshness_board(factory: Cli) -> None:
     meter_freshness_payload = factory.ok("energy meter-freshness", as_of="2026-03-31")
     assert meter_freshness_payload["verdict"] == "no_meters"
-    factory.utility_meter(code="ELEC-1")
-    factory.utility_meter(code="WATER-1", name="Water", kind="water", unit="m3")
-    factory.utility_meter(code="GAS-1", name="Gas", kind="gas", unit="m3")
+    factory.utility_meter()
+    factory.utility_meter("WATER-1", name="Water", kind="water", unit="m3")
+    factory.utility_meter("GAS-1", name="Gas", kind="gas", unit="m3")
     reading(factory, "RD-1", "2026-03-31", "10000")
     reading(factory, "RD-2", "2026-02-01", "500", meter="GAS-1")
     meter_freshness_payload = factory.negative("energy meter-freshness", as_of="2026-03-31")
@@ -155,30 +141,34 @@ def test_meter_freshness_board(factory: Cli) -> None:
 
 
 def test_utility_reports(factory: Cli) -> None:
-    factory.utility_meter(code="ELEC-1")
+    factory.utility_meter()
     reading(factory, "RD-0", "2026-02-28", "10000")
     reading(factory, "RD-1", "2026-03-07", "10100")
     reading(factory, "RD-2", "2026-03-21", "10600")
-    factory.wash_recipe(code="WR-ENZ")
+    factory.wash_recipe("WR-ENZ")
     wash_batch(factory, "WB-1", 600, "250", 500)
     wash_batch(factory, "WB-2", 400, "125", 350)
     peak = factory.ok("report run", name="peak-interval-by-meter-month", as_of="2026-03-31")
-    (row,) = peak["rows"]
-    assert row["meter"] == "ELEC-1"
-    assert row["month"] == "2026-03"
-    assert row["readings"] == 2
-    assert row["consumption"] == "600.000"
-    assert row["peak_interval"] == "500.000"
-    assert row["cost_cents"] == 7200
+    row = only_row(
+        peak,
+        meter="ELEC-1",
+        month="2026-03",
+        readings=2,
+        consumption="600.000",
+        peak_interval="500.000",
+        cost_cents=7200,
+    )
     chemical = factory.ok("report run", name="wash-chemical-by-recipe", as_of="2026-03-31")
-    (row,) = chemical["rows"]
-    assert row["recipe"] == "WR-ENZ"
-    assert row["batches"] == 2
-    assert row["garment_kg"] == "375.000"
-    assert row["liquor_litres"] == "3000.000"
-    assert row["chemical_kg"] == "7.500"
+    row = only_row(
+        chemical,
+        recipe="WR-ENZ",
+        batches=2,
+        garment_kg="375.000",
+        liquor_litres="3000.000",
+        chemical_kg="7.500",
+    )
     shrinkage = factory.ok("report run", name="wash-shrinkage-by-recipe", as_of="2026-03-31")
     (row,) = shrinkage["rows"]
     assert row["target_shrinkage_bp"] == 300
-    assert row["avg_shrinkage_bp"] == 425.0
-    assert row["drift_bp"] == 125.0
+    assert row["avg_shrinkage_bp"] == "425"
+    assert row["drift_bp"] == "125"

@@ -10,105 +10,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
-
-C = grouped("planning")
-
-
-@C("required_m roll_length_m end_loss_m=1.5")
-def roll_end_loss(values: Values) -> CalcResult:
-    """Rolls needed when each roll loses its end to threading and tails."""
-    required = values.positive("required_m")
-    roll_length = values.positive("roll_length_m")
-    end_loss = values.decimal("end_loss_m")
-    if end_loss >= roll_length:
-        raise unusable("bad_roll", "end_loss_m must be below roll_length_m")
-    usable = roll_length - end_loss
-    rolls = ceil(required / usable)
-    supplied = usable * rolls
-    return "heavy_end_loss" if end_loss / roll_length > Decimal("0.05") else "normal", {
-        "usable_per_roll_m": v.quantize(usable, "0.001"),
-        "rolls_needed": rolls,
-        "supplied_usable_m": v.quantize(supplied, "0.001"),
-        "leftover_m": v.quantize(supplied - required, "0.001"),
-        "end_loss_total_m": v.quantize(end_loss * rolls, "0.001"),
-        "loss_share_pct": pct(end_loss * rolls, roll_length * rolls),
-    }
-
-
-@C("lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2")
-def splice_allowance(values: Values) -> CalcResult:
-    """Extra fabric splices consume when a lay spans several rolls.
-
-    Each roll change inside a lay overlaps the marker by the splice
-    allowance on every ply it touches; the allowance is stated per
-    lay and as a share of lay fabric so cutting can price short rolls.
-    """
-    lay_length = values.positive("lay_length_m")
-    plies = values.positive_int("plies")
-    overlap = values.decimal("splice_overlap_m")
-    rolls = values.positive_int("rolls_per_lay")
-    splices = rolls - 1
-    allowance = overlap * splices * plies
-    lay_fabric = lay_length * plies
-    return "splice_heavy" if allowance / lay_fabric > Decimal("0.02") else "normal", {
-        "splices_per_lay": splices,
-        "allowance_m": v.quantize(allowance, "0.001"),
-        "lay_fabric_m": v.quantize(lay_fabric, "0.001"),
-        "total_with_splices_m": v.quantize(lay_fabric + allowance, "0.001"),
-        "allowance_share_pct": pct(allowance, lay_fabric) if allowance else "0.00",
-    }
-
-
-@C("lot_a_m lot_b_m target_m")
-def shade_blend_ratio(values: Values) -> CalcResult:
-    """Blend two shade lots pro-rata when neither covers the lay alone.
-
-    Spreading the short lot evenly through the lay (alternate plies)
-    reads as one shade; exhausting it first reads as a step change
-    halfway through the bundle. The ratio states plies per lot in a
-    ten-ply repeat.
-    """
-    lot_a = values.decimal("lot_a_m")
-    lot_b = values.decimal("lot_b_m")
-    target = values.positive("target_m")
-    if lot_a + lot_b < target:
-        raise unusable("shortfall", "combined lots cannot cover target_m")
-    use_a = min(lot_a, target * lot_a / (lot_a + lot_b)) if lot_a + lot_b else Decimal(0)
-    use_b = target - use_a
-    share_a = use_a * 100 / target
-    plies_a = int((share_a / 10).to_integral_value(rounding="ROUND_HALF_UP"))
-    plies_a = max(0, min(10, plies_a))
-    return "single_lot" if use_b == 0 or use_a == 0 else "blend_evenly", {
-        "use_lot_a_m": v.quantize(use_a, "0.001"),
-        "use_lot_b_m": v.quantize(use_b, "0.001"),
-        "lot_a_share_pct": v.quantize(share_a),
-        "plies_lot_a_per_10": plies_a,
-        "plies_lot_b_per_10": 10 - plies_a,
-    }
-
-
-@C("required_m shrinkage_bp:bp growth_bp:bp=0")
-def fabric_relaxation(values: Values) -> CalcResult:
-    """Order metres so panels still measure after shrinkage and growth.
-
-    Cut length must survive wash shrinkage; knit growth after
-    relaxation works the other way. Net compensation is stated so a
-    buyer-approved shrinkage figure is never silently absorbed.
-    """
-    required = values.positive("required_m")
-    shrinkage = values.bp_frac("shrinkage_bp")
-    growth = values.bp_frac("growth_bp")
-    net = shrinkage - growth
-    if net >= 1:
-        raise unusable("bad_shrinkage", "net shrinkage must be below 100%")
-    order = required / (1 - net)
-    return "compensate" if net > 0 else "growth_covers_shrinkage", {
-        "net_compensation_pct": v.quantize(net * 100),
-        "order_m": v.quantize(order, "0.001"),
-        "extra_m": v.quantize(order - required, "0.001"),
-    }
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import planning as C
+from stitchledger.errors import fail
 
 
 @C("marker_length_m table_length_m plies:i=50")
@@ -149,10 +53,9 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     selvedge = values.decimal("selvedge_cm")
     usable = fabric - selvedge * 2
     if usable <= 0:
-        raise unusable("bad_width", "selvedge consumes the whole fabric width")
+        fail("bad_width", "selvedge consumes the whole fabric width")
     if marker > usable:
-        return "marker_too_wide", {
-            "usable_width_cm": v.quantize(usable, "0.01"),
+        return "marker_too_wide", { "usable_width_cm": v.quantize(usable, "0.01"),
             "shortfall_cm": v.quantize(marker - usable, "0.01"),
             "utilisation_pct": pct(marker, usable),
         }
@@ -163,4 +66,46 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     }
 
 
-CONTINUITY_CALCS: tuple[Calc, ...] = C.calcs
+_CONTINUITY_ROWS_1 = model_rows("planning",
+    "splice-allowance|lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2|"
+    "lay_length:positive:lay_length_m,plies:positive_int:plies,"
+    "overlap:decimal:splice_overlap_m,rolls:positive_int:rolls_per_lay|splices=rolls - 1;"
+    "allowance=overlap * splices * plies;lay_fabric=lay_length * plies|splice_heavy normal "
+    "allowance / lay_fabric > Decimal('0.02')|splices_per_lay=splices;"
+    "allowance_m=v.quantize(allowance, '0.001');lay_fabric_m=v.quantize(lay_fabric, '0.001');"
+    "total_with_splices_m=v.quantize(lay_fabric + allowance, '0.001');"
+    "allowance_share_pct=pct(allowance, lay_fabric) if allowance else '0.00'|Extra fabric "
+    "splices consume when a lay spans several rolls.~Each roll change inside a lay overlaps "
+    "the marker by the splice allowance on every ply it touches, the allowance is stated per "
+    "lay and as a share of lay fabric so cutting can price short rolls.",
+    "roll-end-loss|required_m roll_length_m end_loss_m=1.5|required:positive:required_m,"
+    "roll_length:positive:roll_length_m,end_loss:decimal:end_loss_m|!2:bad_roll:end_loss_m "
+    "must be below roll_length_m:end_loss >= roll_length;usable=roll_length - end_loss;"
+    "rolls=ceil(required / usable);supplied=usable * rolls|heavy_end_loss normal end_loss / "
+    "roll_length > Decimal('0.05')|usable_per_roll_m=v.quantize(usable, '0.001');"
+    "rolls_needed=rolls;supplied_usable_m=v.quantize(supplied, '0.001');"
+    "leftover_m=v.quantize(supplied - required, '0.001');end_loss_total_m=v.quantize(end_loss "
+    "* rolls, '0.001');loss_share_pct=pct(end_loss * rolls, roll_length * rolls)|Rolls needed "
+    "when each roll loses its end to threading and tails..",
+    "fabric-relaxation|required_m shrinkage_bp:bp growth_bp:bp=0|required:positive:required_m,"
+    "shrinkage:bp_frac:shrinkage_bp,growth:bp_frac:growth_bp|net=shrinkage - growth;"
+    "!2:bad_shrinkage:net shrinkage must be below 100%:net >= 1;order=required / (1 - net)|"
+    "compensate growth_covers_shrinkage net > 0|net_compensation_pct=v.quantize(net * 100);"
+    "order_m=v.quantize(order, '0.001');extra_m=v.quantize(order - required, '0.001')|Order "
+    "metres so panels still measure after shrinkage and growth.~Cut length must survive wash "
+    "shrinkage, knit growth after relaxation works the other way. Net compensation is stated "
+    "so a buyer-approved shrinkage figure is never silently absorbed.",
+    "shade-blend-ratio|lot_a_m lot_b_m target_m|lot_a:decimal:lot_a_m,lot_b:decimal:lot_b_m,"
+    "target:positive:target_m|!2:shortfall:combined lots cannot cover target_m::lot_a + lot_b "
+    "< target;use_a=min(lot_a, target * lot_a / (lot_a + lot_b)) if lot_a + lot_b else "
+    "Decimal(0);use_b=target - use_a;share_a=use_a * 100 / target;plies_a=int((share_a / "
+    "10).to_integral_value(rounding='ROUND_HALF_UP'));plies_a=max(0, min(10, plies_a))|"
+    "single_lot blend_evenly use_b == 0 or use_a == 0|use_lot_a_m=v.quantize(use_a, '0.001');"
+    "use_lot_b_m=v.quantize(use_b, '0.001');lot_a_share_pct=v.quantize(share_a);"
+    "plies_lot_a_per_10=plies_a;plies_lot_b_per_10=10 - plies_a|Blend two shade lots pro-rata "
+    "when neither covers the lay alone.~Spreading the short lot evenly through the lay "
+    "(alternate plies) reads as one shade, exhausting it first reads as a step change halfway "
+    "through the bundle. The ratio states plies per lot in a ten-ply repeat."
+)
+
+CONTINUITY_CALCS = calcs_from(__name__) + _CONTINUITY_ROWS_1

@@ -28,12 +28,13 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.engine import poisson_acceptance
-from stitchledger.errors import refused
-from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.specs import entity
+from stitchledger.errors import refuse
+from stitchledger.records import fetch_record
+from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
 STATES = ("normal", "tightened", "reduced", "discontinued")
@@ -118,12 +119,11 @@ class SwitchingReplay:
 def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
     """Closed final/pre-shipment lots grouped by buyer, one query."""
     _buyer_lots_rows = session.fetchall(
-        "SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
+        declared_sql("SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
         " FROM inspections i"
-        " JOIN purchase_orders po ON po.id = i.po_id"
-        " JOIN buyers b ON b.id = po.buyer_id"
+        " JOIN purchase_orders po ON po.id = i.po_id", rt.ORDER_BUYER_JOIN,
         " WHERE i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-        " ORDER BY b.code, i.inspected_date, i.id"
+        " ORDER BY b.code, i.inspected_date, i.id")
     )
     grouped: dict[str, list[LotResult]] = {}
     for row in _buyer_lots_rows:
@@ -177,8 +177,7 @@ def switching_board(session: Session, *, as_of: date) -> BoardResult:
         switching_board_verdict = "normal_or_reduced"
     else:
         switching_board_verdict = "no_history"
-    return board_payload(
-        as_of,
+    return board_payload( as_of,
         switching_board_rows,
         switching_board_verdict,
         buyers=len(switching_board_rows),
@@ -188,10 +187,10 @@ def switching_board(session: Session, *, as_of: date) -> BoardResult:
 
 def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's switching replay, lot by lot with every trigger."""
-    buyer = get_record(session, entity("buyer"), buyer_id)
+    switching_buyer = fetch_record(session, "buyer", buyer_id)
     buyer_switching_lots = [
         lot
-        for lot in _buyer_lots(session).get(str(buyer["code"]), [])
+        for lot in _buyer_lots(session).get(str(switching_buyer["code"]), [])
         if lot.inspected_date <= as_of.isoformat()
     ]
     replay = SwitchingReplay()
@@ -209,16 +208,15 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardRes
                 "trigger": trigger,
             }
         )
-    return replay.state, {
-        "buyer": buyer["code"],
-        "as_of": as_of.isoformat(),
-        "state": replay.state,
-        "lots_judged": len(buyer_switching_lots),
-        "switches": replay.switches,
-        "last_switch_lot": replay.last_switch_code,
-        "last_trigger": replay.last_trigger,
-        "rows": trace,
-    }
+    return replay.state, dated_payload( as_of,
+        buyer=switching_buyer["code"],
+        state=replay.state,
+        lots_judged=len(buyer_switching_lots),
+        switches=replay.switches,
+        last_switch_lot=replay.last_switch_code,
+        last_trigger=replay.last_trigger,
+        rows=trace,
+    )
 
 
 def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5") -> BoardResult:
@@ -231,7 +229,7 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
     diluted by the uninspected remainder.
     """
     rate_pct = v.decimal_range(defect_rate_pct, "defect_rate_pct", "0", "100", allow_zero=True)
-    plan_order = get_record(session, entity("purchase-order"), po_id)
+    plan_order = fetch_record(session, "purchase-order", po_id)
     rectifying_row = session.fetchone(
         "SELECT code, kind, lot_size, sample_size, accept_no, status, result"
         " FROM inspections WHERE po_id = :po_id AND kind IN ('final', 'pre_shipment')"
@@ -239,8 +237,7 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
         {"po_id": po_id},
     )
     if rectifying_row is None:
-        raise refused(
-            "no_final_inspection",
+        refuse("no_final_inspection",
             f"purchase order {plan_order['code']} has no final or pre-shipment inspection plan",
             po=str(plan_order["code"]),
         )

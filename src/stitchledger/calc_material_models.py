@@ -11,10 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range
-
-C = grouped("production")
+from stitchledger.calc_expr import ceil, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import production as C
 
 
 @C("roll_lengths_m:t lay_length_m splice_loss_m=0.3")
@@ -26,9 +25,7 @@ def roll_splice_plan(values: Values) -> CalcResult:
     The remnant after the lay is named so it can be booked back to
     stock instead of disappearing into cutting waste.
     """
-    roll_lengths = values.decimal_list("roll_lengths_m")
-    if any(length <= 0 for length in roll_lengths):
-        raise out_of_range("roll_lengths_m entries must be positive")
+    roll_lengths = values.positive_list("roll_lengths_m")
     lay_length = values.positive("lay_length_m")
     splice_loss = values.decimal("splice_loss_m")
     usable = Decimal(0)
@@ -63,9 +60,7 @@ def shade_lot_allocation(values: Values) -> CalcResult:
     a combination of small lots would leave less surplus. Surplus
     metres are stated because they return to stock as a part lot.
     """
-    lot_metres = values.decimal_list("lot_metres")
-    if any(metres <= 0 for metres in lot_metres):
-        raise out_of_range("lot_metres entries must be positive")
+    lot_metres = values.positive_list("lot_metres")
     required = values.positive("required_m")
     ordered_lots = sorted(lot_metres, reverse=True)
     allocated = Decimal(0)
@@ -86,35 +81,6 @@ def shade_lot_allocation(values: Values) -> CalcResult:
         "surplus_m": v.quantize(max(allocated - required, Decimal(0)), "0.001"),
         "shortfall_m": v.quantize(max(required - allocated, Decimal(0)), "0.001"),
         "smallest_lot_used_m": v.quantize(smallest_used, "0.001") if smallest_used else None,
-    }
-
-
-@C("required_units:i pack_size:i pack_price_cents:i waste_bp:bp=0")
-def trim_pack_rounding(values: Values) -> CalcResult:
-    """Trim packs to buy once waste allowance and pack rounding apply.
-
-    Buttons and labels arrive in fixed packs; the waste allowance
-    inflates the requirement first, then rounding to whole packs
-    adds a second surplus. Both surpluses are priced so a buyer can
-    see what pack-size negotiation is worth.
-    """
-    required = values.positive_int("required_units")
-    pack_size = values.positive_int("pack_size")
-    pack_price = values.positive_int("pack_price_cents")
-    waste = values.bp_frac("waste_bp")
-    adjusted = Decimal(required) * (1 + waste)
-    packs = ceil(adjusted / pack_size)
-    purchased = packs * pack_size
-    total_cost = packs * pack_price
-    return "pack_surplus_high" if purchased > required * Decimal("1.1") else "pack_tight", {
-        "required_units": required,
-        "waste_allowance_units": ceil(adjusted) - required,
-        "adjusted_units": ceil(adjusted),
-        "packs": packs,
-        "purchased_units": purchased,
-        "surplus_units": purchased - required,
-        "total_cost_cents": total_cost,
-        "effective_cost_per_required_cents": v.quantize(Decimal(total_cost) / required, "0.0001"),
     }
 
 
@@ -147,257 +113,125 @@ def wash_recipe_costing(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
-    "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i"
+_MATERIAL_ROWS_1 = model_rows("production",
+    "embroidery-stitch-costing|stitches_per_garment:i heads:i rpm garments:i efficiency_bp:bp "
+    "thread_m_per_1000_stitches thread_price_cents_per_km machine_rate_cents_per_hour:i|"
+    "stitches:positive_int:stitches_per_garment,heads:positive_int:heads,rpm:positive:rpm,"
+    "embroidery_stitch_garments:positive_int:garments,efficiency:bp_frac:efficiency_bp,"
+    "thread_m_per_1000_stitches:decimal:thread_m_per_1000_stitches,"
+    "thread_price_cents_per_km:decimal:thread_price_cents_per_km,"
+    "machine_rate_cents_per_hour:positive_int:machine_rate_cents_per_hour|"
+    "!2:out_of_range:efficiency must be positive::efficiency <= 0;"
+    "batches=ceil(Decimal(embroidery_stitch_garments) / heads);"
+    "minutes_per_batch=Decimal(stitches) / (rpm * efficiency);machine_hours=Decimal(batches) * "
+    "minutes_per_batch / 60;thread_metres=Decimal(stitches * embroidery_stitch_garments) * "
+    "thread_m_per_1000_stitches / 1000;thread_cost=thread_metres / 1000 * "
+    "thread_price_cents_per_km;machine_cost=machine_hours * machine_rate_cents_per_hour;"
+    "total_cost=thread_cost + machine_cost|='embroidery_costed'|batches;"
+    "minutes_per_batch=v.quantize(minutes_per_batch);machine_hours=v.quantize(machine_hours, "
+    "'0.0001');thread_metres=v.quantize(thread_metres);thread_cost_cents=ceil(thread_cost);"
+    "machine_cost_cents=ceil(machine_cost);total_cost_cents=ceil(total_cost);"
+    "cost_per_garment_cents=v.quantize(total_cost / embroidery_stitch_garments, '0.0001')|"
+    "Embroidery time and thread cost from stitch count and head count.",
+    "dye-bath-exhaustion|initial_conc_g_per_litre final_conc_g_per_litre liquor_litres "
+    "fabric_kg salt_g_per_litre=0|initial:positive:initial_conc_g_per_litre,"
+    "final:decimal:final_conc_g_per_litre,liquor:positive:liquor_litres,"
+    "fabric:positive:fabric_kg,salt_g_per_litre:decimal:salt_g_per_litre|!2:out_of_range:final "
+    "concentration cannot exceed initial::final > initial;exhausted_g=(initial - final) * "
+    "liquor;exhaustion=(initial - final) / initial|exhaustion_good exhaustion_poor exhaustion "
+    ">= Decimal('0.8')|exhaustion_pct=pct(initial - final, initial);"
+    "dye_uptake_g_per_kg=v.quantize(exhausted_g / fabric, '0.0001');"
+    "residual_dye_kg=v.quantize(final * liquor / 1000, '0.0001');"
+    "liquor_ratio_litres_per_kg=v.quantize(liquor / fabric, '0.0001');"
+    "salt_kg=v.quantize(salt_g_per_litre * liquor / 1000, '0.0001')|Dye exhaustion, uptake and "
+    "residual dye left in the bath.",
+    "interlining-fusing-yield|required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 "
+    "defect_bp:bp=0 pieces:i|required:positive:required_area_m2,shrinkage:bp_frac:shrinkage_bp,"
+    "defect:bp_frac:defect_bp,interlining_fusing_pieces:positive_int:pieces,"
+    "roll_width_m:positive:roll_width_m,roll_length_m:positive:roll_length_m|"
+    "roll_area=roll_width_m * roll_length_m;!2:out_of_range:shrinkage and defect must be below "
+    "10000::shrinkage >= 1 or defect >= 1;gross_required=required / ((1 - shrinkage) * (1 - "
+    "defect));rolls=ceil(gross_required / roll_area);purchased=Decimal(rolls) * roll_area|"
+    "='rolls_planned'|net_area_m2=v.quantize(required, '0.0001');"
+    "gross_required_m2=v.quantize(gross_required, '0.0001');roll_area_m2=v.quantize(roll_area, "
+    "'0.0001');rolls;purchased_area_m2=v.quantize(purchased, '0.0001');"
+    "surplus_area_m2=v.quantize(purchased - gross_required, '0.0001');"
+    "area_utilisation_pct=pct(gross_required, purchased);"
+    "net_area_per_piece_m2=v.quantize(required / interlining_fusing_pieces, '0.0001')|"
+    "Interlining rolls to buy after shrinkage and defect allowances.",
+    "trim-pack-rounding|required_units:i pack_size:i pack_price_cents:i waste_bp:bp=0|"
+    "required:positive_int:required_units,pack_size:positive_int:pack_size,"
+    "pack_price:positive_int:pack_price_cents,waste:bp_frac:waste_bp|"
+    "adjusted=Decimal(required) * (1 + waste);packs=ceil(adjusted / pack_size);purchased=packs "
+    "* pack_size;total_cost=packs * pack_price|pack_surplus_high pack_tight purchased > "
+    "required * Decimal('1.1')|required_units=required;waste_allowance_units=ceil(adjusted) - "
+    "required;adjusted_units=ceil(adjusted);packs;purchased_units=purchased;"
+    "surplus_units=purchased - required;total_cost_cents=total_cost;"
+    "effective_cost_per_required_cents=v.quantize(Decimal(total_cost) / required, '0.0001')|"
+    "Trim packs to buy once waste allowance and pack rounding apply.~Buttons and labels arrive "
+    "in fixed packs, the waste allowance inflates the requirement first, then rounding to "
+    "whole packs adds a second surplus. Both surpluses are priced so a buyer can see what "
+    "pack-size negotiation is worth.",
+    "swim-elastic-recovery|stretched_length_cm recovered_length_cm original_length_cm|"
+    "stretched:decimal:stretched_length_cm,recovered:decimal:recovered_length_cm,"
+    "original:decimal:original_length_cm|growth=recovered - original|elastic_recovered "
+    "elastic_grown growth <= original * Decimal('0.02')|growth_cm=v.quantize(growth, '0.01');"
+    "growth_pct=pct(growth, original);recovery_pct=pct(stretched - recovered, stretched - "
+    "original) if stretched > original else Decimal(0)|Elastic growth and recovery after "
+    "stretch, against the original length..",
+    "swim-chlorine-resistance|strength_before_n strength_after_n exposure_hours|"
+    "before:decimal:strength_before_n,after:decimal:strength_after_n,"
+    "hours:decimal:exposure_hours|retained=pct(after, before)|chlorine_resistant "
+    "chlorine_degraded retained >= 80|retained_pct=retained;"
+    "loss_per_hour_pct=v.quantize((Decimal(100) - retained) / hours, '0.0001')|Strength "
+    "retained after chlorinated-water exposure, per hour of loss..",
+    "swim-upf-rating|uv_transmittance_bp:bp transmittance_variance_bp:bp=0|"
+    "transmittance:integer:uv_transmittance_bp,variance:integer:transmittance_variance_bp|"
+    "effective=transmittance + variance;upf=Decimal(10000) / effective if effective else "
+    "Decimal(999)|upf_excellent upf_limited upf >= 50|effective_transmittance_bp=effective;"
+    "upf=v.quantize(min(upf, Decimal(999)), '0.1')|Ultraviolet protection factor from measured "
+    "transmittance plus variance..",
+    "swim-lining-consumption|shell_area_m2 lining_share_bp:bp garments:i waste_bp:bp=0|"
+    "shell:decimal:shell_area_m2,share:integer:lining_share_bp,garments:positive_int:garments,"
+    "waste:integer:waste_bp|net=shell * Decimal(share) / 10000;gross=net * (1 + Decimal(waste) "
+    "/ 10000)|lining_full lining_partial share >= 9000|net_m2_per_garment=v.quantize(net, "
+    "'0.0001');gross_m2_per_garment=v.quantize(gross, '0.0001');"
+    "order_lining_m2=v.quantize(gross * garments, '0.1')|Lining area per garment and order "
+    "from shell area and lined share..",
+    "swim-cup-grading|base_cup_volume_ml grade_step_ml sizes:i|base:decimal:base_cup_volume_ml,"
+    "step:decimal:grade_step_ml,sizes:positive_int:sizes|largest=base + step * (sizes - 1)|"
+    "cup_range_wide cup_range_standard largest >= base * 2|smallest_ml=v.quantize(base, '0.1');"
+    "largest_ml=v.quantize(largest, '0.1');range_ml=v.quantize(largest - base, '0.1')|Cup "
+    "volume range across the graded size set from base and step..",
+    "swim-strap-load|body_mass_kg straps:i safety_factor|mass:decimal:body_mass_kg,"
+    "straps:positive_int:straps,factor:decimal:safety_factor|load_n=mass * Decimal('9.81') / "
+    "straps|strap_heavy_load strap_standard load_n > 150|load_per_strap_n=v.quantize(load_n, "
+    "'0.1');required_strength_n=v.quantize(load_n * factor, '0.1')|Load per strap and required "
+    "strength at the stated safety factor..",
+    "swim-print-placement|panel_width_cm motif_width_cm repeats:i|panel:decimal:panel_width_cm,"
+    "motif:decimal:motif_width_cm,repeats:positive_int:repeats|used=motif * repeats|print_fits "
+    "print_overflows used <= panel|used_width_cm=v.quantize(used, '0.1');"
+    "margin_cm=v.quantize(panel - used, '0.1');coverage_pct=pct(used, panel)|Motif repeats "
+    "against panel width: coverage, margin and fit..",
+    "swim-saltwater-fade|colour_change_grade exposure_cycles:i required_grade|"
+    "grade:decimal:colour_change_grade,cycles:positive_int:exposure_cycles,"
+    "required:decimal:required_grade|-|fade_held fade_failed grade >= required|"
+    "grade_margin=v.quantize(grade - required, '0.01');cycles_tested=cycles|Colour-change "
+    "grade margin after saltwater exposure cycles..",
+    "fabric-gsm-variance-cost|target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i|"
+    "target:positive:target_gsm,actual:positive:actual_gsm,area:positive:area_m2,"
+    "price:positive_int+dec:price_cents_per_kg,fabric_gsm_garments:positive_int:garments|"
+    "target_kg=target * area / 1000;actual_kg=actual * area / 1000;variance_kg=actual_kg - "
+    "target_kg;variance_cost=variance_kg * price;variance_pct=(actual - target) * 100 / target|"
+    "='gsm_heavy' if variance_pct > 3 else 'gsm_light' if variance_pct < -3 else "
+    "'gsm_within_tolerance'|target_kg=v.quantize(target_kg, '0.0001');"
+    "actual_kg=v.quantize(actual_kg, '0.0001');variance_kg=v.quantize(variance_kg, '0.0001');"
+    "variance_pct=v.quantize(variance_pct);variance_cost_cents=ceil(variance_cost);"
+    "cost_per_garment_cents=v.quantize(variance_cost / fabric_gsm_garments, '0.0001')|Cost of "
+    "fabric delivered heavier or lighter than specified GSM.~Fabric bought by weight but "
+    "consumed by area: every gram per square metre above target is paid for and sewn into "
+    "garments that were costed lighter. Variance is signed, so underweight fabric reports a "
+    "saving beside its quality risk.",
 )
-def embroidery_stitch_costing(values: Values) -> CalcResult:
-    """Embroidery time and thread cost from stitch count and head count.
 
-    Multi-head machines sew a batch per cycle, so garment count
-    rounds up to whole batches; the last part-filled batch still
-    occupies the machine. Thread use scales with total stitches,
-    while machine cost scales with batch time at stated efficiency.
-    """
-    stitches = values.positive_int("stitches_per_garment")
-    heads = values.positive_int("heads")
-    rpm = values.positive("rpm")
-    embroidery_stitch_garments = values.positive_int("garments")
-    efficiency = values.bp_frac("efficiency_bp")
-    if efficiency <= 0:
-        raise out_of_range("efficiency_bp must be positive")
-    batches = ceil(Decimal(embroidery_stitch_garments) / heads)
-    minutes_per_batch = Decimal(stitches) / (rpm * efficiency)
-    machine_hours = Decimal(batches) * minutes_per_batch / 60
-    thread_metres = (
-        Decimal(stitches * embroidery_stitch_garments)
-        * values.decimal("thread_m_per_1000_stitches")
-        / 1000
-    )
-    thread_cost = thread_metres / 1000 * values.decimal("thread_price_cents_per_km")
-    machine_cost = machine_hours * values.positive_int("machine_rate_cents_per_hour")
-    total_cost = thread_cost + machine_cost
-    return "embroidery_costed", {
-        "batches": batches,
-        "minutes_per_batch": v.quantize(minutes_per_batch),
-        "machine_hours": v.quantize(machine_hours, "0.0001"),
-        "thread_metres": v.quantize(thread_metres),
-        "thread_cost_cents": ceil(thread_cost),
-        "machine_cost_cents": ceil(machine_cost),
-        "total_cost_cents": ceil(total_cost),
-        "cost_per_garment_cents": v.quantize(total_cost / embroidery_stitch_garments, "0.0001"),
-    }
-
-
-@C("initial_conc_g_per_litre final_conc_g_per_litre liquor_litres fabric_kg salt_g_per_litre=0")
-def dye_bath_exhaustion(values: Values) -> CalcResult:
-    """Dye exhaustion, uptake and residual dye left in the bath.
-
-    Exhaustion compares bath concentration before and after dyeing;
-    uptake restates the same dye mass per kilogram of fabric, and
-    residual dye is the effluent load the treatment plant inherits.
-    Salt is priced in mass because it leaves with the bath too.
-    """
-    initial = values.positive("initial_conc_g_per_litre")
-    final = values.decimal("final_conc_g_per_litre")
-    if final > initial:
-        raise out_of_range("final concentration cannot exceed initial")
-    liquor = values.positive("liquor_litres")
-    fabric = values.positive("fabric_kg")
-    exhausted_g = (initial - final) * liquor
-    exhaustion = (initial - final) / initial
-    return "exhaustion_good" if exhaustion >= Decimal("0.8") else "exhaustion_poor", {
-        "exhaustion_pct": pct(initial - final, initial),
-        "dye_uptake_g_per_kg": v.quantize(exhausted_g / fabric, "0.0001"),
-        "residual_dye_kg": v.quantize(final * liquor / 1000, "0.0001"),
-        "liquor_ratio_litres_per_kg": v.quantize(liquor / fabric, "0.0001"),
-        "salt_kg": v.quantize(values.decimal("salt_g_per_litre") * liquor / 1000, "0.0001"),
-    }
-
-
-@C("target_gsm actual_gsm area_m2 price_cents_per_kg:i garments:i")
-def fabric_gsm_variance_cost(values: Values) -> CalcResult:
-    """Cost of fabric delivered heavier or lighter than specified GSM.
-
-    Fabric bought by weight but consumed by area: every gram per
-    square metre above target is paid for and sewn into garments
-    that were costed lighter. Variance is signed, so underweight
-    fabric reports a saving beside its quality risk.
-    """
-    target = values.positive("target_gsm")
-    actual = values.positive("actual_gsm")
-    area = values.positive("area_m2")
-    price = Decimal(values.positive_int("price_cents_per_kg"))
-    fabric_gsm_garments = values.positive_int("garments")
-    target_kg = target * area / 1000
-    actual_kg = actual * area / 1000
-    variance_kg = actual_kg - target_kg
-    variance_cost = variance_kg * price
-    variance_pct = (actual - target) * 100 / target
-    return (
-        "gsm_heavy"
-        if variance_pct > 3
-        else "gsm_light"
-        if variance_pct < -3
-        else "gsm_within_tolerance"
-    ), {
-        "target_kg": v.quantize(target_kg, "0.0001"),
-        "actual_kg": v.quantize(actual_kg, "0.0001"),
-        "variance_kg": v.quantize(variance_kg, "0.0001"),
-        "variance_pct": v.quantize(variance_pct),
-        "variance_cost_cents": ceil(variance_cost),
-        "cost_per_garment_cents": v.quantize(variance_cost / fabric_gsm_garments, "0.0001"),
-    }
-
-
-@C("required_area_m2 roll_width_m roll_length_m shrinkage_bp:bp=0 defect_bp:bp=0 pieces:i")
-def interlining_fusing_yield(values: Values) -> CalcResult:
-    """Interlining rolls to buy after shrinkage and defect allowances.
-
-    Fusing shrinkage and inspection defects consume area before a
-    single collar is cut, so the net pattern area grosses up by
-    both allowances before rounding to whole rolls. Surplus area
-    is stated against the grossed requirement, not the net.
-    """
-    required = values.positive("required_area_m2")
-    roll_area = values.positive("roll_width_m") * values.positive("roll_length_m")
-    shrinkage = values.bp_frac("shrinkage_bp")
-    defect = values.bp_frac("defect_bp")
-    if shrinkage >= 1 or defect >= 1:
-        raise out_of_range("shrinkage_bp and defect_bp must be below 10000")
-    interlining_fusing_pieces = values.positive_int("pieces")
-    gross_required = required / ((1 - shrinkage) * (1 - defect))
-    rolls = ceil(gross_required / roll_area)
-    purchased = Decimal(rolls) * roll_area
-    return "rolls_planned", {
-        "net_area_m2": v.quantize(required, "0.0001"),
-        "gross_required_m2": v.quantize(gross_required, "0.0001"),
-        "roll_area_m2": v.quantize(roll_area, "0.0001"),
-        "rolls": rolls,
-        "purchased_area_m2": v.quantize(purchased, "0.0001"),
-        "surplus_area_m2": v.quantize(purchased - gross_required, "0.0001"),
-        "area_utilisation_pct": pct(gross_required, purchased),
-        "net_area_per_piece_m2": v.quantize(required / interlining_fusing_pieces, "0.0001"),
-    }
-
-
-@C("stretched_length_cm recovered_length_cm original_length_cm")
-def swim_elastic_recovery(values: Values) -> CalcResult:
-    """Elastic growth and recovery after stretch, against the original length."""
-    stretched = values.decimal("stretched_length_cm")
-    recovered = values.decimal("recovered_length_cm")
-    original = values.decimal("original_length_cm")
-    growth = recovered - original
-
-    return "elastic_recovered" if growth <= original * Decimal("0.02") else "elastic_grown", {
-        "growth_cm": v.quantize(growth, "0.01"),
-        "growth_pct": pct(growth, original),
-        "recovery_pct": pct(stretched - recovered, stretched - original)
-        if stretched > original
-        else Decimal(0),
-    }
-
-
-@C("strength_before_n strength_after_n exposure_hours")
-def swim_chlorine_resistance(values: Values) -> CalcResult:
-    """Strength retained after chlorinated-water exposure, per hour of loss."""
-    before = values.decimal("strength_before_n")
-    after = values.decimal("strength_after_n")
-    hours = values.decimal("exposure_hours")
-    retained = pct(after, before)
-
-    return "chlorine_resistant" if retained >= 80 else "chlorine_degraded", {
-        "retained_pct": retained,
-        "loss_per_hour_pct": v.quantize((Decimal(100) - retained) / hours, "0.0001"),
-    }
-
-
-@C("uv_transmittance_bp:bp transmittance_variance_bp:bp=0")
-def swim_upf_rating(values: Values) -> CalcResult:
-    """Ultraviolet protection factor from measured transmittance plus variance."""
-    transmittance = values.integer("uv_transmittance_bp")
-    variance = values.integer("transmittance_variance_bp")
-    effective = transmittance + variance
-    upf = Decimal(10000) / effective if effective else Decimal(999)
-
-    return "upf_excellent" if upf >= 50 else "upf_limited", {
-        "effective_transmittance_bp": effective,
-        "upf": v.quantize(min(upf, Decimal(999)), "0.1"),
-    }
-
-
-@C("shell_area_m2 lining_share_bp:bp garments:i waste_bp:bp=0")
-def swim_lining_consumption(values: Values) -> CalcResult:
-    """Lining area per garment and order from shell area and lined share."""
-    shell = values.decimal("shell_area_m2")
-    share = values.integer("lining_share_bp")
-    garments = values.positive_int("garments")
-    waste = values.integer("waste_bp")
-    net = shell * Decimal(share) / 10000
-    gross = net * (1 + Decimal(waste) / 10000)
-
-    return "lining_full" if share >= 9000 else "lining_partial", {
-        "net_m2_per_garment": v.quantize(net, "0.0001"),
-        "gross_m2_per_garment": v.quantize(gross, "0.0001"),
-        "order_lining_m2": v.quantize(gross * garments, "0.1"),
-    }
-
-
-@C("base_cup_volume_ml grade_step_ml sizes:i")
-def swim_cup_grading(values: Values) -> CalcResult:
-    """Cup volume range across the graded size set from base and step."""
-    base = values.decimal("base_cup_volume_ml")
-    step = values.decimal("grade_step_ml")
-    sizes = values.positive_int("sizes")
-    largest = base + step * (sizes - 1)
-
-    return "cup_range_wide" if largest >= base * 2 else "cup_range_standard", {
-        "smallest_ml": v.quantize(base, "0.1"),
-        "largest_ml": v.quantize(largest, "0.1"),
-        "range_ml": v.quantize(largest - base, "0.1"),
-    }
-
-
-@C("body_mass_kg straps:i safety_factor")
-def swim_strap_load(values: Values) -> CalcResult:
-    """Load per strap and required strength at the stated safety factor."""
-    mass = values.decimal("body_mass_kg")
-    straps = values.positive_int("straps")
-    factor = values.decimal("safety_factor")
-    load_n = mass * Decimal("9.81") / straps
-
-    return "strap_heavy_load" if load_n > 150 else "strap_standard", {
-        "load_per_strap_n": v.quantize(load_n, "0.1"),
-        "required_strength_n": v.quantize(load_n * factor, "0.1"),
-    }
-
-
-@C("panel_width_cm motif_width_cm repeats:i")
-def swim_print_placement(values: Values) -> CalcResult:
-    """Motif repeats against panel width: coverage, margin and fit."""
-    panel = values.decimal("panel_width_cm")
-    motif = values.decimal("motif_width_cm")
-    repeats = values.positive_int("repeats")
-    used = motif * repeats
-
-    return "print_fits" if used <= panel else "print_overflows", {
-        "used_width_cm": v.quantize(used, "0.1"),
-        "margin_cm": v.quantize(panel - used, "0.1"),
-        "coverage_pct": pct(used, panel),
-    }
-
-
-@C("colour_change_grade exposure_cycles:i required_grade")
-def swim_saltwater_fade(values: Values) -> CalcResult:
-    """Colour-change grade margin after saltwater exposure cycles."""
-    grade = values.decimal("colour_change_grade")
-    cycles = values.positive_int("exposure_cycles")
-    required = values.decimal("required_grade")
-
-    return "fade_held" if grade >= required else "fade_failed", {
-        "grade_margin": v.quantize(grade - required, "0.01"),
-        "cycles_tested": cycles,
-    }
-
-
-MATERIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+MATERIAL_MODEL_CALCS = calcs_from(__name__) + _MATERIAL_ROWS_1

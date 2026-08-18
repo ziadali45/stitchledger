@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from tests.conftest import Cli, produce
+from tests.conftest import Cli, only_row, produce, report
 
 from stitchledger.domain_dispatch import OpenWork
 
@@ -100,7 +100,7 @@ def test_overproduction_never_negative_remaining(factory: Cli) -> None:
 def second_order(factory: Cli) -> None:
     # PO-2: 2000 pieces of the same style shipping 2026-04-08, so
     # 25000 remaining minutes and 7 business days from 2026-03-30.
-    factory.purchase_order(code="PO-2", quantity=2000, ship_date="2026-04-08")
+    factory.purchase_order("PO-2", quantity=2000, ship_date="2026-04-08")
 
 
 def test_board_ranks_most_urgent_first(factory: Cli) -> None:
@@ -239,7 +239,7 @@ def test_no_active_lines_refused(factory: Cli) -> None:
 
 
 def test_second_line_pools_capacity(factory: Cli) -> None:
-    factory.sewing_line(code="L-2", name="Line 2", operators=25, shift_minutes=480)
+    factory.sewing_line("L-2", name="Line 2", operators=25, shift_minutes=480)
     second_line_payload = board(factory, "2026-03-31")
     assert second_line_payload["active_lines"] == 2
     assert second_line_payload["daily_capacity_minutes"] == "19200.00"
@@ -273,30 +273,28 @@ def test_dispatch_commands_require_actor(factory: Cli) -> None:
     assert "--actor" in dispatch_commands_payload
 
 
-def report(factory: Cli, name: str, as_of: str = "2026-03-30") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def test_remaining_work_report(factory: Cli) -> None:
-    remaining_work_payload = report(factory, "remaining-work-by-order")
+    remaining_work_payload = report(factory, "remaining-work-by-order", as_of="2026-03-30")
     assert remaining_work_payload["total"] == 1
-    (row,) = remaining_work_payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["buyer"] == "B-01"
-    assert row["quantity"] == 1000
-    assert row["produced"] == 0
-    assert row["remaining_pieces"] == 1000
-    assert row["remaining_minutes"] == "12500.00"
-    assert row["days_to_ship"] == 2
+    row = only_row( remaining_work_payload, po="PO-1",
+        buyer="B-01",
+        quantity=1000,
+        produced=0,
+        remaining_pieces=1000,
+        remaining_minutes="12500.00",
+        days_to_ship=2,
+    )
     produce(factory, 500, entry_date="2026-03-30")
-    (row,) = report(factory, "remaining-work-by-order")["rows"]
+    (row,) = report(factory, "remaining-work-by-order", as_of="2026-03-30")["rows"]
     assert row["produced"] == 500
     assert row["remaining_pieces"] == 500
     assert row["remaining_minutes"] == "6250.00"
 
 
 def test_line_capacity_book_report(factory: Cli) -> None:
-    line_capacity_payload = report(factory, "line-capacity-book")
+    line_capacity_payload = report(factory, "line-capacity-book", as_of="2026-03-30")
     (line_capacity_row,) = line_capacity_payload["rows"]
     assert line_capacity_row["line"] == "L-1"
     assert line_capacity_row["operators"] == 25
@@ -308,7 +306,7 @@ def test_line_capacity_book_report(factory: Cli) -> None:
 def test_production_recent_days_window(factory: Cli) -> None:
     produce(factory, 500, entry_date="2026-03-30", defects=10)
     produce(factory, 300, entry_date="2026-03-01", hour=10, defects=3)
-    production_recent_payload = report(factory, "production-recent-days")
+    production_recent_payload = report(factory, "production-recent-days", as_of="2026-03-30")
     # The 2026-03-01 entry is outside the fourteen-day window ending
     # 2026-03-30, so only the recent day reports.
     assert production_recent_payload["total"] == 1

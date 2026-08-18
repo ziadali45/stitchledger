@@ -3,26 +3,17 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, certify_operator, only_row
 
 
-def certify(
-    factory: Cli,
+def certify( factory: Cli,
     code: str,
     operator: str,
     skill: str,
     level: str = "basic",
     expiry: str = "2027-01-01",
-    issued: str = "2026-01-01",
-) -> None:
-    factory.operator_certification(
-        code,
-        operator_code=operator,
-        skill=skill,
-        level=level,
-        issued_date=issued,
-        expiry_date=expiry,
-    )
+    issued: str = "2026-01-01") -> None:
+    certify_operator(factory, code, operator, skill, level, issued, expiry)
 
 
 def operator(factory: Cli, code: str, grade: str) -> dict:
@@ -133,18 +124,18 @@ def test_absence_risk_high(factory: Cli) -> None:
     absence_risk_payload = factory.negative("people absence-risk", as_of="2026-03-31")
     assert absence_risk_payload["verdict"] == "absence_risk_present"
     assert absence_risk_payload["at_risk_lines"] == ["L-1"]
-    (row,) = absence_risk_payload["rows"]
-    assert row["staffed_operators"] == 25
-    assert row["entry_hours"] == 2
-    assert row["present_hours"] == 40
-    assert row["expected_hours"] == 50
-    assert row["attendance_rate_pct"] == "80.00"
-    assert row["absent_operators"] == 1
-    assert row["state"] == "high_absence"
+    only_row( absence_risk_payload,
+        staffed_operators=25,
+        entry_hours=2,
+        present_hours=40,
+        expected_hours=50,
+        attendance_rate_pct="80.00",
+        absent_operators=1,
+        state="high_absence",
+    )
 
 
-@pytest.mark.parametrize(
-    ("present", "rate", "state", "verdict"),
+@pytest.mark.parametrize( ("present", "rate", "state", "verdict"),
     [
         ((23, 24), "94.00", "watch", "watch"),
         ((24, 25), "98.00", "staffed", "staffed"),
@@ -152,8 +143,7 @@ def test_absence_risk_high(factory: Cli) -> None:
     ],
 )
 def test_absence_risk_bands(
-    factory: Cli, present: tuple[int, int], rate: str, state: str, verdict: str
-) -> None:
+    factory: Cli, present: tuple[int, int], rate: str, state: str, verdict: str) -> None:
     entry(factory, "2026-03-30", present[0])
     entry(factory, "2026-03-31", present[1])
     if verdict == "watch":
@@ -175,9 +165,7 @@ def test_absence_risk_no_entries_and_window(factory: Cli) -> None:
     assert row["state"] == "no_entries"
     assert absence_risk_payload["since"] == "2026-03-01"
     wider = factory.negative("people absence-risk", as_of="2026-03-31", window_days=90)
-    (row,) = wider["rows"]
-    assert row["entry_hours"] == 1
-    assert row["attendance_rate_pct"] == "40.00"
+    only_row(wider, entry_hours=1, attendance_rate_pct="40.00")
     assert wider["verdict"] == "absence_risk_present"
 
 
@@ -188,9 +176,7 @@ def test_coverage_reports(factory: Cli) -> None:
     entry(factory, "2026-03-30", 20, produced=500)
     entry(factory, "2026-03-31", 24, produced=600)
     by_grade = factory.ok("report run", name="operators-by-grade-line", as_of="2026-03-31")
-    assert [
-        (
-            coverage_reports_row["line"],
+    assert [ ( coverage_reports_row["line"],
             coverage_reports_row["skill_grade"],
             coverage_reports_row["status"],
             coverage_reports_row["operators"],
@@ -202,14 +188,11 @@ def test_coverage_reports(factory: Cli) -> None:
     assert coverage_reports_row["line"] == "L-1"
     assert coverage_reports_row["month"] == "2026-03"
     assert coverage_reports_row["entry_hours"] == 2
-    assert coverage_reports_row["avg_present"] == 22.0
+    assert coverage_reports_row["avg_present"] == "22.00"
     assert coverage_reports_row["staffed"] == 25
     assert coverage_reports_row["produced"] == 1100
     coverage = factory.ok("report run", name="skill-coverage-by-skill", as_of="2026-03-31")
-    assert [
-        (
-            coverage_reports_row["skill"],
-            coverage_reports_row["operators"],
+    assert [ ( coverage_reports_row["skill"], coverage_reports_row["operators"],
             coverage_reports_row["advanced"],
             coverage_reports_row["expiring_soon"],
         )

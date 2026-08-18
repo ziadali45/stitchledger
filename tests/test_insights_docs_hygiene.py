@@ -3,63 +3,55 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
-from tests.conftest import Cli, cut_plan, inspect_roll_ok, trim_stock
+import pytest
+from tests.conftest import Cli, cut_plan, trim_stock
 
 from stitchledger.cli import all_commands
+from stitchledger.engine import registry
 from stitchledger.insights import REPORTS
+from stitchledger.pipeline_watches import DQ_KINDS
+from stitchledger.specs import ENTITIES
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def seed_rich(factory: Cli) -> Cli:
-    inspect_roll_ok(factory)
-    factory.reservation(code="RSV-1", metres="1236")
+def seed_rich(factory: Cli, roll_inspected: Cli) -> Cli:
+    factory.reservation(metres="1236")
     trim_stock(factory, 500)
     factory.ok("trim-stock transition", key="TRM-1", to="low")
     cut_plan(factory)
-    bundle = factory.bundle(code="BND-1", quantity=50)
+    bundle = factory.bundle(quantity=50)
     factory.ok("bundle move", key="BND-1", to_stage="sewing")
-    factory.line_operator(operator_code="OP-01", name="Mona", skill_grade="A", efficiency_bp=9200)
+    factory.line_operator(operator_code="OP-01", name="Mona", efficiency_bp=9200)
     factory.production_entry(produced=500, defects=10, operators_present=25)
-    inspection = factory.inspection(code="INS-1")
-    factory.defect_record(
-        inspection_id=str(inspection["id"]),
-        defect_code="open-seam",
-        category="stitching",
+    inspection = factory.inspection()
+    factory.defect_record( inspection_id=str(inspection["id"]),
         count=12,
-        severity="major",
     )
-    factory.ok(
-        "inspection result",
+    factory.ok("inspection result",
         key="INS-1",
         defects_found=3,
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    factory.rework_order(
-        "RW-1",
-        bundle_id=str(bundle["id"]),
-        defect_code="open-seam",
+    factory.rework_order( bundle_id=str(bundle["id"]),
         quantity=5,
         opened_date="2026-03-10",
     )
-    factory.carton(code="CTN-1", quantity=500, gross_weight_kg="210")
-    factory.invoice(code="INV-1", amount_cents="3125.00")
-    factory.certificate(
-        "CERT-1",
-        kind="social_audit",
+    factory.carton(quantity=500, gross_weight_kg="210")
+    factory.invoice(amount_cents="3125.00")
+    factory.certificate( kind="social_audit",
         issuer="Example Assurance",
         scope="Factory site",
         issued_date="2025-06-01",
         expiry_date="2026-05-15",
     )
-    factory.audit_finding(
-        "FND-1", category="quality", description="Needle control log gaps", due_date="2026-04-15"
-    )
+    factory.audit_finding("FND-1", description="Needle control log gaps")
     factory.ok("purchase-order tna-generate", key="PO-1")
     return factory
 
@@ -68,10 +60,15 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
     return factory.ok("report run", name=name, as_of=as_of, limit=50)
 
 
-def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
-    seed_rich(factory)
+
+@pytest.fixture()
+def rich_seeded(factory: Cli, roll_inspected: Cli) -> Cli:
+    """Seeded factory enriched across every report area."""
+    return seed_rich(factory, roll_inspected)
+
+def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -> None:
     listing = factory.ok("report list")
-    assert listing["total"] == 526
+    assert listing["total"] == 664
     assert [row["name"] for row in listing["rows"]] == [r.name for r in REPORTS]
     assert len({row["name"] for row in listing["rows"]}) == listing["total"]
     for declared in REPORTS:
@@ -82,11 +79,11 @@ def test_every_report_runs_over_seeded_factory(factory: Cli) -> None:
         assert isinstance(every_report_result["rows"], list)
 
 
-def test_order_and_buyer_reports(factory: Cli) -> None:
-    seed_rich(factory)
+def test_order_and_buyer_reports(factory: Cli, rich_seeded: Cli) -> None:
     by_status = report(factory, "orders-by-status")["rows"]
     assert by_status == [
-        {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
+        {"currency": "USD", "status": "confirmed", "orders": 1, "pieces": 1000,
+         "value_cents": 625000}
     ]
     book = report(factory, "buyer-order-book")["rows"]
     assert book[0]["buyer"] == "B-01"
@@ -96,8 +93,7 @@ def test_order_and_buyer_reports(factory: Cli) -> None:
     assert due[0]["days_to_ship"] == 7
 
 
-def test_fabric_and_trim_reports(factory: Cli) -> None:
-    seed_rich(factory)
+def test_fabric_and_trim_reports(factory: Cli, rich_seeded: Cli) -> None:
     position = report(factory, "fabric-position")["rows"]
     assert position[0]["fabric_code"] == "FAB-1"
     assert position[0]["rolls"] == 1
@@ -111,8 +107,7 @@ def test_fabric_and_trim_reports(factory: Cli) -> None:
     assert low[0]["quantity"] == 500
 
 
-def test_production_reports(factory: Cli) -> None:
-    seed_rich(factory)
+def test_production_reports(factory: Cli, rich_seeded: Cli) -> None:
     cutting = report(factory, "cutting-progress")["rows"]
     assert cutting[0]["po"] == "PO-1"
     wip = {row["stage"]: row for row in report(factory, "wip-by-stage")["rows"]}
@@ -126,8 +121,7 @@ def test_production_reports(factory: Cli) -> None:
     assert skills[0]["operators"] == 1
 
 
-def test_quality_reports(factory: Cli) -> None:
-    seed_rich(factory)
+def test_quality_reports(factory: Cli, rich_seeded: Cli) -> None:
     results = report(factory, "inspection-results")["rows"]
     assert any(row["kind"] == "final" and row["result"] == "accept" for row in results)
     pareto = report(factory, "defect-pareto")["rows"]
@@ -140,12 +134,13 @@ def test_quality_reports(factory: Cli) -> None:
     assert findings[0]["findings"] == 1
 
 
-def test_finance_compliance_and_planning_reports(factory: Cli) -> None:
-    seed_rich(factory)
+def test_finance_compliance_and_planning_reports(factory: Cli, rich_seeded: Cli) -> None:
     packed = report(factory, "packed-by-order")["rows"]
     assert packed[0]["po"] == "PO-1"
     assert packed[0]["pieces"] == 500
     assert packed[0]["cartons"] == 1
+    fill = report(factory, "carton-fill-by-colour")["rows"]
+    assert fill[0]["pieces_per_carton"] == "500.00"
     ageing = report(factory, "invoice-ageing", as_of="2026-05-01")["rows"]
     assert ageing[0]["outstanding_cents"] == 312500
     certs = report(factory, "certificates-expiring", as_of="2026-04-10")["rows"]
@@ -167,6 +162,7 @@ def test_reports_on_empty_factory_and_refusals(cli: Cli) -> None:
         assert reports_on_result["rows"] == [] or declared.name in {
             "wip-by-stage",
             "audit-activity",
+            "plan-capacity-cover-days",
         }
     unknown = cli.refused("report run", name="nope", expect=2)
     assert unknown["error"] == "unknown_report"
@@ -183,8 +179,17 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 502" in rendered
-    assert len(all_commands()) == 502
+    assert "Leaf commands: 509" in rendered
+    assert len(all_commands()) == 509
+    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1468, 664)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "52 entities, 1,468 calculators and 664 insight reports" in readme
+    # Data-quality counts pin dynamically so docs cannot go stale
+    # the way the runbook count once did.
+    assert f"{len(DQ_KINDS)} data-quality assertions" in readme
+    runbook = (ROOT / "docs" / "runbook.md").read_text(encoding="utf-8")
+    assert f"The {len(DQ_KINDS)} `dq_` data-quality" in runbook
+    assert "init --actor amina" not in runbook
     names = [command.name for command in all_commands()]
     assert len(names) == len(set(names))
 
@@ -251,8 +256,7 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
         "TODO.md",
         "PLAN.md",
         "NOTES.md",
-        "SCRATCH.md",
-    ):
+        "SCRATCH.md", ):
         assert pattern in ignore, pattern
 
 
@@ -264,3 +268,31 @@ def test_version_single_source_and_changelog() -> None:
     assert "## 0.8.0" in changelog
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject
+
+
+def test_lockfile_matches_declared_runtime_dependencies() -> None:
+    """uv.lock must carry exactly the runtime specifiers pyproject states.
+
+    ``uv sync --locked`` already refuses a stale lock in CI; this pin
+    makes the same drift fail in the suite, where it is seen first.
+    """
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    block = re.search(r"^dependencies = \[(.*?)\]", pyproject, re.M | re.S)
+    assert block is not None
+    declared = dict(
+        re.findall(r'"([a-z0-9-]+)([^"]*)"', block.group(1))
+    )
+    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
+    locked = dict(
+        re.findall(r'\{ name = "([a-z0-9-]+)", specifier = "([^"]+)" \}', lock)
+    )
+    runtime = {name: locked[name] for name in declared if name in locked}
+    assert runtime == declared
+    for name, specifier in declared.items():
+        assert "<" in specifier, f"{name} needs an upper bound"
+
+
+def test_ci_runs_the_readme_quickstart() -> None:
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for step in ("init --actor-name amina", "buyer create --actor amina", "health"):
+        assert step in ci, step

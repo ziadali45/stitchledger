@@ -8,6 +8,8 @@ from pathlib import Path
 from tests.conftest import Cli
 from tests.test_pipeline_dq import legacy_row
 
+from stitchledger.pipeline_watches import DQ_KINDS
+
 
 def test_pipeline_run_records_actor_and_assertion(factory: Cli) -> None:
     run = factory.ok("pipeline run", kind="dq_matrix", as_of="2026-03-20")
@@ -56,8 +58,7 @@ def test_bundle_import_clean_records_zero_rate(factory: Cli, tmp_path: Path) -> 
 
 
 def test_legacy_pipeline_run_without_lineage_reads_blank(factory: Cli) -> None:
-    legacy_row(
-        factory,
+    legacy_row( factory,
         "INSERT INTO pipeline_runs (kind, status, started_at, finished_at, summary)"
         " VALUES ('due_work', 'completed', '2026-01-01', '2026-01-01', '{}')",
     )
@@ -65,3 +66,16 @@ def test_legacy_pipeline_run_without_lineage_reads_blank(factory: Cli) -> None:
     row = next(r for r in health["kinds"] if r["kind"] == "due_work")
     assert row["last_actor"] == ""
     assert row["last_assertion"] == ""
+
+
+def test_pipeline_health_totals_lineage_across_runs(factory: Cli) -> None:
+    factory.ok("pipeline run", kind="dq_matrix", as_of="2026-03-20")
+    factory.po_line(colour="black", size="XL", quantity=400)
+    factory.negative("pipeline run", kind="dq_matrix", as_of="2026-03-21")
+    factory.negative("pipeline run", kind="dq_matrix", as_of="2026-03-22")
+    health = factory.negative("pipeline health")
+    row = next(r for r in health["kinds"] if r["kind"] == "dq_matrix")
+    assert (row["runs"], row["failures"], row["total_violations"]) == (3, 2, 2)
+    assert health["dq_assertions"] == len(DQ_KINDS)
+    assert health["dq_failing"] == 1
+    assert health["dq_never_run"] == len(DQ_KINDS) - 1

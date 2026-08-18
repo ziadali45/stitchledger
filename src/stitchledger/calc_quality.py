@@ -2,40 +2,39 @@
 
 from __future__ import annotations
 
-import math
-from decimal import Decimal
-from statistics import NormalDist
-
-from stitchledger import validate as v
 from stitchledger.calc_capa import CAPA_CALCS
 from stitchledger.calc_compliance_models import COMPLIANCE_MODEL_CALCS
 from stitchledger.calc_cycling_ergonomics_models import CYCLING_ERGONOMICS_CALCS
 from stitchledger.calc_ergonomics_models import ERGONOMICS_MODEL_CALCS
 from stitchledger.calc_fabric_physical_models import FABRIC_PHYSICAL_CALCS
 from stitchledger.calc_fabric_surface_models import FABRIC_SURFACE_CALCS
-from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS
-from stitchledger.calc_field_safety_models import FIELD_SAFETY_CALCS
-from stitchledger.calc_fire_safety_models import FIRE_SAFETY_MODEL_CALCS
-from stitchledger.calc_lab_models import LAB_MODEL_CALCS
-from stitchledger.calc_lab_testing_models import LAB_TESTING_MODEL_CALCS
-from stitchledger.calc_metrology_models import METROLOGY_MODEL_CALCS
+from stitchledger.calc_fastness_models import FASTNESS_MODEL_CALCS, METROLOGY_MODEL_CALCS
+from stitchledger.calc_field_safety_models import FIELD_SAFETY_CALCS, FIRE_SAFETY_MODEL_CALCS
+from stitchledger.calc_lab_assurance_models import (
+    CHEMICAL_SCREEN_CALCS,
+    LAB_ASSURANCE_CALCS,
+    PHYSICAL_LAB_CALCS,
+)
+from stitchledger.calc_lab_models import LAB_MODEL_CALCS, LAB_TESTING_MODEL_CALCS
+from stitchledger.calc_lab_performance_models import (
+    COMPLIANCE_OPERATION_CALCS,
+    GARMENT_PERFORMANCE_CALCS,
+)
 from stitchledger.calc_quality_analytics import QUALITY_ANALYTICS_CALCS
 from stitchledger.calc_quality_cost import QUALITY_COST_CALCS
 from stitchledger.calc_quality_stats import QUALITY_STATS_CALCS
+from stitchledger.calc_safety_depth import SAFETY_DEPTH_CALCS
 from stitchledger.calc_safety_models import SAFETY_MODEL_CALCS
 from stitchledger.calc_switching import SWITCHING_CALCS
-from stitchledger.calc_workplace_models import WORKPLACE_MODEL_CALCS
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct, poisson_acceptance
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.calc_workplace_models import HIVIS_MODELS_CALCS, WORKPLACE_MODEL_CALCS
+from stitchledger.engine import Values, calcs_from, model_rows
+from stitchledger.engine import quality as C
+from stitchledger.errors import fail, out_of_range
 from stitchledger.store import row_int
-
-C = grouped("quality")
-
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
-AQL_LOTS: tuple[tuple[int, str, int], ...] = (
-    (8, "A", 2),
+AQL_LOTS: tuple[tuple[int, str, int], ...] = ( (8, "A", 2),
     (15, "B", 3),
     (25, "C", 5),
     (50, "D", 8),
@@ -76,15 +75,14 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
     if lot_size <= 0:
         raise out_of_range("lot_size must be positive", field="lot_size")
     if aql not in AQL_LEVELS:
-        raise unusable("bad_choice", f"aql must be one of {AQL_LEVELS}", field="aql")
+        fail("bad_choice", f"aql must be one of {AQL_LEVELS}", field="aql")
     for ceiling, letter, sample in AQL_LOTS:
         if lot_size <= ceiling:
             sample = min(sample, lot_size)
             # Samples above the table reuse the largest row's accept number.
             accept = AQL_ACCEPT.get(sample, AQL_ACCEPT[1250])[aql]
             accept = min(accept, sample)
-            return {
-                "code_letter": letter,
+            return {"code_letter": letter,
                 "sample_size": sample,
                 "accept_no": accept,
                 "reject_no": accept + 1,
@@ -109,109 +107,69 @@ def aql_verdict(values: Values) -> dict[str, object]:
     return plan
 
 
-@C("sample_size:i accept_no:i defect_rate_pct")
-def acceptance_probability(values: Values) -> dict[str, object]:
-    """Poisson approximation of lot acceptance at a true defect rate."""
-    sample = values.integer("sample_size")
-    accept = values.integer("accept_no")
-    acceptance_probability_rate = values.decimal("defect_rate_pct") / 100
-    lam = Decimal(sample) * acceptance_probability_rate
-    prob = poisson_acceptance(sample, accept, acceptance_probability_rate)
-    return {
-        "lambda": v.quantize(lam, "0.0001"),
-        "acceptance_probability": v.quantize(prob, "0.0001"),
-        "producer_risk_pct": v.quantize((1 - prob) * 100),
-    }
+_QUALITY_ROWS_1 = model_rows("quality",
+    "defect-rate-ci|inspected:i defective:i z=1.96|"
+    "inspected:integer:inspected,defective:integer:defective,z:decimal:z|"
+    "!2:out_of_range:defective must be within inspected::inspected <= 0 or defective > "
+    "inspected;p=Decimal(defective) / inspected;denom=1 + z * z / inspected;"
+    "centre=(p + z * z / (2 * inspected)) / denom;"
+    "half=z * (p * (1 - p) / inspected + z * z / (4 * inspected ** 2)).sqrt() / denom|-|"
+    "rate_pct=v.quantize(p * 100);low_pct=v.quantize(max(Decimal(0), centre - half) * 100);"
+    "high_pct=v.quantize(min(Decimal(1), centre + half) * 100)|"
+    "Wilson score interval for an observed defect proportion.",
+    "process-capability|mean std_dev lower_spec upper_spec|"
+    "mean:decimal:mean,sd:decimal:std_dev,lower:decimal:lower_spec,upper:decimal:upper_spec|"
+    "!2:out_of_range:std_dev positive and upper_spec above lower_spec::sd <= 0 or "
+    "upper <= lower;cp=(upper - lower) / (6 * sd);"
+    "cpk=min(upper - mean, mean - lower) / (3 * sd)|"
+    "='capable' if cpk >= Decimal('1.33') else 'marginal' if cpk >= 1 else 'not_capable'|"
+    "cp=v.quantize(cp, '0.0001');cpk=v.quantize(cpk, '0.0001')|Cp and cpk against spec limits.",
+    "rolled-yield|stage1_bp:bp stage2_bp:bp stage3_bp:bp|"
+    "stage1:bp_frac:stage1_bp,stage2:bp_frac:stage2_bp,stage3:bp_frac:stage3_bp|"
+    "rolled=stage1 * stage2 * stage3|-|rolled_yield_pct=v.quantize(rolled * 100);"
+    "defects_per_million=int(((1 - rolled) * 1000000).to_integral_value())|"
+    "Rolled throughput yield across stages given as basis-point yields.",
+    "sigma-level|defects:i opportunities:i|"
+    "defects:integer:defects,opportunities:integer:opportunities|"
+    "!2:out_of_range:defects must be within opportunities::opportunities <= 0 or "
+    "defects > opportunities;dpmo=defects * 1000000 // opportunities;"
+    "yield_rate=1 - Decimal(defects) / opportunities;"
+    "bounded=min(max(yield_rate, Decimal('1e-9')), 1 - Decimal('1e-9'));"
+    "sigma=normal_quantile(bounded) + Decimal('1.5')|-|dpmo=dpmo;"
+    "sigma_level=v.quantize(sigma)|Dpmo and sigma level.",
+    "acceptance-probability|sample_size:i accept_no:i defect_rate_pct|"
+    "sample:integer:sample_size,accept:integer:accept_no,"
+    "defect_rate_pct:decimal:defect_rate_pct|acceptance_probability_rate=defect_rate_pct / 100;"
+    "lam=Decimal(sample) * acceptance_probability_rate;prob=poisson_acceptance(sample, accept, "
+    "acceptance_probability_rate)|-|lambda=v.quantize(lam, '0.0001');"
+    "acceptance_probability=v.quantize(prob, '0.0001');producer_risk_pct=v.quantize((1 - prob) "
+    "* 100)|Poisson approximation of lot acceptance at a true defect rate.",
+)
 
 
-@C("top_defects:i total_defects:i")
-def pareto_share(values: Values) -> dict[str, object]:
-    """Top defect share of all defects."""
-    top = Decimal(values.integer("top_defects"))
-    pareto_share_total = Decimal(values.positive_int("total_defects"))
-    return {
-        "top_share_pct": pct(top, pareto_share_total),
-        "remaining": int(pareto_share_total - top),
-    }
 
 
-@C("inspected:i defective:i z=1.96")
-def defect_rate_ci(values: Values) -> dict[str, object]:
-    """Wilson score interval for an observed defect proportion."""
-    inspected = values.integer("inspected")
-    defective = values.integer("defective")
-    if inspected <= 0 or defective > inspected:
-        raise out_of_range("defective must be within inspected")
-    z = float(values.decimal("z"))
-    p = defective / inspected
-    denom = 1 + z * z / inspected
-    centre = (p + z * z / (2 * inspected)) / denom
-    half = z * math.sqrt(p * (1 - p) / inspected + z * z / (4 * inspected**2)) / denom
-    return {
-        "rate_pct": v.quantize(Decimal(str(p * 100))),
-        "low_pct": v.quantize(Decimal(str(max(0.0, centre - half) * 100))),
-        "high_pct": v.quantize(Decimal(str(min(1.0, centre + half) * 100))),
-    }
 
 
-@C("mean std_dev lower_spec upper_spec")
-def process_capability(values: Values) -> CalcResult:
-    """Cp and cpk against spec limits."""
-    mean, sd = values.decimal("mean"), values.decimal("std_dev")
-    lower, upper = values.decimal("lower_spec"), values.decimal("upper_spec")
-    if sd <= 0 or upper <= lower:
-        raise out_of_range("std_dev positive and upper_spec above lower_spec")
-    cp = (upper - lower) / (6 * sd)
-    cpk = min(upper - mean, mean - lower) / (3 * sd)
-    return "capable" if cpk >= Decimal("1.33") else "marginal" if cpk >= 1 else "not_capable", {
-        "cp": v.quantize(cp, "0.0001"),
-        "cpk": v.quantize(cpk, "0.0001"),
-    }
 
 
-@C("gauge_std_dev total_std_dev tolerance")
-def gauge_rr(values: Values) -> CalcResult:
-    """Measurement variation as a share of tolerance and of study variation."""
-    gauge_sd = values.decimal("gauge_std_dev")
-    total_sd = values.decimal("total_std_dev")
-    tolerance = values.decimal("tolerance")
-    if total_sd <= 0 or tolerance <= 0:
-        raise out_of_range("total_std_dev and tolerance must be positive")
-    study = pct(gauge_sd, total_sd)
-    return "acceptable" if study < 10 else "marginal" if study <= 30 else "unacceptable", {
-        "pct_study_variation": study,
-        "pct_tolerance": pct(6 * gauge_sd, tolerance),
-    }
 
 
-@C("stage1_bp:bp stage2_bp:bp stage3_bp:bp")
-def rolled_yield(values: Values) -> dict[str, object]:
-    """Rolled throughput yield across stages given as basis-point yields."""
-    yields = [
-        Decimal(values.integer(name)) / 10_000 for name in ("stage1_bp", "stage2_bp", "stage3_bp")
-    ]
-    rolled = yields[0] * yields[1] * yields[2]
-    return {
-        "rolled_yield_pct": v.quantize(rolled * 100),
-        "defects_per_million": int(((1 - rolled) * 1_000_000).to_integral_value()),
-    }
+_QUALITY_ROWS_2 = model_rows("quality",
+    "pareto-share|top_defects:i total_defects:i|top:integer+dec:top_defects,"
+    "pareto_share_total:positive_int+dec:total_defects|-|-|top_share_pct=pct(top, "
+    "pareto_share_total);remaining=int(pareto_share_total - top)|Top defect share of all "
+    "defects..",
+    "gauge-rr|gauge_std_dev total_std_dev tolerance|gauge_sd:decimal:gauge_std_dev,"
+    "total_sd:decimal:total_std_dev,tolerance:decimal:tolerance|!2:out_of_range:total_std_dev "
+    "and tolerance must be positive::total_sd <= 0 or tolerance <= 0;study=pct(gauge_sd, "
+    "total_sd)|='acceptable' if study < 10 else 'marginal' if study <= 30 else 'unacceptable'|"
+    "pct_study_variation=study;pct_tolerance=pct(6 * gauge_sd, tolerance)|Measurement "
+    "variation as a share of tolerance and of study variation..",
+)
 
-
-@C("defects:i opportunities:i")
-def sigma_level(values: Values) -> dict[str, object]:
-    """Dpmo and sigma level."""
-    defects = values.integer("defects")
-    opportunities = values.integer("opportunities")
-    if opportunities <= 0 or defects > opportunities:
-        raise out_of_range("defects must be within opportunities")
-    dpmo = defects * 1_000_000 / opportunities
-    yield_rate = 1 - defects / opportunities
-    sigma = NormalDist().inv_cdf(min(max(yield_rate, 1e-9), 1 - 1e-9)) + 1.5
-    return {"dpmo": int(dpmo), "sigma_level": v.quantize(Decimal(str(sigma)))}
-
-
-QUALITY_CALCS: tuple[Calc, ...] = (
-    C.calcs
+QUALITY_CALCS = (
+    calcs_from(__name__) + _QUALITY_ROWS_1 + _QUALITY_ROWS_2
     + QUALITY_COST_CALCS
     + QUALITY_STATS_CALCS
     + SWITCHING_CALCS
@@ -222,6 +180,7 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + FABRIC_SURFACE_CALCS
     + WORKPLACE_MODEL_CALCS
     + SAFETY_MODEL_CALCS
+    + SAFETY_DEPTH_CALCS
     + FIELD_SAFETY_CALCS
     + LAB_MODEL_CALCS
     + FASTNESS_MODEL_CALCS
@@ -230,4 +189,10 @@ QUALITY_CALCS: tuple[Calc, ...] = (
     + METROLOGY_MODEL_CALCS
     + ERGONOMICS_MODEL_CALCS
     + CYCLING_ERGONOMICS_CALCS
+    + HIVIS_MODELS_CALCS
+    + LAB_ASSURANCE_CALCS
+    + CHEMICAL_SCREEN_CALCS
+    + PHYSICAL_LAB_CALCS
+    + GARMENT_PERFORMANCE_CALCS
+    + COMPLIANCE_OPERATION_CALCS
 )

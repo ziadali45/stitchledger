@@ -7,7 +7,7 @@ live in :mod:`stitchledger.spec_types`. Parsing never generates DDL.
 
 from __future__ import annotations
 
-from stitchledger.spec_types import ROLE_PERMISSIONS, Entity
+from stitchledger.spec_types import CREATE_VALIDATORS, PERMISSIONS, UPDATE_VALIDATORS, Entity
 
 
 def _table_for(name: str) -> str:
@@ -41,6 +41,7 @@ def _parse_entity(declared: str) -> Entity:
     transitions are ``source>target,target`` tokens naming every
     status (terminal states as ``source>``) and options are
     ``key=value`` tokens: ``table=``, ``create=<permission>``,
+    ``read=<permission>`` (default derived from ``create=``),
     ``status=none|<field>``, ``created=no``, ``guarded=<fields>``
     and ``guarded_to=<statuses>`` (comma-separated). Trailing empty
     sections are omitted; defaults are the Entity defaults.
@@ -59,7 +60,8 @@ def _parse_entity(declared: str) -> Entity:
             if not separator or key in options:
                 raise ValueError(f"entity {name}: bad option token {token!r}")
             options[key] = value
-    unknown = set(options) - {"table", "create", "status", "created", "guarded", "guarded_to"}
+    unknown = set(options) - {"table", "create", "read", "money", "status", "created", "guarded",
+                              "guarded_to", "validators", "create_validators"}
     if unknown:
         raise ValueError(f"entity {name}: unknown options {sorted(unknown)}")
     status_field = options.get("status", "status")
@@ -70,17 +72,36 @@ def _parse_entity(declared: str) -> Entity:
         transitions=transitions,
         status_field="" if status_field == "none" else status_field,
         create_permission=options.get("create", "write"),
+        read_permission=options.get("read", ""),
+        buyer_money=options.get("money", "factory") == "buyer",
         has_created_at=options.get("created", "yes") != "no",
         guarded_fields=tuple(options.get("guarded", "").split(",")) if "guarded" in options else (),
         guarded_transitions=(
             tuple(options.get("guarded_to", "").split(",")) if "guarded_to" in options else ()
         ),
+        update_validators=(
+            tuple(options.get("validators", "").split(",")) if "validators" in options else ()
+        ),
+        create_validators=(
+            tuple(options.get("create_validators", "").split(","))
+            if "create_validators" in options else ()
+        ),
     )
-    permissions = set().union(*ROLE_PERMISSIONS.values())
-    if entity.create_permission not in permissions:
-        raise ValueError(f"entity {name}: unknown create permission {entity.create_permission!r}")
+    for label, permission in (
+        ("create", entity.create_permission), ("read", entity.read_permission)
+    ):
+        if permission not in PERMISSIONS:
+            raise ValueError(f"entity {name}: unknown {label} permission {permission!r}")
+    if options.get("money", "factory") not in ("buyer", "factory"):
+        raise ValueError(f"entity {name}: money must be buyer or factory")
     if options.get("created", "yes") not in ("yes", "no"):
         raise ValueError(f"entity {name}: created must be yes or no")
+    bad_validators = [item for item in entity.update_validators if item not in UPDATE_VALIDATORS]
+    if bad_validators:
+        raise ValueError(f"entity {name}: unknown update validators {bad_validators}")
+    bad_create = [item for item in entity.create_validators if item not in CREATE_VALIDATORS]
+    if bad_create:
+        raise ValueError(f"entity {name}: unknown create validators {bad_create}")
     missing = [item for item in entity.guarded_fields if entity.field(item) is None]
     if missing:
         raise ValueError(f"entity {name}: guarded fields not declared: {missing}")

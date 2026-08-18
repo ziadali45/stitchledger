@@ -8,252 +8,218 @@ bonded-warehouse duty deferral and the cash trapped in VAT timing.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from stitchledger.engine import model_rows
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped
-from stitchledger.errors import out_of_range
+TRADE_FINANCE_MODEL_CALCS = model_rows("finance",
+    "supply-chain-finance-cost|invoice_value:m annual_rate_bp:bp days_early:i|"
+    "invoice_cents:positive_int:invoice_value,annual_rate:bp_frac:annual_rate_bp,"
+    "days_early:positive_int:days_early|discount=Decimal(invoice_cents) * annual_rate * "
+    "days_early / 365|finance_expensive finance_cheap annual_rate > Decimal('0.12')|"
+    "discount_cents=ceil(discount);supplier_receives_cents=invoice_cents - ceil(discount);"
+    "effective_annual_pct=v.quantize(annual_rate * 100)|Cost of paying a supplier early "
+    "through supply-chain finance.~The bank pays the supplier now and the buyer settles later, "
+    "the discount for the days early is the price of the supplier's cash flow, compared "
+    "against the buyer's own cost of capital.",
+    "tariff-preference-margin|fob_value:m standard_duty_bp:bp preference_duty_bp:bp "
+    "compliance_cost:m|fob_cents:positive_int:fob_value,standard_duty:bp_frac:standard_duty_bp,"
+    "preference_duty:bp_frac:preference_duty_bp,compliance_cents:integer:compliance_cost|"
+    "duty_saved=Decimal(fob_cents) * (standard_duty - preference_duty);net_saved=duty_saved - "
+    "compliance_cents|preference_pays ship_standard_duty net_saved > 0|"
+    "duty_saved_cents=ceil(duty_saved);net_saved_cents=ceil(net_saved);"
+    "preference_duty_cents=ceil(Decimal(fob_cents) * preference_duty)|Duty saved by a tariff "
+    "preference net of compliance cost.~Preferential origin saves duty only if the saving "
+    "exceeds the cost of proving origin, net margin per shipment is the decision to claim the "
+    "preference or ship under standard duty.",
+    "bonded-warehouse-saving|goods_value:m duty_bp:bp storage_days:i capital_rate_bp:bp|"
+    "goods_cents:positive_int:goods_value,duty_rate:bp_frac:duty_bp,"
+    "storage_days:positive_int:storage_days,capital_rate:bp_frac:capital_rate_bp|"
+    "duty_cents=Decimal(goods_cents) * duty_rate;saving=duty_cents * capital_rate * "
+    "storage_days / 365|bond_pays bond_marginal saving > duty_cents / 100|"
+    "duty_deferred_cents=ceil(duty_cents);capital_saving_cents=ceil(saving);"
+    "saving_per_day_cents=v.quantize(saving / storage_days)|Duty deferral saving from holding "
+    "goods in a bonded warehouse.~Duty is paid when goods leave bond, not when they arrive, "
+    "the capital saved over the storage days is the warehouse rent the deferral can afford "
+    "before it stops paying.",
+    "vat-recovery-timing|vat_paid:m recovery_days:i capital_rate_bp:bp|"
+    "vat_cents:positive_int:vat_paid,recovery_days:positive_int:recovery_days,"
+    "capital_rate:bp_frac:capital_rate_bp|timing_cost=Decimal(vat_cents) * capital_rate * "
+    "recovery_days / 365|vat_cash_trap vat_recovers recovery_days > 90|"
+    "timing_cost_cents=ceil(timing_cost);vat_trapped_cents=vat_cents;"
+    "cost_per_day_cents=v.quantize(timing_cost / recovery_days)|Cash cost of VAT paid now and "
+    "recovered after stated days.~Input VAT is cash out long before the refund lands, the "
+    "capital cost over the recovery lag is a real margin line on export orders priced as if "
+    "tax were neutral.",
+    "transfer-pricing-margin|transfer_price:m market_price:m units:i tolerance_bp:bp=500|"
+    "transfer_cents:positive_int:transfer_price,market_cents:positive_int:market_price,"
+    "unit_count:positive_int:units,tolerance:bp_frac:tolerance_bp|"
+    "deviation=Decimal(transfer_cents - market_cents) / market_cents|adjustment_risk "
+    "arms_length abs(deviation) > tolerance|deviation_pct=v.quantize(deviation * 100);"
+    "exposure_cents=abs(transfer_cents - market_cents) * unit_count;"
+    "deviation_per_unit_cents=transfer_cents - market_cents|Transfer price deviation from the "
+    "arm's-length market price.~Related-party prices must sit near the market price tax "
+    "authorities accept, deviation beyond tolerance across the units shipped is the adjustment "
+    "exposure stated in cents.",
+    "tooling-amortisation|tooling_cost:m garments:i margin_per_garment:m|"
+    "tooling_cents:positive_int:tooling_cost,garment_count:positive_int:garments,"
+    "margin_cents:positive_int:margin_per_garment|per_garment=Decimal(tooling_cents) / "
+    "garment_count|tooling_unrecovered tooling_carried per_garment > margin_cents|"
+    "tooling_cents_per_garment=v.quantize(per_garment);"
+    "garments_to_recover=ceil(Decimal(tooling_cents) / margin_cents);"
+    "margin_after_tooling_cents=v.quantize(Decimal(margin_cents) - per_garment)|Tooling cost "
+    "per garment and garments to recover it.~Moulds, dies and print screens are paid before "
+    "the first piece, amortised cost per garment against margin states whether the order "
+    "volume carries its tooling or the buyer must fund it.",
+    "outlet-clearance-recovery|stock_value:m clearance_bp:bp holding_cost:m|"
+    "stock_cents:positive_int:stock_value,clearance_share:bp_frac:clearance_bp,"
+    "holding_cents:integer:holding_cost|recovered=Decimal(stock_cents) * clearance_share|"
+    "clear_now recovery_thin recovered > holding_cents|recovered_cents=ceil(recovered);"
+    "net_recovery_cents=ceil(recovered) - holding_cents;written_off_cents=stock_cents - "
+    "ceil(recovered)|Cash recovered clearing dead stock through an outlet channel.~Dead stock "
+    "recovers a share of its value at clearance prices, net of holding cost already spent, "
+    "recovery states whether clearing now beats another season in the warehouse.",
+    "sample-cost-sharing|sample_cost:m buyer_share_bp:bp samples:i|"
+    "sample_cents:positive_int:sample_cost,buyer_share:bp_frac:buyer_share_bp,"
+    "sample_count:positive_int:samples|buyer_pays=Decimal(sample_cents) * buyer_share|"
+    "buyer_shares factory_funds_samples buyer_share > 0|buyer_share_cents=ceil(buyer_pays);"
+    "factory_share_cents=sample_cents - ceil(buyer_pays);"
+    "factory_cost_per_sample_cents=v.quantize(Decimal(sample_cents - ceil(buyer_pays)) / "
+    "sample_count)|Sample cost split between factory and buyer at stated share.~Buyers share "
+    "sample costs on committed programmes and not on speculative ones, the factory share per "
+    "sample is the development cost the order margin must absorb.",
+    "chargeback-appeal-value|chargeback:m appeal_cost:m success_bp:bp|"
+    "chargeback_cents:positive_int:chargeback,appeal_cents:integer:appeal_cost,"
+    "success_share:bp_frac:success_bp|expected=Decimal(chargeback_cents) * success_share|"
+    "appeal_worthwhile absorb_chargeback expected > appeal_cents|"
+    "expected_recovery_cents=ceil(expected);expected_net_cents=ceil(expected) - appeal_cents;"
+    "break_even_success_bp=v.quantize(Decimal(appeal_cents) * 10000 / chargeback_cents, '1')|"
+    "Expected value of appealing a buyer chargeback.~Appealing costs staff time and evidence "
+    "gathering, expected recovery at the stated success rate against appeal cost states "
+    "whether the deduction is worth contesting or absorbing.",
+    "credit-note-ageing-cost|credit_note:m age_days:i capital_rate_bp:bp|"
+    "note_cents:positive_int:credit_note,age_days:positive_int:age_days,"
+    "capital_rate:bp_frac:capital_rate_bp|ageing_cost=Decimal(note_cents) * capital_rate * "
+    "age_days / 365|note_stale note_current age_days > 90|ageing_cost_cents=ceil(ageing_cost);"
+    "cost_per_day_cents=v.quantize(ageing_cost / age_days);note_value_cents=note_cents|Capital "
+    "cost of a credit note ageing before it is used.~A credit note is cash owed back to the "
+    "buyer, ageing it ties up the same capital as a late invoice, priced here per day so "
+    "settlement timing is a stated decision.",
+    "royalty-advance-recoupment|advance:m royalty_bp:bp sales_value:m|"
+    "advance_cents:positive_int:advance,royalty_rate:bp_frac:royalty_bp,"
+    "sales_cents:integer:sales_value|!2:out_of_range:royalty_bp must be "
+    "positive:royalty_bp:royalty_rate <= 0;earned=Decimal(sales_cents) * royalty_rate|"
+    "advance_recouped advance_outstanding earned >= advance_cents|"
+    "royalty_earned_cents=ceil(earned);sales_to_recoup_cents=ceil(Decimal(advance_cents) / "
+    "royalty_rate);unrecouped_cents=max(advance_cents - ceil(earned), 0)|Royalty advance "
+    "recouped from sales at the stated royalty rate.~A licence advance is earned back royalty "
+    "by royalty, sales needed to recoup against actual sales state whether the licence is an "
+    "asset or a sunk cost at season end.",
+    "fx-hedge-coverage|exposure:m hedged:m hedge_cost_bp:bp|"
+    "exposure_cents:positive_int:exposure,hedged_cents:integer:hedged,"
+    "hedge_cost_rate:bp_frac:hedge_cost_bp|!2:out_of_range:hedged cannot exceed the "
+    "exposure:hedged:hedged_cents > exposure_cents;coverage=Decimal(hedged_cents) / "
+    "exposure_cents|fully_hedged exposure_open coverage >= Decimal('0.9')|"
+    "coverage_pct=v.quantize(coverage * 100);unhedged_cents=exposure_cents - hedged_cents;"
+    "hedge_cost_cents=ceil(Decimal(hedged_cents) * hedge_cost_rate)|Currency exposure covered "
+    "by hedging and the cost of cover.~Orders priced in foreign currency carry exchange risk "
+    "until payment, hedged share and hedge cost state how much margin is insured and how much "
+    "still moves with the rate.",
+)
 
-C = grouped("finance")
-
-
-@C("invoice_value:m annual_rate_bp:bp days_early:i")
-def supply_chain_finance_cost(values: Values) -> CalcResult:
-    """Cost of paying a supplier early through supply-chain finance.
-
-    The bank pays the supplier now and the buyer settles later; the
-    discount for the days early is the price of the supplier's cash
-    flow, compared against the buyer's own cost of capital.
-    """
-    invoice_cents = values.positive_int("invoice_value")
-    annual_rate = values.bp_frac("annual_rate_bp")
-    days_early = values.positive_int("days_early")
-    discount = Decimal(invoice_cents) * annual_rate * days_early / 365
-    return "finance_expensive" if annual_rate > Decimal("0.12") else "finance_cheap", {
-        "discount_cents": ceil(discount),
-        "supplier_receives_cents": invoice_cents - ceil(discount),
-        "effective_annual_pct": v.quantize(annual_rate * 100),
-    }
-
-
-@C("fob_value:m standard_duty_bp:bp preference_duty_bp:bp compliance_cost:m")
-def tariff_preference_margin(values: Values) -> CalcResult:
-    """Duty saved by a tariff preference net of compliance cost.
-
-    Preferential origin saves duty only if the saving exceeds the
-    cost of proving origin; net margin per shipment is the decision
-    to claim the preference or ship under standard duty.
-    """
-    fob_cents = values.positive_int("fob_value")
-    standard_duty = values.bp_frac("standard_duty_bp")
-    preference_duty = values.bp_frac("preference_duty_bp")
-    compliance_cents = values.integer("compliance_cost")
-    duty_saved = Decimal(fob_cents) * (standard_duty - preference_duty)
-    net_saved = duty_saved - compliance_cents
-    return "preference_pays" if net_saved > 0 else "ship_standard_duty", {
-        "duty_saved_cents": ceil(duty_saved),
-        "net_saved_cents": ceil(net_saved),
-        "preference_duty_cents": ceil(Decimal(fob_cents) * preference_duty),
-    }
-
-
-@C("goods_value:m duty_bp:bp storage_days:i capital_rate_bp:bp")
-def bonded_warehouse_saving(values: Values) -> CalcResult:
-    """Duty deferral saving from holding goods in a bonded warehouse.
-
-    Duty is paid when goods leave bond, not when they arrive; the
-    capital saved over the storage days is the warehouse rent the
-    deferral can afford before it stops paying.
-    """
-    goods_cents = values.positive_int("goods_value")
-    duty_rate = values.bp_frac("duty_bp")
-    storage_days = values.positive_int("storage_days")
-    capital_rate = values.bp_frac("capital_rate_bp")
-    duty_cents = Decimal(goods_cents) * duty_rate
-    saving = duty_cents * capital_rate * storage_days / 365
-    return "bond_pays" if saving > duty_cents / 100 else "bond_marginal", {
-        "duty_deferred_cents": ceil(duty_cents),
-        "capital_saving_cents": ceil(saving),
-        "saving_per_day_cents": v.quantize(saving / storage_days),
-    }
-
-
-@C("vat_paid:m recovery_days:i capital_rate_bp:bp")
-def vat_recovery_timing(values: Values) -> CalcResult:
-    """Cash cost of VAT paid now and recovered after stated days.
-
-    Input VAT is cash out long before the refund lands; the capital
-    cost over the recovery lag is a real margin line on export
-    orders priced as if tax were neutral.
-    """
-    vat_cents = values.positive_int("vat_paid")
-    recovery_days = values.positive_int("recovery_days")
-    capital_rate = values.bp_frac("capital_rate_bp")
-    timing_cost = Decimal(vat_cents) * capital_rate * recovery_days / 365
-    return "vat_cash_trap" if recovery_days > 90 else "vat_recovers", {
-        "timing_cost_cents": ceil(timing_cost),
-        "vat_trapped_cents": vat_cents,
-        "cost_per_day_cents": v.quantize(timing_cost / recovery_days),
-    }
-
-
-@C("transfer_price:m market_price:m units:i tolerance_bp:bp=500")
-def transfer_pricing_margin(values: Values) -> CalcResult:
-    """Transfer price deviation from the arm's-length market price.
-
-    Related-party prices must sit near the market price tax
-    authorities accept; deviation beyond tolerance across the units
-    shipped is the adjustment exposure stated in cents.
-    """
-    transfer_cents = values.positive_int("transfer_price")
-    market_cents = values.positive_int("market_price")
-    unit_count = values.positive_int("units")
-    tolerance = values.bp_frac("tolerance_bp")
-    deviation = Decimal(transfer_cents - market_cents) / market_cents
-    return "adjustment_risk" if abs(deviation) > tolerance else "arms_length", {
-        "deviation_pct": v.quantize(deviation * 100),
-        "exposure_cents": abs(transfer_cents - market_cents) * unit_count,
-        "deviation_per_unit_cents": transfer_cents - market_cents,
-    }
-
-
-@C("tooling_cost:m garments:i margin_per_garment:m")
-def tooling_amortisation(values: Values) -> CalcResult:
-    """Tooling cost per garment and garments to recover it.
-
-    Moulds, dies and print screens are paid before the first piece;
-    amortised cost per garment against margin states whether the
-    order volume carries its tooling or the buyer must fund it.
-    """
-    tooling_cents = values.positive_int("tooling_cost")
-    garment_count = values.positive_int("garments")
-    margin_cents = values.positive_int("margin_per_garment")
-    per_garment = Decimal(tooling_cents) / garment_count
-    return "tooling_unrecovered" if per_garment > margin_cents else "tooling_carried", {
-        "tooling_cents_per_garment": v.quantize(per_garment),
-        "garments_to_recover": ceil(Decimal(tooling_cents) / margin_cents),
-        "margin_after_tooling_cents": v.quantize(Decimal(margin_cents) - per_garment),
-    }
-
-
-@C("stock_value:m clearance_bp:bp holding_cost:m")
-def outlet_clearance_recovery(values: Values) -> CalcResult:
-    """Cash recovered clearing dead stock through an outlet channel.
-
-    Dead stock recovers a share of its value at clearance prices;
-    net of holding cost already spent, recovery states whether
-    clearing now beats another season in the warehouse.
-    """
-    stock_cents = values.positive_int("stock_value")
-    clearance_share = values.bp_frac("clearance_bp")
-    holding_cents = values.integer("holding_cost")
-    recovered = Decimal(stock_cents) * clearance_share
-    return "clear_now" if recovered > holding_cents else "recovery_thin", {
-        "recovered_cents": ceil(recovered),
-        "net_recovery_cents": ceil(recovered) - holding_cents,
-        "written_off_cents": stock_cents - ceil(recovered),
-    }
-
-
-@C("advance:m royalty_bp:bp sales_value:m")
-def royalty_advance_recoupment(values: Values) -> CalcResult:
-    """Royalty advance recouped from sales at the stated royalty rate.
-
-    A licence advance is earned back royalty by royalty; sales
-    needed to recoup against actual sales state whether the licence
-    is an asset or a sunk cost at season end.
-    """
-    advance_cents = values.positive_int("advance")
-    royalty_rate = values.bp_frac("royalty_bp")
-    sales_cents = values.integer("sales_value")
-    if royalty_rate <= 0:
-        raise out_of_range("royalty_bp must be positive", field="royalty_bp")
-    earned = Decimal(sales_cents) * royalty_rate
-    return "advance_recouped" if earned >= advance_cents else "advance_outstanding", {
-        "royalty_earned_cents": ceil(earned),
-        "sales_to_recoup_cents": ceil(Decimal(advance_cents) / royalty_rate),
-        "unrecouped_cents": max(advance_cents - ceil(earned), 0),
-    }
-
-
-@C("sample_cost:m buyer_share_bp:bp samples:i")
-def sample_cost_sharing(values: Values) -> CalcResult:
-    """Sample cost split between factory and buyer at stated share.
-
-    Buyers share sample costs on committed programmes and not on
-    speculative ones; the factory share per sample is the
-    development cost the order margin must absorb.
-    """
-    sample_cents = values.positive_int("sample_cost")
-    buyer_share = values.bp_frac("buyer_share_bp")
-    sample_count = values.positive_int("samples")
-    buyer_pays = Decimal(sample_cents) * buyer_share
-    return "buyer_shares" if buyer_share > 0 else "factory_funds_samples", {
-        "buyer_share_cents": ceil(buyer_pays),
-        "factory_share_cents": sample_cents - ceil(buyer_pays),
-        "factory_cost_per_sample_cents": v.quantize(
-            Decimal(sample_cents - ceil(buyer_pays)) / sample_count
-        ),
-    }
-
-
-@C("chargeback:m appeal_cost:m success_bp:bp")
-def chargeback_appeal_value(values: Values) -> CalcResult:
-    """Expected value of appealing a buyer chargeback.
-
-    Appealing costs staff time and evidence gathering; expected
-    recovery at the stated success rate against appeal cost states
-    whether the deduction is worth contesting or absorbing.
-    """
-    chargeback_cents = values.positive_int("chargeback")
-    appeal_cents = values.integer("appeal_cost")
-    success_share = values.bp_frac("success_bp")
-    expected = Decimal(chargeback_cents) * success_share
-    return "appeal_worthwhile" if expected > appeal_cents else "absorb_chargeback", {
-        "expected_recovery_cents": ceil(expected),
-        "expected_net_cents": ceil(expected) - appeal_cents,
-        "break_even_success_bp": v.quantize(Decimal(appeal_cents) * 10_000 / chargeback_cents, "1"),
-    }
-
-
-@C("credit_note:m age_days:i capital_rate_bp:bp")
-def credit_note_ageing_cost(values: Values) -> CalcResult:
-    """Capital cost of a credit note ageing before it is used.
-
-    A credit note is cash owed back to the buyer; ageing it ties
-    up the same capital as a late invoice, priced here per day so
-    settlement timing is a stated decision.
-    """
-    note_cents = values.positive_int("credit_note")
-    age_days = values.positive_int("age_days")
-    capital_rate = values.bp_frac("capital_rate_bp")
-    ageing_cost = Decimal(note_cents) * capital_rate * age_days / 365
-    return "note_stale" if age_days > 90 else "note_current", {
-        "ageing_cost_cents": ceil(ageing_cost),
-        "cost_per_day_cents": v.quantize(ageing_cost / age_days),
-        "note_value_cents": note_cents,
-    }
-
-
-@C("exposure:m hedged:m hedge_cost_bp:bp")
-def fx_hedge_coverage(values: Values) -> CalcResult:
-    """Currency exposure covered by hedging and the cost of cover.
-
-    Orders priced in foreign currency carry exchange risk until
-    payment; hedged share and hedge cost state how much margin is
-    insured and how much still moves with the rate.
-    """
-    exposure_cents = values.positive_int("exposure")
-    hedged_cents = values.integer("hedged")
-    hedge_cost_rate = values.bp_frac("hedge_cost_bp")
-    if hedged_cents > exposure_cents:
-        raise out_of_range("hedged cannot exceed the exposure", field="hedged")
-    coverage = Decimal(hedged_cents) / exposure_cents
-    return "fully_hedged" if coverage >= Decimal("0.9") else "exposure_open", {
-        "coverage_pct": v.quantize(coverage * 100),
-        "unhedged_cents": exposure_cents - hedged_cents,
-        "hedge_cost_cents": ceil(Decimal(hedged_cents) * hedge_cost_rate),
-    }
-
-
-TRADE_FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+TAX_MODEL_CALCS = model_rows("finance",
+    "loan-interest-total|loan:m rate_bp:bp years:i|"
+    "loan_cents:positive_int:loan,rate_share:bp_frac:rate_bp,year_count:positive_int:years|"
+    "interest_cents=ceil(Decimal(loan_cents) * rate_share * year_count);"
+    "total_cents=loan_cents + interest_cents|"
+    "interest_heavy interest_standard interest_cents > loan_cents // 2|"
+    "interest_cents=interest_cents;total_repayment_cents=total_cents;"
+    "monthly_cents=ceil(Decimal(total_cents) / (year_count * 12))|"
+    "Simple loan interest total and monthly payment estimate.",
+    "vat-recovery-lag-cost|vat_cents:i recovery_days:i cost_of_capital_bp:bp|"
+    "vat_cents:positive_int:vat_cents,lag_days:positive_int:recovery_days,"
+    "capital_share:bp_frac:cost_of_capital_bp|cost_cents=ceil(Decimal(vat_cents) * "
+    "capital_share * lag_days / 365)|lag_dear lag_standard lag_days > 90|"
+    "financing_cost_cents=cost_cents;vat_cents=vat_cents;recovery_days=lag_days|Financing cost "
+    "of VAT recovered after a stated lag.~Input VAT paid now and recovered later is a loan to "
+    "the state, lag days at cost of capital states its price, which belongs in export pricing "
+    "beside fabric and labour.",
+    "duty-by-origin-share|import_value:m duty_bp:bp origin_share_bp:bp|"
+    "import_cents:positive_int:import_value,duty_share:bp_frac:duty_bp,"
+    "origin_share:bp_frac:origin_share_bp|dutiable=Decimal(import_cents) * (1 - origin_share)|"
+    "duty_heavy duty_light origin_share < Decimal('0.5')|duty_cents=ceil(dutiable * "
+    "duty_share);dutiable_cents=ceil(dutiable);origin_share_pct=v.quantize(origin_share * 100)|"
+    "Duty payable on the non-originating share of import value.~Preference covers originating "
+    "content only, duty on the remainder states what rules-of-origin failure costs on the same "
+    "shipment, before the certificate is argued over.",
+    "reducing-balance-depreciation|book_value:m rate_bp:bp years:i|"
+    "book_cents:positive_int:book_value,rate_share:bp_frac:rate_bp,"
+    "year_count:positive_int:years|remaining=Decimal(book_cents) * (1 - rate_share) ** "
+    "year_count|rate_steep rate_standard rate_share > Decimal('0.25')|"
+    "remaining_cents=ceil(remaining);first_year_charge_cents=ceil(Decimal(book_cents) * "
+    "rate_share);total_charge_cents=book_cents - ceil(remaining)|Reducing-balance book value "
+    "after stated years at a rate.~Book value compounded down at the stated rate states the "
+    "carrying amount a lender or buyer sees, charge in year one beside it shows front-loading "
+    "against straight line.",
+    "bad-debt-provision-cover|receivables:m provision_bp:bp overdue:m|"
+    "receivables_cents:positive_int:receivables,provision_share:bp_frac:provision_bp,"
+    "overdue_cents:nonnegative_int:overdue|provision_cents=ceil(Decimal(receivables_cents) * "
+    "provision_share)|provision_thin provision_covered provision_cents < overdue_cents|"
+    "provision_cents=provision_cents;overdue_cents=overdue_cents;"
+    "cover_pct_of_overdue=v.quantize(Decimal(provision_cents) * 100 / overdue_cents if "
+    "overdue_cents else Decimal(100))|Bad-debt provision against receivables and overdue "
+    "balance.~Provision share of receivables stated beside overdue amount shows whether cover "
+    "matches the risk actually sitting in the ledger or merely the policy percentage.",
+    "royalty-withholding-cost|royalty:m withholding_bp:bp|royalty_cents:positive_int:royalty,"
+    "withholding_share:bp_frac:withholding_bp|tax_cents=ceil(Decimal(royalty_cents) * "
+    "withholding_share)|withholding_heavy withholding_standard withholding_share > "
+    "Decimal('0.15')|tax_cents=tax_cents;net_cents=royalty_cents - tax_cents;"
+    "gross_cents=royalty_cents|Withholding tax cost on a royalty payment at a stated "
+    "rate.~Royalty grossed by withholding is the true licence cost, net to licensor beside tax "
+    "withheld states what treaty relief would save on the same contract.",
+    "corporation-tax-estimate|profit:m tax_rate_bp:bp losses_carried:m|"
+    "profit_cents:positive_int:profit,tax_share:bp_frac:tax_rate_bp,"
+    "losses_cents:nonnegative_int:losses_carried|taxable_cents=max(profit_cents - losses_cents,"
+    " 0);tax_cents=ceil(Decimal(taxable_cents) * tax_share)|tax_sheltered tax_due "
+    "taxable_cents == 0|taxable_cents=taxable_cents;tax_cents=tax_cents;"
+    "effective_rate_pct=v.quantize(Decimal(tax_cents) * 100 / profit_cents)|Corporation tax "
+    "estimate after losses carried forward.~Profit sheltered by carried losses is taxable "
+    "profit, tax at stated rate beside effective rate states what loss relief is worth this "
+    "year, in exact cents.",
+    "employer-payroll-burden|wages:m employer_rate_bp:bp|wages_cents:positive_int:wages,"
+    "burden_share:bp_frac:employer_rate_bp|burden_cents=ceil(Decimal(wages_cents) * "
+    "burden_share)|burden_heavy burden_standard burden_share > Decimal('0.25')|"
+    "burden_cents=burden_cents;total_cost_cents=wages_cents + burden_cents;"
+    "multiplier=v.quantize(Decimal(1) + burden_share, '0.0001')|Employer payroll burden on a "
+    "wage bill at a stated rate.~Social contributions on wages are labour cost beyond the "
+    "payslip, burden beside total cost states the multiplier costing must apply to every "
+    "sewing minute.",
+    "inventory-write-down|inventory:m write_down_bp:bp|inventory_cents:positive_int:inventory,"
+    "write_share:bp_frac:write_down_bp|write_cents=ceil(Decimal(inventory_cents) * "
+    "write_share)|write_down_deep write_down_standard write_share > Decimal('0.2')|"
+    "write_down_cents=write_cents;carrying_cents=inventory_cents - write_cents;"
+    "write_down_pct=v.quantize(write_share * 100)|Inventory write-down amount and carrying "
+    "value after it.~Obsolete fabric and trims written down by stated share states the profit "
+    "charge and the honest stock value a lender should see against the warehouse.",
+    "capital-grant-net-cost|capex:m grant_bp:bp|capex_cents:positive_int:capex,"
+    "grant_share:bp_frac:grant_bp|grant_cents=ceil(Decimal(capex_cents) * grant_share)|"
+    "grant_generous grant_standard grant_share > Decimal('0.3')|grant_cents=grant_cents;"
+    "net_cost_cents=capex_cents - grant_cents;grant_pct=v.quantize(grant_share * 100)|Net "
+    "capital cost after a percentage grant on equipment.~Grant share of capex stated beside "
+    "net cost is the cash the factory actually commits, depreciable base note keeps grant "
+    "accounting from inflating the asset.",
+    "audit-cost-per-finding|audit_fee:m findings:i|fee_cents:positive_int:audit_fee,"
+    "finding_count:positive_int:findings|per_finding=ceil(Decimal(fee_cents) / finding_count)|"
+    "audit_dear audit_standard per_finding > 50000|cents_per_finding=per_finding;"
+    "fee_cents=fee_cents;findings=finding_count|Audit fee per finding and per production day "
+    "equivalent.~Compliance audit cost divided by findings states whether audits buy "
+    "improvement or paperwork, fee beside findings keeps the conversation on closure, not "
+    "ceremony.",
+    "straight-line-depreciation|asset_cost:m life_years:i residual:m|"
+    "cost_cents:positive_int:asset_cost,life_years:positive_int:life_years,"
+    "residual_cents:nonnegative_int:residual|!2:out_of_range:residual cannot exceed "
+    "asset_cost:residual:residual_cents > cost_cents;annual_cents=ceil(Decimal(cost_cents - "
+    "residual_cents) / life_years)|life_short life_standard life_years < 5|"
+    "annual_charge_cents=annual_cents;monthly_charge_cents=ceil(Decimal(annual_cents) / 12);"
+    "depreciable_cents=cost_cents - residual_cents|Straight-line depreciation per year and per "
+    "month.~Cost less residual over life is the annual charge, monthly figure states what each "
+    "production month must carry for the machine, beside maintenance and energy."
+)

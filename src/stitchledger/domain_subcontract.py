@@ -9,13 +9,11 @@ at the agreed rate. Closing requires every sent piece accounted for.
 
 from __future__ import annotations
 
-from datetime import date
-
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
-from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
+from stitchledger.boards import board_row
+from stitchledger.errors import bad_transition, refuse
+from stitchledger.records import fetch_record
+from stitchledger.render import Payload, verdict_payload
 from stitchledger.store import Session, row_int
 
 _OPEN = ("sent", "partially_received")
@@ -26,8 +24,7 @@ def _payable(order: dict[str, object]) -> int:
 
 
 def receive_subcontract(
-    session: Session, order_id: int, *, received: int, rejected: int = 0, actor: str
-) -> Payload:
+    session: Session, order_id: int, *, received: int, rejected: int = 0, actor: str) -> Payload:
     """Record a vendor delivery against a subcontract order.
 
     Received plus rejected can never exceed the quantity sent: an
@@ -37,9 +34,9 @@ def receive_subcontract(
     received_qty = v.require_range(v.parse_int(received, "received"), "received", 0, 10_000_000)
     rejected_qty = v.require_range(v.parse_int(rejected, "rejected"), "rejected", 0, 10_000_000)
     if received_qty + rejected_qty == 0:
-        raise refused("empty_receipt", "a receipt must account for at least one piece")
+        refuse("empty_receipt", "a receipt must account for at least one piece")
     with session.transaction():
-        order = get_record(session, entity("subcontract-order"), order_id)
+        order = fetch_record(session, "subcontract-order", order_id)
         if order["status"] not in _OPEN:
             raise bad_transition(
                 f"subcontract order is {order['status']}; receipts need an open order",
@@ -52,15 +49,13 @@ def receive_subcontract(
             + rejected_qty
         )
         if accounted > row_int(order, "quantity"):
-            raise refused(
-                "receipt_exceeds_sent",
+            refuse("receipt_exceeds_sent",
                 f"receipt would account {accounted} of {order['quantity']} sent",
                 quantity=order["quantity"],
                 accounted=accounted,
             )
         status = "received" if accounted == row_int(order, "quantity") else "partially_received"
-        session.update(
-            "subcontract_orders",
+        session.update("subcontract_orders",
             order_id,
             {
                 "received_qty": row_int(order, "received_qty") + received_qty,
@@ -70,87 +65,59 @@ def receive_subcontract(
             action="subcontract-order.receive",
             expect={"status": str(order["status"])},
         )
-        updated = get_record(session, entity("subcontract-order"), order_id)
+        updated = fetch_record(session, "subcontract-order", order_id)
     outstanding = (
         row_int(updated, "quantity")
         - row_int(updated, "received_qty")
         - row_int(updated, "rejected_qty")
     )
-    return {
+    return verdict_payload( status,
         **updated,
-        "outstanding_qty": outstanding,
-        "payable_cents": _payable(updated),
-        "reject_rate_pct": v.percent_text(
+        outstanding_qty=outstanding,
+        payable_cents=_payable(updated),
+        reject_rate_pct=v.percent_text(
             row_int(updated, "rejected_qty"),
             row_int(updated, "received_qty") + row_int(updated, "rejected_qty"),
         ),
-        "verdict": status,
-    }
+    )
 
 
 def close_subcontract(session: Session, order_id: int, *, actor: str) -> Payload:
     """Close a fully accounted subcontract order for payment."""
     with session.transaction():
-        order = get_record(session, entity("subcontract-order"), order_id)
+        order = fetch_record(session, "subcontract-order", order_id)
         accounted = row_int(order, "received_qty") + row_int(order, "rejected_qty")
         if order["status"] != "received" or accounted != row_int(order, "quantity"):
-            raise refused(
-                "subcontract_unaccounted",
+            refuse("subcontract_unaccounted",
                 f"{row_int(order, 'quantity') - accounted} pieces unaccounted on {order['code']}",
                 unaccounted=row_int(order, "quantity") - accounted,
                 status=order["status"],
             )
-        session.update(
-            "subcontract_orders",
-            order_id,
-            {"status": "closed"},
-            action="subcontract-order.close",
-            expect={"status": "received"},
+        session.transition("subcontract_orders", order_id, "closed",
+            action="subcontract-order.close", expect_status="received",
         )
-        closed = get_record(session, entity("subcontract-order"), order_id)
-    return {**closed, "payable_cents": _payable(closed), "verdict": "closed"}
+        closed = fetch_record(session, "subcontract-order", order_id)
+    return verdict_payload("closed", **closed, payable_cents=_payable(closed))
 
 
-def subcontract_board(session: Session, *, as_of: str) -> BoardResult:
-    """Open subcontract orders with outstanding pieces and payables."""
-    as_of_date = v.parse_date(as_of, "as_of")
-    subcontract_rows = session.fetchall(
-        "SELECT s.code, s.vendor, s.process, po.code AS po_code, s.quantity,"
-        " s.received_qty, s.rejected_qty, s.rate_cents_per_piece, s.due_date,"
-        " s.status FROM subcontract_orders s"
-        " JOIN purchase_orders po ON po.id = s.po_id"
-        " WHERE s.status IN ('sent','partially_received')"
-        " ORDER BY s.due_date, s.code"
-    )
-    board: list[Payload] = []
-    overdue: list[str] = []
-    for row in subcontract_rows:
-        outstanding = (
-            row_int(row, "quantity") - row_int(row, "received_qty") - row_int(row, "rejected_qty")
-        )
-        days_late = (as_of_date - date.fromisoformat(str(row["due_date"]))).days
-        if days_late > 0:
-            overdue.append(str(row["code"]))
-        board.append(
-            {
-                "code": row["code"],
-                "vendor": row["vendor"],
-                "process": row["process"],
-                "po_code": row["po_code"],
-                "quantity": row_int(row, "quantity"),
-                "received_qty": row_int(row, "received_qty"),
-                "rejected_qty": row_int(row, "rejected_qty"),
-                "outstanding_qty": outstanding,
-                "payable_cents": _payable(dict(row)),
-                "due_date": row["due_date"],
-                "days_late": max(days_late, 0),
-                "status": row["status"],
-            }
-        )
-    return ("overdue" if overdue else "on_track" if board else "none_open"), {
-        "as_of": as_of_date.isoformat(),
-        "open_orders": board,
-        "overdue": overdue,
-        "total_outstanding": sum(int(str(row["outstanding_qty"])) for row in board),
-        "total_payable_cents": sum(int(str(row["payable_cents"])) for row in board),
-    }
+
+subcontract_board = board_row(
+    "subcontract_board",
+    "SELECT s.code, s.vendor, s.process, po.code AS po_code, s.quantity,"
+    " s.received_qty, s.rejected_qty, s.rate_cents_per_piece, s.due_date,"
+    " s.status FROM subcontract_orders s"
+    " JOIN purchase_orders po ON po.id = s.po_id"
+    " WHERE s.status IN ('sent','partially_received')"
+    " ORDER BY s.due_date, s.code",
+    "code; vendor; process; po_code; quantity; received_qty; rejected_qty;"
+    " outstanding_qty=quantity - received_qty - rejected_qty;"
+    " payable_cents=received_qty * rate_cents_per_piece; due_date;"
+    " days_late=max(days_since(due_date), 0); status",
+    "'overdue' if any(e['days_late'] > 0 for e in entries)"
+    " else 'on_track' if entries else 'none_open'",
+    "overdue=[e['code'] for e in entries if e['days_late'] > 0];"
+    " total_outstanding=total('outstanding_qty');"
+    " total_payable_cents=total('payable_cents')",
+    doc="Open subcontract orders with outstanding pieces and payables.",
+)
+

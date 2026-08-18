@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal, calc_cases, calc_tables
+from tests.conftest import assert_calc_refusal, calc_cases, calc_rows
 
 from stitchledger.engine import run_calc
 
@@ -174,80 +174,175 @@ def test_interlining_fusing_yield_grosses_up_area() -> None:
     assert str(interlining_fusing_result["net_area_per_piece_m2"]) == "0.0500"
 
 
-SWIM_CASES = calc_tables(
-    (
-        "swim-elastic-recovery",
-        ("stretched_length_cm", "recovered_length_cm", "original_length_cm"),
-        [
-            (
-                ("15", "10.1", "10"),
-                {"growth_pct": "1.00", "recovery_pct": "98.00", "verdict": "elastic_recovered"},
-            ),
-            (("15", "10.5", "10"), {"growth_pct": "5.00", "verdict": "elastic_grown"}),
-        ],
-    ),
-    (
-        "swim-chlorine-resistance",
-        ("strength_before_n", "strength_after_n", "exposure_hours"),
-        [
-            (("200", "170", "100"), {"retained_pct": "85.00", "verdict": "chlorine_resistant"}),
-            (("200", "120", "100"), {"retained_pct": "60.00", "verdict": "chlorine_degraded"}),
-        ],
-    ),
-    (
-        "swim-upf-rating",
-        ("uv_transmittance_bp", "transmittance_variance_bp"),
-        [
-            (("200", None), {"upf": "50.0", "verdict": "upf_excellent"}),
-            (("500", "100"), {"upf": "16.7", "verdict": "upf_limited"}),
-        ],
-    ),
-    (
-        "swim-lining-consumption",
-        ("shell_area_m2", "lining_share_bp", "garments", "waste_bp"),
-        [
-            (
-                ("0.4", "10000", "1000", "500"),
-                {"order_lining_m2": "420.0", "verdict": "lining_full"},
-            ),
-            (
-                ("0.4", "5000", "1000", "0"),
-                {"order_lining_m2": "200.0", "verdict": "lining_partial"},
-            ),
-        ],
-    ),
-    (
-        "swim-cup-grading",
-        ("base_cup_volume_ml", "grade_step_ml", "sizes"),
-        [
-            (("300", "50", "6"), {"largest_ml": "550.0", "verdict": "cup_range_standard"}),
-            (("200", "60", "6"), {"largest_ml": "500.0", "verdict": "cup_range_wide"}),
-        ],
-    ),
-    (
-        "swim-strap-load",
-        ("body_mass_kg", "straps", "safety_factor"),
-        [
-            (("60", "2", "3"), {"load_per_strap_n": "294.3", "verdict": "strap_heavy_load"}),
-            (("40", "4", "2"), {"load_per_strap_n": "98.1", "verdict": "strap_standard"}),
-        ],
-    ),
-    (
-        "swim-print-placement",
-        ("panel_width_cm", "motif_width_cm", "repeats"),
-        [
-            (("40", "8", "4"), {"coverage_pct": "80.00", "verdict": "print_fits"}),
-            (("40", "8", "6"), {"margin_cm": "-8.0", "verdict": "print_overflows"}),
-        ],
-    ),
-    (
-        "swim-saltwater-fade",
-        ("colour_change_grade", "exposure_cycles", "required_grade"),
-        [
-            (("4.5", "20", "4"), {"grade_margin": "0.50", "verdict": "fade_held"}),
-            (("3.5", "20", "4"), {"grade_margin": "-0.50", "verdict": "fade_failed"}),
-        ],
-    ),
+SWIM_CASES = calc_rows(
+    "swim-elastic-recovery|stretched_length_cm,recovered_length_cm,original_length_cm",
+    "15;10.1;10|growth_pct=1.00;recovery_pct=98.00;verdict=elastic_recovered",
+    "15;10.5;10|growth_pct=5.00;verdict=elastic_grown",
+    "swim-chlorine-resistance|strength_before_n,strength_after_n,exposure_hours",
+    "200;170;100|retained_pct=85.00;verdict=chlorine_resistant",
+    "200;120;100|retained_pct=60.00;verdict=chlorine_degraded",
+    "swim-upf-rating|uv_transmittance_bp,transmittance_variance_bp",
+    "200;~|upf=50.0;verdict=upf_excellent",
+    "500;100|upf=16.7;verdict=upf_limited",
+    "swim-lining-consumption|shell_area_m2,lining_share_bp,garments,waste_bp",
+    "0.4;10000;1000;500|order_lining_m2=420.0;verdict=lining_full",
+    "0.4;5000;1000;0|order_lining_m2=200.0;verdict=lining_partial",
+    "swim-cup-grading|base_cup_volume_ml,grade_step_ml,sizes",
+    "300;50;6|largest_ml=550.0;verdict=cup_range_standard",
+    "200;60;6|largest_ml=500.0;verdict=cup_range_wide",
+    "swim-strap-load|body_mass_kg,straps,safety_factor",
+    "60;2;3|load_per_strap_n=294.3;verdict=strap_heavy_load",
+    "40;4;2|load_per_strap_n=98.1;verdict=strap_standard",
+    "swim-print-placement|panel_width_cm,motif_width_cm,repeats",
+    "40;8;4|coverage_pct=80.00;verdict=print_fits",
+    "40;8;6|margin_cm=-8.0;verdict=print_overflows",
+    "swim-saltwater-fade|colour_change_grade,exposure_cycles,required_grade",
+    "4.5;20;4|grade_margin=0.50;verdict=fade_held",
+    "3.5;20;4|grade_margin=-0.50;verdict=fade_failed",
+    "thermal-tog-per-weight|fabric_gsm,tog_rating",
+    "200;2.5|tog_per_100gsm=1.25;verdict=thermal_efficient",
+    "300;2|tog_per_100gsm=0.67;verdict=thermal_heavy",
+    "thermal-merino-share|merino_share_bp,required_bp",
+    "8000;7000|share_pct=80.00;verdict=merino_held",
+    "5000;7000|margin_bp=-2000;verdict=merino_low",
+    "thermal-wicking-rate|wicking_height_cm,minutes",
+    "15;20|cm_per_minute=0.750;verdict=wicking_fast",
+    "6;20|cm_per_minute=0.300;verdict=wicking_slow",
+    "thermal-drying-time|drying_minutes,required_minutes",
+    "90;120|margin_minutes=30;verdict=dries_fast",
+    "180;120|margin_minutes=-60;verdict=dries_slow",
+    "thermal-seam-comfort|seam_count,flatlock_share_bp",
+    "10;9000|flatlock_seams=9;verdict=seams_flat",
+    "10;5000|flatlock_seams=5;verdict=seams_raised",
+    "thermal-cuff-length|cuff_length_cm,wrist_cm",
+    "20;18|margin_cm=2.0;verdict=cuff_covers",
+    "16;18|margin_cm=-2.0;verdict=cuff_short",
+    "thermal-odour-retention|odour_grade,required_grade,wears",
+    "4;3;5|margin=1;verdict=odour_held",
+    "2;3;5|margin=-1;verdict=odour_retained",
+    "thermal-layer-share|layer_weight_g,total_outfit_g",
+    "250;2000|share_pct=12.50;verdict=layer_light",
+    "400;2000|share_pct=20.00;verdict=layer_heavy",
+    "cap-size-fit|head_circumference_cm,cap_circumference_cm",
+    "58;59|ease_cm=1.0;verdict=cap_fits",
+    "58;62|ease_cm=4.0;verdict=cap_off_size",
+    "hat-brim-shade|brim_width_cm,face_width_cm",
+    "9;16|brim_ratio=0.563;verdict=brim_shades",
+    "6;16|brim_ratio=0.375;verdict=brim_narrow",
+    "scarf-wrap-length|scarf_length_cm,neck_circumference_cm,wraps",
+    "180;40;2|tail_cm=50.0;verdict=scarf_tails_long",
+    "120;40;2|tail_cm=20.0;verdict=scarf_tails_long",
+    "belt-hole-position|belt_length_cm,waist_cm,hole_spacing_cm",
+    "105;86;2.5|overhang_cm=19.0;holes_beyond_waist=7;verdict=belt_fits",
+    "92;86;2.5|overhang_cm=6.0;verdict=belt_short",
+    "tote-load-density|bag_volume_litres,load_kg",
+    "20;6|kg_per_litre=0.300;verdict=carry_standard",
+    "20;10|kg_per_litre=0.500;verdict=carry_heavy",
+    "crossbody-strap-drop|strap_length_cm,torso_cm",
+    "130;60|drop_cm=65.0;verdict=drop_hip",
+    "110;60|drop_cm=55.0;verdict=drop_waist",
+    "glove-length-fit|glove_length_cm,hand_length_cm",
+    "24;19|ease_cm=5.0;verdict=glove_fits",
+    "18;19|ease_cm=-1.0;verdict=glove_short",
+    "sock-cuff-grip|sock_cuff_cm,ankle_cm",
+    "22;24|margin_cm=2.0;verdict=sock_stays",
+    "26;24|margin_cm=-2.0;verdict=sock_slips",
+    "fishing-wader-height|wader_height_cm,water_depth_cm",
+    "140;110|clearance_cm=30.0;verdict=wader_dry",
+    "100;110|clearance_cm=-10.0;verdict=wader_floods",
+    "fishing-vest-pockets|vest_pockets,tackle_items",
+    "12;10|items_per_pocket=0.83;verdict=pockets_ample",
+    "6;10|items_per_pocket=1.67;verdict=pockets_short",
+    "fishing-sun-protection|sun_protection_bp,required_bp",
+    "9800;9500|margin_bp=300;verdict=sun_held",
+    "9000;9500|margin_bp=-500;verdict=sun_exposed",
+    "fishing-wading-grip|boot_sole_lugs,lug_depth_mm",
+    "24;6|total_lug_mm=144.0;verdict=grip_held",
+    "12;4|total_lug_mm=48.0;verdict=grip_slips",
+    "fishing-fly-box-pocket|jacket_pocket_depth_cm,fly_box_cm",
+    "16;14|margin_cm=2.0;verdict=box_fits",
+    "12;14|margin_cm=-2.0;verdict=box_protrudes",
+    "fishing-thermal-layer|thermal_layer_gsm,water_temp_c",
+    "220;10|verdict=thermal_held",
+    "150;10|verdict=thermal_cold",
+    "fishing-rain-shell|rain_jacket_head_mm,required_mm",
+    "15000;10000|margin_mm=5000;verdict=shell_held",
+    "8000;10000|margin_mm=-2000;verdict=shell_leaks",
+    "fishing-glove-dexterity|glove_finger_openings,dexterity_required",
+    "3;2|margin=1;verdict=dexterity_held",
+    "1;2|margin=-1;verdict=dexterity_limited",
+    "climbing-harness-fit|harness_waist_cm,waist_cm",
+    "92;86|ease_cm=6.0;verdict=harness_fits",
+    "100;86|ease_cm=14.0;verdict=harness_off",
+    "climbing-shoe-downturn|shoe_downturn_mm,required_mm",
+    "12;10|margin_mm=2.00;verdict=downturn_aggressive",
+    "6;10|margin_mm=-4.00;verdict=downturn_flat",
+    "climbing-chalk-bag|chalk_bag_volume_ml,chalk_g",
+    "500;80|ml_per_gram=6.25;verdict=chalk_ample",
+    "250;80|ml_per_gram=3.13;verdict=chalk_tight",
+    "climbing-trouser-stretch|trouser_stretch_bp,required_bp",
+    "4000;3000|margin_bp=1000;verdict=step_free",
+    "2000;3000|margin_bp=-1000;verdict=step_restricted",
+    "climbing-rope-device|rope_diameter_mm,device_min_mm,device_max_mm",
+    "9.8;8.5;11|margin_low_mm=1.30;verdict=rope_compatible",
+    "8;8.5;11|margin_low_mm=-0.50;verdict=rope_incompatible",
+    "climbing-quickdraw-count|quickdraw_count,route_bolts",
+    "14;11|margin=3;verdict=draws_ample",
+    "12;11|margin=1;verdict=draws_short",
+    "climbing-helmet-fit|helmet_circumference_cm,head_circumference_cm",
+    "59;57|ease_cm=2.0;verdict=helmet_fits",
+    "62;57|ease_cm=5.0;verdict=helmet_off",
+    "climbing-approach-grip|approach_shoe_grip,required_grip",
+    "0.7;0.6|margin=0.100;verdict=grip_held",
+    "0.5;0.6|margin=-0.100;verdict=grip_slips",
+    "surfing-wetsuit-thickness|wetsuit_thickness_mm,water_temp_c",
+    "5;12|mm_per_degree=0.417;verdict=wetsuit_warm",
+    "3;12|mm_per_degree=0.250;verdict=wetsuit_cold",
+    "surfing-board-volume|board_volume_litres,surfer_weight_kg",
+    "32;75|litres_per_kg=0.427;verdict=board_buoyant",
+    "26;75|litres_per_kg=0.347;verdict=board_sink",
+    "surfing-leash-length|leash_length_m,board_length_m",
+    "2.1;1.9|margin_m=0.20;verdict=leash_matched",
+    "1.8;1.9|margin_m=-0.10;verdict=leash_short",
+    "surfing-rashguard-upf|rashguard_upf,required_upf",
+    "50;40|margin=10;verdict=upf_held",
+    "30;40|margin=-10;verdict=upf_low",
+    "surfing-reef-booties|bootie_thickness_mm,reef_sharpness",
+    "5;4|margin_mm=1.00;verdict=booties_held",
+    "3;4|margin_mm=-1.00;verdict=booties_cut",
+    "surfing-wax-grade|wax_tropical_bp,water_temp_c",
+    "8000;27|tropical_pct=80.00;verdict=wax_matched",
+    "8000;18|verdict=wax_mismatched",
+    "surfing-fin-setup|fin_count,board_type",
+    "3;thruster|expected_fins=3;verdict=fin_setup_matched",
+    "4;thruster|expected_fins=3;verdict=fin_setup_off",
+    "surfing-hood-thickness|hood_thickness_mm,water_temp_c",
+    "3;10|verdict=hood_warm",
+    "2;10|verdict=hood_cold",
+    "sailing-foul-weather|foul_weather_head_mm,required_mm",
+    "20000;15000|margin_mm=5000;verdict=foulies_held",
+    "10000;15000|margin_mm=-5000;verdict=foulies_leak",
+    "sailing-lifejacket-buoyancy|lifejacket_buoyancy_n,required_n",
+    "275;150|margin_n=125.0;verdict=buoyancy_held",
+    "100;150|margin_n=-50.0;verdict=buoyancy_low",
+    "sailing-deck-shoe-grip|deck_shoe_grip,required_grip",
+    "0.6;0.5|margin=0.100;verdict=grip_held",
+    "0.4;0.5|margin=-0.100;verdict=grip_slips",
+    "sailing-salopette-height|salopette_height_cm,torso_cm",
+    "36;62|bib_share_pct=58.06;verdict=bib_high",
+    "26;62|bib_share_pct=41.94;verdict=bib_low",
+    "sailing-rope-glove|glove_grip_cn,rope_tension_cn",
+    "80;65|margin_cn=15.0;verdict=rope_held",
+    "50;65|margin_cn=-15.0;verdict=rope_slips",
+    "sailing-dry-bag|dry_bag_volume_litres,gear_volume_litres",
+    "30;24|margin_litres=6.0;verdict=gear_fits",
+    "20;24|margin_litres=-4.0;verdict=gear_overflows",
+    "sailing-thermal-layer|thermal_layer_gsm,sea_temp_c",
+    "220;12|verdict=thermal_held",
+    "150;12|verdict=thermal_cold",
+    "sailing-hat-retainer|hat_retainer_cm,head_circumference_cm",
+    "70;58|margin_cm=12.0;verdict=hat_retained",
+    "50;58|margin_cm=-8.0;verdict=hat_lost",
 )
 
 
@@ -256,439 +351,3 @@ def test_swimwear_exact_outcomes() -> None:
     """Swimwear case table above carries the exact assertions."""
 
 
-THERMAL_CASES = calc_tables(
-    (
-        "thermal-tog-per-weight",
-        ("fabric_gsm", "tog_rating"),
-        [
-            (("200", "2.5"), {"tog_per_100gsm": "1.25", "verdict": "thermal_efficient"}),
-            (("300", "2"), {"tog_per_100gsm": "0.67", "verdict": "thermal_heavy"}),
-        ],
-    ),
-    (
-        "thermal-merino-share",
-        ("merino_share_bp", "required_bp"),
-        [
-            (("8000", "7000"), {"share_pct": "80.00", "verdict": "merino_held"}),
-            (("5000", "7000"), {"margin_bp": -2000, "verdict": "merino_low"}),
-        ],
-    ),
-    (
-        "thermal-wicking-rate",
-        ("wicking_height_cm", "minutes"),
-        [
-            (("15", "20"), {"cm_per_minute": "0.750", "verdict": "wicking_fast"}),
-            (("6", "20"), {"cm_per_minute": "0.300", "verdict": "wicking_slow"}),
-        ],
-    ),
-    (
-        "thermal-drying-time",
-        ("drying_minutes", "required_minutes"),
-        [
-            (("90", "120"), {"margin_minutes": 30, "verdict": "dries_fast"}),
-            (("180", "120"), {"margin_minutes": -60, "verdict": "dries_slow"}),
-        ],
-    ),
-    (
-        "thermal-seam-comfort",
-        ("seam_count", "flatlock_share_bp"),
-        [
-            (("10", "9000"), {"flatlock_seams": 9, "verdict": "seams_flat"}),
-            (("10", "5000"), {"flatlock_seams": 5, "verdict": "seams_raised"}),
-        ],
-    ),
-    (
-        "thermal-cuff-length",
-        ("cuff_length_cm", "wrist_cm"),
-        [
-            (("20", "18"), {"margin_cm": "2.0", "verdict": "cuff_covers"}),
-            (("16", "18"), {"margin_cm": "-2.0", "verdict": "cuff_short"}),
-        ],
-    ),
-    (
-        "thermal-odour-retention",
-        ("odour_grade", "required_grade", "wears"),
-        [
-            (("4", "3", "5"), {"margin": 1, "verdict": "odour_held"}),
-            (("2", "3", "5"), {"margin": -1, "verdict": "odour_retained"}),
-        ],
-    ),
-    (
-        "thermal-layer-share",
-        ("layer_weight_g", "total_outfit_g"),
-        [
-            (("250", "2000"), {"share_pct": "12.50", "verdict": "layer_light"}),
-            (("400", "2000"), {"share_pct": "20.00", "verdict": "layer_heavy"}),
-        ],
-    ),
-)
-
-
-@calc_cases(THERMAL_CASES, group="production")
-def test_thermal_exact_outcomes() -> None:
-    """Thermal case table above carries the exact assertions."""
-
-
-ACCESSORY_CASES = calc_tables(
-    (
-        "cap-size-fit",
-        ("head_circumference_cm", "cap_circumference_cm"),
-        [
-            (("58", "59"), {"ease_cm": "1.0", "verdict": "cap_fits"}),
-            (("58", "62"), {"ease_cm": "4.0", "verdict": "cap_off_size"}),
-        ],
-    ),
-    (
-        "hat-brim-shade",
-        ("brim_width_cm", "face_width_cm"),
-        [
-            (("9", "16"), {"brim_ratio": "0.562", "verdict": "brim_shades"}),
-            (("6", "16"), {"brim_ratio": "0.375", "verdict": "brim_narrow"}),
-        ],
-    ),
-    (
-        "scarf-wrap-length",
-        ("scarf_length_cm", "neck_circumference_cm", "wraps"),
-        [
-            (("180", "40", "2"), {"tail_cm": "50.0", "verdict": "scarf_tails_long"}),
-            (("120", "40", "2"), {"tail_cm": "20.0", "verdict": "scarf_tails_long"}),
-        ],
-    ),
-    (
-        "belt-hole-position",
-        ("belt_length_cm", "waist_cm", "hole_spacing_cm"),
-        [
-            (
-                ("105", "86", "2.5"),
-                {"overhang_cm": "19.0", "holes_beyond_waist": 7, "verdict": "belt_fits"},
-            ),
-            (("92", "86", "2.5"), {"overhang_cm": "6.0", "verdict": "belt_short"}),
-        ],
-    ),
-    (
-        "tote-load-density",
-        ("bag_volume_litres", "load_kg"),
-        [
-            (("20", "6"), {"kg_per_litre": "0.300", "verdict": "carry_standard"}),
-            (("20", "10"), {"kg_per_litre": "0.500", "verdict": "carry_heavy"}),
-        ],
-    ),
-    (
-        "crossbody-strap-drop",
-        ("strap_length_cm", "torso_cm"),
-        [
-            (("130", "60"), {"drop_cm": "65.0", "verdict": "drop_hip"}),
-            (("110", "60"), {"drop_cm": "55.0", "verdict": "drop_waist"}),
-        ],
-    ),
-    (
-        "glove-length-fit",
-        ("glove_length_cm", "hand_length_cm"),
-        [
-            (("24", "19"), {"ease_cm": "5.0", "verdict": "glove_fits"}),
-            (("18", "19"), {"ease_cm": "-1.0", "verdict": "glove_short"}),
-        ],
-    ),
-    (
-        "sock-cuff-grip",
-        ("sock_cuff_cm", "ankle_cm"),
-        [
-            (("22", "24"), {"margin_cm": "2.0", "verdict": "sock_stays"}),
-            (("26", "24"), {"margin_cm": "-2.0", "verdict": "sock_slips"}),
-        ],
-    ),
-)
-
-
-@calc_cases(ACCESSORY_CASES, group="production")
-def test_accessory_exact_outcomes() -> None:
-    """Accessory case table above carries the exact assertions."""
-
-
-FISHING_CASES = calc_tables(
-    (
-        "fishing-wader-height",
-        ("wader_height_cm", "water_depth_cm"),
-        [
-            (("140", "110"), {"clearance_cm": "30.0", "verdict": "wader_dry"}),
-            (("100", "110"), {"clearance_cm": "-10.0", "verdict": "wader_floods"}),
-        ],
-    ),
-    (
-        "fishing-vest-pockets",
-        ("vest_pockets", "tackle_items"),
-        [
-            (("12", "10"), {"items_per_pocket": "0.83", "verdict": "pockets_ample"}),
-            (("6", "10"), {"items_per_pocket": "1.67", "verdict": "pockets_short"}),
-        ],
-    ),
-    (
-        "fishing-sun-protection",
-        ("sun_protection_bp", "required_bp"),
-        [
-            (("9800", "9500"), {"margin_bp": 300, "verdict": "sun_held"}),
-            (("9000", "9500"), {"margin_bp": -500, "verdict": "sun_exposed"}),
-        ],
-    ),
-    (
-        "fishing-wading-grip",
-        ("boot_sole_lugs", "lug_depth_mm"),
-        [
-            (("24", "6"), {"total_lug_mm": "144.0", "verdict": "grip_held"}),
-            (("12", "4"), {"total_lug_mm": "48.0", "verdict": "grip_slips"}),
-        ],
-    ),
-    (
-        "fishing-fly-box-pocket",
-        ("jacket_pocket_depth_cm", "fly_box_cm"),
-        [
-            (("16", "14"), {"margin_cm": "2.0", "verdict": "box_fits"}),
-            (("12", "14"), {"margin_cm": "-2.0", "verdict": "box_protrudes"}),
-        ],
-    ),
-    (
-        "fishing-thermal-layer",
-        ("thermal_layer_gsm", "water_temp_c"),
-        [
-            (("220", "10"), {"verdict": "thermal_held"}),
-            (("150", "10"), {"verdict": "thermal_cold"}),
-        ],
-    ),
-    (
-        "fishing-rain-shell",
-        ("rain_jacket_head_mm", "required_mm"),
-        [
-            (("15000", "10000"), {"margin_mm": 5000, "verdict": "shell_held"}),
-            (("8000", "10000"), {"margin_mm": -2000, "verdict": "shell_leaks"}),
-        ],
-    ),
-    (
-        "fishing-glove-dexterity",
-        ("glove_finger_openings", "dexterity_required"),
-        [
-            (("3", "2"), {"margin": 1, "verdict": "dexterity_held"}),
-            (("1", "2"), {"margin": -1, "verdict": "dexterity_limited"}),
-        ],
-    ),
-)
-
-
-@calc_cases(FISHING_CASES, group="production")
-def test_fishing_exact_outcomes() -> None:
-    """Fishing case table above carries the exact assertions."""
-
-
-CLIMBING_CASES = calc_tables(
-    (
-        "climbing-harness-fit",
-        ("harness_waist_cm", "waist_cm"),
-        [
-            (("92", "86"), {"ease_cm": "6.0", "verdict": "harness_fits"}),
-            (("100", "86"), {"ease_cm": "14.0", "verdict": "harness_off"}),
-        ],
-    ),
-    (
-        "climbing-shoe-downturn",
-        ("shoe_downturn_mm", "required_mm"),
-        [
-            (("12", "10"), {"margin_mm": "2.00", "verdict": "downturn_aggressive"}),
-            (("6", "10"), {"margin_mm": "-4.00", "verdict": "downturn_flat"}),
-        ],
-    ),
-    (
-        "climbing-chalk-bag",
-        ("chalk_bag_volume_ml", "chalk_g"),
-        [
-            (("500", "80"), {"ml_per_gram": "6.25", "verdict": "chalk_ample"}),
-            (("250", "80"), {"ml_per_gram": "3.12", "verdict": "chalk_tight"}),
-        ],
-    ),
-    (
-        "climbing-trouser-stretch",
-        ("trouser_stretch_bp", "required_bp"),
-        [
-            (("4000", "3000"), {"margin_bp": 1000, "verdict": "step_free"}),
-            (("2000", "3000"), {"margin_bp": -1000, "verdict": "step_restricted"}),
-        ],
-    ),
-    (
-        "climbing-rope-device",
-        ("rope_diameter_mm", "device_min_mm", "device_max_mm"),
-        [
-            (("9.8", "8.5", "11"), {"margin_low_mm": "1.30", "verdict": "rope_compatible"}),
-            (("8", "8.5", "11"), {"margin_low_mm": "-0.50", "verdict": "rope_incompatible"}),
-        ],
-    ),
-    (
-        "climbing-quickdraw-count",
-        ("quickdraw_count", "route_bolts"),
-        [
-            (("14", "11"), {"margin": 3, "verdict": "draws_ample"}),
-            (("12", "11"), {"margin": 1, "verdict": "draws_short"}),
-        ],
-    ),
-    (
-        "climbing-helmet-fit",
-        ("helmet_circumference_cm", "head_circumference_cm"),
-        [
-            (("59", "57"), {"ease_cm": "2.0", "verdict": "helmet_fits"}),
-            (("62", "57"), {"ease_cm": "5.0", "verdict": "helmet_off"}),
-        ],
-    ),
-    (
-        "climbing-approach-grip",
-        ("approach_shoe_grip", "required_grip"),
-        [
-            (("0.7", "0.6"), {"margin": "0.100", "verdict": "grip_held"}),
-            (("0.5", "0.6"), {"margin": "-0.100", "verdict": "grip_slips"}),
-        ],
-    ),
-)
-
-
-@calc_cases(CLIMBING_CASES, group="production")
-def test_climbing_exact_outcomes() -> None:
-    """Climbing case table above carries the exact assertions."""
-
-
-SURFING_CASES = calc_tables(
-    (
-        "surfing-wetsuit-thickness",
-        ("wetsuit_thickness_mm", "water_temp_c"),
-        [
-            (("5", "12"), {"mm_per_degree": "0.417", "verdict": "wetsuit_warm"}),
-            (("3", "12"), {"mm_per_degree": "0.250", "verdict": "wetsuit_cold"}),
-        ],
-    ),
-    (
-        "surfing-board-volume",
-        ("board_volume_litres", "surfer_weight_kg"),
-        [
-            (("32", "75"), {"litres_per_kg": "0.427", "verdict": "board_buoyant"}),
-            (("26", "75"), {"litres_per_kg": "0.347", "verdict": "board_sink"}),
-        ],
-    ),
-    (
-        "surfing-leash-length",
-        ("leash_length_m", "board_length_m"),
-        [
-            (("2.1", "1.9"), {"margin_m": "0.20", "verdict": "leash_matched"}),
-            (("1.8", "1.9"), {"margin_m": "-0.10", "verdict": "leash_short"}),
-        ],
-    ),
-    (
-        "surfing-rashguard-upf",
-        ("rashguard_upf", "required_upf"),
-        [
-            (("50", "40"), {"margin": 10, "verdict": "upf_held"}),
-            (("30", "40"), {"margin": -10, "verdict": "upf_low"}),
-        ],
-    ),
-    (
-        "surfing-reef-booties",
-        ("bootie_thickness_mm", "reef_sharpness"),
-        [
-            (("5", "4"), {"margin_mm": "1.00", "verdict": "booties_held"}),
-            (("3", "4"), {"margin_mm": "-1.00", "verdict": "booties_cut"}),
-        ],
-    ),
-    (
-        "surfing-wax-grade",
-        ("wax_tropical_bp", "water_temp_c"),
-        [
-            (("8000", "27"), {"tropical_pct": "80.00", "verdict": "wax_matched"}),
-            (("8000", "18"), {"verdict": "wax_mismatched"}),
-        ],
-    ),
-    (
-        "surfing-fin-setup",
-        ("fin_count", "board_type"),
-        [
-            (("3", "thruster"), {"expected_fins": 3, "verdict": "fin_setup_matched"}),
-            (("4", "thruster"), {"expected_fins": 3, "verdict": "fin_setup_off"}),
-        ],
-    ),
-    (
-        "surfing-hood-thickness",
-        ("hood_thickness_mm", "water_temp_c"),
-        [(("3", "10"), {"verdict": "hood_warm"}), (("2", "10"), {"verdict": "hood_cold"})],
-    ),
-)
-
-
-@calc_cases(SURFING_CASES, group="production")
-def test_surfing_exact_outcomes() -> None:
-    """Surfing case table above carries the exact assertions."""
-
-
-SAILING_CASES = calc_tables(
-    (
-        "sailing-foul-weather",
-        ("foul_weather_head_mm", "required_mm"),
-        [
-            (("20000", "15000"), {"margin_mm": 5000, "verdict": "foulies_held"}),
-            (("10000", "15000"), {"margin_mm": -5000, "verdict": "foulies_leak"}),
-        ],
-    ),
-    (
-        "sailing-lifejacket-buoyancy",
-        ("lifejacket_buoyancy_n", "required_n"),
-        [
-            (("275", "150"), {"margin_n": "125.0", "verdict": "buoyancy_held"}),
-            (("100", "150"), {"margin_n": "-50.0", "verdict": "buoyancy_low"}),
-        ],
-    ),
-    (
-        "sailing-deck-shoe-grip",
-        ("deck_shoe_grip", "required_grip"),
-        [
-            (("0.6", "0.5"), {"margin": "0.100", "verdict": "grip_held"}),
-            (("0.4", "0.5"), {"margin": "-0.100", "verdict": "grip_slips"}),
-        ],
-    ),
-    (
-        "sailing-salopette-height",
-        ("salopette_height_cm", "torso_cm"),
-        [
-            (("36", "62"), {"bib_share_pct": "58.06", "verdict": "bib_high"}),
-            (("26", "62"), {"bib_share_pct": "41.94", "verdict": "bib_low"}),
-        ],
-    ),
-    (
-        "sailing-rope-glove",
-        ("glove_grip_cn", "rope_tension_cn"),
-        [
-            (("80", "65"), {"margin_cn": "15.0", "verdict": "rope_held"}),
-            (("50", "65"), {"margin_cn": "-15.0", "verdict": "rope_slips"}),
-        ],
-    ),
-    (
-        "sailing-dry-bag",
-        ("dry_bag_volume_litres", "gear_volume_litres"),
-        [
-            (("30", "24"), {"margin_litres": "6.0", "verdict": "gear_fits"}),
-            (("20", "24"), {"margin_litres": "-4.0", "verdict": "gear_overflows"}),
-        ],
-    ),
-    (
-        "sailing-thermal-layer",
-        ("thermal_layer_gsm", "sea_temp_c"),
-        [
-            (("220", "12"), {"verdict": "thermal_held"}),
-            (("150", "12"), {"verdict": "thermal_cold"}),
-        ],
-    ),
-    (
-        "sailing-hat-retainer",
-        ("hat_retainer_cm", "head_circumference_cm"),
-        [
-            (("70", "58"), {"margin_cm": "12.0", "verdict": "hat_retained"}),
-            (("50", "58"), {"margin_cm": "-8.0", "verdict": "hat_lost"}),
-        ],
-    ),
-)
-
-
-@calc_cases(SAILING_CASES, group="production")
-def test_sailing_exact_outcomes() -> None:
-    """Sailing case table above carries the exact assertions."""

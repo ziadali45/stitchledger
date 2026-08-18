@@ -7,7 +7,9 @@ bound, never the wall clock, so a rerun for a past week reproduces.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger import report_types as rt
+from stitchledger.report_types import PRODUCTION_LINE_FROM, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 RISK_REPORTS: tuple[Report, ...] = reports(
     "orders-shipping-30d | Open orders shipping within thirty days of as-of | SELECT code AS po, "
@@ -20,14 +22,16 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "days_late, quantity * unit_price_cents AS value_cents FROM purchase_orders "
     "WHERE status IN ('confirmed','in_production') AND ship_date < :as_of "
     "ORDER BY days_late DESC, code",
-    "buyer-open-value-share | Open order value share by buyer | SELECT b.code AS buyer, "
-    "COUNT(po.id) AS orders, SUM(po.quantity * po.unit_price_cents) AS value_cents, "
-    "ROUND(SUM(po.quantity * po.unit_price_cents) * 100.0 / NULLIF((SELECT "
-    "SUM(quantity * unit_price_cents) FROM purchase_orders WHERE status IN "
-    "('confirmed','in_production')), 0), 2) AS share_pct FROM buyers b "
+    declared_sql(
+        "buyer-open-value-share | Open order value share by buyer | SELECT b.code AS buyer, "
+    "COUNT(po.id) AS orders, SUM(po.quantity * po.unit_price_cents) AS value_cents, ",
+    rt.pct("SUM(po.quantity * po.unit_price_cents)",
+             "(SELECT SUM(quantity * unit_price_cents) FROM purchase_orders "
+             "WHERE status IN ('confirmed','in_production'))", "share_pct")
+    , "FROM buyers b "
     "JOIN purchase_orders po ON po.buyer_id = b.id "
     "WHERE po.status IN ('confirmed','in_production') GROUP BY b.code "
-    "ORDER BY value_cents DESC",
+    "ORDER BY value_cents DESC"),
     "style-open-quantity | Open pieces by style and category | SELECT s.code AS style, "
     "s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "MIN(po.ship_date) AS next_ship FROM styles s JOIN purchase_orders po "
@@ -45,8 +49,8 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "AND dec_div(dec_mul(points, 100), inspected_m) COLLATE DEC > '40' "
     "ORDER BY points_per_100m COLLATE DEC DESC",
     "reservations-stale-held | Held reservations on orders shipping within fourteen days | "
-    "SELECT r.code AS reservation, po.code AS po, po.ship_date, r.metres, fr.code AS roll "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
+    "SELECT r.code AS reservation, po.code AS "
+    "po, po.ship_date, r.metres, fr.code AS roll " + rt.RESERVATION_ORDER_FROM +
     "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
     "AND po.ship_date <= date(:as_of, '+14 days') ORDER BY po.ship_date, r.code",
     "cut-plans-low-efficiency | Cut plans under eighty percent marker efficiency | SELECT "
@@ -59,8 +63,7 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY pieces DESC",
     "production-defect-days | Days with defects over five per hundred produced | SELECT "
     "sl.code AS line, pe.entry_date, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "ROUND(SUM(pe.defects) * 100.0 / NULLIF(SUM(pe.produced), 0), 2) AS dhu "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    + rt.pct("SUM(pe.defects)", "SUM(pe.produced)", "dhu") + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code, pe.entry_date HAVING dhu > 5 "
     "ORDER BY pe.entry_date DESC, dhu DESC",
     "inspections-pending-ageing | Open inspections by kind with oldest creation | SELECT kind, "

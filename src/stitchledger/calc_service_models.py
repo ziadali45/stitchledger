@@ -8,40 +8,11 @@ from __future__ import annotations
 
 import math
 from decimal import Decimal
-from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range, unusable
-
-C = grouped("planning")
-
-
-@C("demand_mean demand_std margin_cents:i markdown_loss_cents:i")
-def newsvendor_quantity(values: Values) -> CalcResult:
-    """Order quantity for a one-shot style under uncertain demand.
-
-    The critical fractile balances margin on a sold garment against
-    markdown loss on an unsold one; the normal quantile at that
-    fractile sets the buffer over mean demand. Over-ordering a
-    fashion style is priced here before fabric is committed.
-    """
-    mean = values.positive("demand_mean")
-    std = values.positive("demand_std")
-    newsvendor_quantity_margin = Decimal(values.positive_int("margin_cents"))
-    loss = Decimal(values.positive_int("markdown_loss_cents"))
-    fractile = newsvendor_quantity_margin / (newsvendor_quantity_margin + loss)
-    z_score = Decimal(str(NormalDist().inv_cdf(float(fractile))))
-    newsvendor_quantity_value = mean + z_score * std
-    if newsvendor_quantity_value < 0:
-        raise out_of_range("critical fractile implies a negative order quantity")
-    return "order_above_mean" if z_score > 0 else "order_below_mean", {
-        "critical_fractile": v.quantize(fractile, "0.0001"),
-        "service_level_pct": pct(newsvendor_quantity_margin, newsvendor_quantity_margin + loss),
-        "z_score": v.quantize(z_score, "0.0001"),
-        "buffer_pieces": v.quantize(z_score * std),
-        "order_quantity": v.quantize(newsvendor_quantity_value),
-    }
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import planning as C
+from stitchledger.errors import fail, out_of_range
 
 
 @C("arrivals_per_hour service_minutes inspectors:i")
@@ -59,13 +30,15 @@ def erlang_c_wait(values: Values) -> CalcResult:
     offered = arrivals * service / Decimal(60)
     utilisation = offered / inspectors
     if utilisation >= 1:
-        raise unusable(
-            "queue_unstable", f"{inspectors} inspector(s) cannot clear {arrivals} arrivals/hour"
-        )
-    erlang_c_load = float(offered)
-    terms = sum(erlang_c_load**k / math.factorial(k) for k in range(inspectors))
-    tail = erlang_c_load**inspectors / math.factorial(inspectors) / (1 - float(utilisation))
-    wait_probability = Decimal(str(tail / (terms + tail)))
+        fail("queue_unstable", f"{inspectors} inspector(s) cannot clear {arrivals} arrivals/hour")
+    # Erlang-C terms are rational in the offered load; Decimal
+    # powers and integer factorials keep the wait probability exact
+    # at context precision instead of float.
+    terms = sum(
+        (offered**k / math.factorial(k) for k in range(inspectors)), Decimal(0)
+    )
+    tail = offered**inspectors / math.factorial(inspectors) / (1 - utilisation)
+    wait_probability = tail / (terms + tail)
     expected_wait = wait_probability * service / (inspectors - offered)
     return "add_inspector" if wait_probability > Decimal("0.5") else "staffing_ok", {
         "offered_load_erlangs": v.quantize(offered, "0.0001"),
@@ -142,4 +115,19 @@ def size_curve_allocation(values: Values) -> CalcResult:
     }
 
 
-SERVICE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+
+_SERVICE_ROWS_1 = model_rows("planning",
+    "newsvendor-quantity|demand_mean demand_std margin_cents:i markdown_loss_cents:i|"
+    "mean:positive:demand_mean,std:positive:demand_std,"
+    "margin:positive_int+dec:margin_cents,loss:positive_int+dec:markdown_loss_cents|"
+    "fractile=margin / (margin + loss);z_score=normal_quantile(fractile);"
+    "quantity=mean + z_score * std;"
+    "!2:out_of_range:critical fractile implies a negative order quantity::quantity < 0|"
+    "='order_above_mean' if z_score > 0 else 'order_below_mean'|"
+    "critical_fractile=v.quantize(fractile, '0.0001');"
+    "service_level_pct=pct(margin, margin + loss);z_score=v.quantize(z_score, '0.0001');"
+    "buffer_pieces=v.quantize(z_score * std);order_quantity=v.quantize(quantity)|"
+    "Order quantity for a one-shot style under uncertain demand.",
+)
+
+SERVICE_MODEL_CALCS = calcs_from(__name__) + _SERVICE_ROWS_1

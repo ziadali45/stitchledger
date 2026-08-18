@@ -12,19 +12,27 @@ from datetime import date
 from inspect import Parameter, signature
 
 from stitchledger import validate as v
-from stitchledger.command_types import Arg, Command, CommandRow, Context, bound
+from stitchledger.command_types import Arg, Command, CommandOptions, CommandRow, Context, bound
 from stitchledger.records import resolve_ref
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import BY_NAME
 
 # Permission-bound command rows.
 fabric = bound("fabric", mutation=True)
-finance = bound("finance")
+finance = bound("finance", mutation=True)
 production = bound("production", mutation=True)
-quality = bound("quality")
+quality = bound("quality", mutation=True)
+# Read boards under a write permission: same permission, no mutation.
+# The plain binder name is the mutating one, so a new finance or
+# quality row is replay-safe by default and a read must say so.
+production_read = bound("production")
+fabric_read = bound("fabric")
+finance_read = bound("finance")
+quality_read = bound("quality")
 query = bound("read")
 write = bound("write", mutation=True)
 approve = bound("approve", mutation=True)
+admin = bound("admin", mutation=True)
 
 KEY = Arg("key", required=True, help="id or code")
 AS_OF = Arg("as_of", default="", help="ISO date, default today")
@@ -40,8 +48,7 @@ def as_of(values: dict[str, object]) -> date:
 
 
 def adapt(
-    fn: Callable[..., BoardResult],
-    *,
+    fn: Callable[..., BoardResult], *,
     table: str = "",
     actor: bool = False,
     fields: tuple[str, ...] = (),
@@ -158,8 +165,7 @@ def domain_row(
     binder: CommandRow,
     name: str,
     fn: Callable[..., BoardResult],
-    args: tuple[Arg, ...] | None = None,
-    *,
+    args: tuple[Arg, ...] | None = None, *,
     table: str = "",
     fields: tuple[str, ...] = (),
     date_field: str = "",
@@ -198,22 +204,16 @@ def domain_row(
     if not help:
         doc = (fn.__doc__ or "").strip()
         help = doc.splitlines()[0].rstrip(".") if doc else name
-    handler = adapt(
-        fn,
+    handler = adapt( fn,
         table=table,
         fields=fields,
         date_field=date_field,
         negative=predicate if (unless or negative) else None,
     )
-    return binder(
-        name,
-        handler,
-        args,
-        help=help,
-        mutation=mutation,
-        needs_db=needs_db,
-        needs_actor=needs_actor,
-    )
+    options: CommandOptions = {"help": help, "needs_db": needs_db, "needs_actor": needs_actor}
+    if mutation is not None:
+        options["mutation"] = mutation
+    return binder(name, handler, args, **options)
 
 
 # One declared domain-command table entry: path and function, the
@@ -298,8 +298,68 @@ def _bound_rows(binder: CommandRow) -> Callable[..., list[Command]]:
 # Permission-bound domain-row tables, mirroring the bound() row binders.
 fabric_rows = _bound_rows(fabric)
 finance_rows = _bound_rows(finance)
+finance_read_rows = _bound_rows(finance_read)
 production_rows = _bound_rows(production)
+production_read_rows = _bound_rows(production_read)
+fabric_read_rows = _bound_rows(fabric_read)
 quality_rows = _bound_rows(quality)
+quality_read_rows = _bound_rows(quality_read)
 query_rows = _bound_rows(query)
 write_rows = _bound_rows(write)
 approve_rows = _bound_rows(approve)
+admin_rows = _bound_rows(admin)
+
+
+# One command table: each entry states its permission binder by name
+# beside the path, so a family mixing binders is one declared table in
+# command order instead of alternating binder blocks. A long run under
+# one binder is a *_rows list entry spliced in place, and a raw binder
+# call (a bespoke handler or explicit arguments) is a Command already
+# and passes through in place.
+_ROW_BINDERS: dict[str, Callable[..., list[Command]]] = {
+    "admin": admin_rows,
+    "approve": approve_rows,
+    "fabric": fabric_rows,
+    "fabric_read": fabric_read_rows,
+    "finance": finance_rows,
+    "finance_read": finance_read_rows,
+    "production": production_rows,
+    "production_read": production_read_rows,
+    "quality": quality_rows,
+    "quality_read": quality_read_rows,
+    "query": query_rows,
+    "write": write_rows,
+}
+
+
+def command_table(*entries: object) -> list[Command]:
+    """Build one declared command table in entry order.
+
+    A tuple entry is ``(binder, path, function, ...)`` with the same
+    negative-verdict tuple and options dict a domain row carries;
+    the binder name must be a declared permission binder, refused
+    loudly at import rather than silently defaulting. A list entry
+    (a ``*_rows`` binder call for a long run under one permission)
+    splices its commands in place, so the run states its binder
+    once without breaking the table's command order; a list holding
+    anything but commands is refused loudly. A Command entry passes
+    through unchanged.
+    """
+    commands: list[Command] = []
+    for entry in entries:
+        if isinstance(entry, Command):
+            commands.append(entry)
+            continue
+        if isinstance(entry, list):
+            if not all(isinstance(item, Command) for item in entry):
+                raise ValueError(f"command table list entry must hold commands: {entry!r}")
+            commands.extend(entry)
+            continue
+        if not isinstance(entry, tuple) or len(entry) < 3:
+            raise ValueError(f"command table entry must state binder, path, function: {entry!r}")
+        binder_name = entry[0]
+        rows = _ROW_BINDERS.get(binder_name) if isinstance(binder_name, str) else None
+        if rows is None:
+            raise ValueError(f"unknown command binder {binder_name!r}")
+        commands.extend(rows(entry[1:]))
+    return commands

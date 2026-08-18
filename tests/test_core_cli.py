@@ -20,7 +20,7 @@ from stitchledger.store import Session
 def test_init_idempotent_and_health(cli: Cli) -> None:
     again = cli.ok("init", actor_name="amina")
     assert again["actor_created"] is False
-    assert again["schema_version"] == 14
+    assert again["schema_version"] == 16
     health = cli.ok("health")
     assert health["status"] == "ok"
     assert health["factory_name"] == "Test Factory"
@@ -40,7 +40,7 @@ def test_metrics_prometheus_text(factory: Cli) -> None:
     assert metrics_prometheus_code == 0
     assert "stitchledger_records" in text
     assert 'table="buyers"' in text
-    assert "stitchledger_schema_version 14.0" in text
+    assert "stitchledger_schema_version 16.0" in text
     assert "stitchledger_commands_total" in text
 
 
@@ -48,13 +48,15 @@ def test_settings_round_trip_audited(cli: Cli) -> None:
     assert cli.ok("settings get", key="factory_name")["value"] == ("Test Factory")
     cli.ok("settings set", key="four_point_limit", value="30")
     assert cli.ok("settings get", key="four_point_limit")["value"] == "30"
-    missing = cli.ok("settings get", key="nope")
-    assert missing["value"] == ""
+    missing = cli.refused("settings get", key="nope", expect=2)
+    assert missing["error"] == "unknown_setting"
 
 
 def test_audit_trail(factory: Cli) -> None:
     audit = factory.ok("audit list", limit="5")
-    assert audit["total"] == 5
+    assert audit["total"] == 14
+    assert audit["returned"] == 5
+    assert len(audit["rows"]) == 5
     actions = [row["action"] for row in audit["rows"]]
     assert all(isinstance(action, str) and action for action in actions)
     buyers = factory.ok("audit list", entity="buyers")
@@ -69,10 +71,10 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     created = factory.ok("backup create", path=str(backup))
     assert created["bytes"] > 0
     assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
-    factory.buyer(code="B-99", name="Later")
+    factory.buyer("B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
-    assert restored["schema_version"] == 14
+    assert restored["schema_version"] == 16
     assert factory.ok("buyer list", actor="amina")["total"] == 1
     assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
 
@@ -150,13 +152,13 @@ def test_idempotency_replay_and_conflict(cli: Cli) -> None:
 
 
 def test_idempotency_failed_attempt_releases_key(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     idempotency_failed_refused = cli.refused_create(
         "buyer", code="B-01", name="Dupe", idempotency_key="req-2"
     )
     assert idempotency_failed_refused["error"] == "duplicate_code"
     # The failed attempt released the key, so a corrected retry succeeds.
-    created = cli.create("buyer", code="B-02", name="Two", idempotency_key="req-2")
+    created = cli.buyer("B-02", name="Two", idempotency_key="req-2")
     assert created["code"] == "B-02"
 
 
@@ -183,6 +185,17 @@ def test_calc_commands(cli: Cli) -> None:
     assert unknown["error"] == "unknown_calc"
     bad_param = cli.refused("calc run", name="margin", params="price_cents", expect=2)
     assert bad_param["error"] == "bad_param"
+    # Semicolon grammar: list values keep their commas through the CLI.
+    listed = cli.ok( "calc run",
+        name="critical-chain-slack",
+        params="durations=5,3,7,4;deadline_days=25;buffer_days=2",
+    )
+    assert listed["chain_days"] == "19.00"
+    assert listed["verdict"] == "chain_covered"
+    duplicate = cli.refused(
+        "calc run", name="margin", params="price_cents=1000;price_cents=900", expect=2
+    )
+    assert duplicate["error"] == "bad_param"
 
 
 def test_report_commands(factory: Cli) -> None:
@@ -190,7 +203,8 @@ def test_report_commands(factory: Cli) -> None:
     assert "orders-by-status" in {row["name"] for row in listing["rows"]}
     report_commands_result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert report_commands_result["rows"] == [
-        {"status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
+        {"currency": "USD", "status": "confirmed", "orders": 1,
+         "pieces": 1000, "value_cents": 625000}
     ]
     unknown = factory.refused("report run", name="nope", expect=2)
     assert unknown["error"] == "unknown_report"

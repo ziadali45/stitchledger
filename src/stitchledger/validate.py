@@ -1,28 +1,47 @@
 """Input validation: one home for parsing and range rules.
 
-Every parser fails loudly with a typed error. Money is integer USD cents;
+Every parser fails loudly with a typed error. Money is integer cents
+(buyer currency for buyer-linked rows, USD for factory money);
 decimal quantities (metres, minutes, kilograms) are exact ``Decimal`` and
-are stored as text so no binary float ever touches a quantity.
+are stored as text so no binary float ever touches a quantity. Decimal
+text is plain notation only (``12``, ``12.5``, ``-0.5``): underscores,
+scientific notation and infinities refuse, so stored text always reads
+back as the quantity that was stated.
 """
 
 from __future__ import annotations
 
 import re
-from datetime import date
-from decimal import Decimal, InvalidOperation
+from datetime import date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.errors import fail, out_of_range, unusable
 
 _CODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$")
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_DECIMAL_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)$")
+# C0 controls other than tab/newline, plus DEL: never legitimate in a
+# name, code or note, and they corrupt CSV cells, audit detail text
+# and terminal rendering downstream. Refused at the one text gate.
+_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# A stated quantity needs at most this many digits; beyond it the
+# value is a paste error or an attack on Decimal context limits
+# (quantize raises InvalidOperation), not a factory quantity.
+_MAX_DECIMAL_DIGITS = 30
+# Stored dates drive board arithmetic (ageing buckets, due windows);
+# years outside this band overflow timedelta maths at the extremes
+# and no order, certificate or roster legitimately states them.
+_MIN_YEAR, _MAX_YEAR = 1900, 2200
 
 
 def require_text(value: object, field: str, *, max_len: int = 200) -> str:
     if not isinstance(value, str) or not value.strip():
-        raise unusable("blank_field", f"{field} must be a non-blank text", field=field)
+        fail("blank_field", f"{field} must be a non-blank text", field=field)
     text = value.strip()
+    if _CONTROL_RE.search(text):
+        fail("control_character", f"{field} contains control characters", field=field)
     if len(text) > max_len:
-        raise unusable("field_too_long", f"{field} exceeds {max_len} characters", field=field)
+        fail("field_too_long", f"{field} exceeds {max_len} characters", field=field)
     return text
 
 
@@ -35,8 +54,7 @@ def optional_text(value: object, field: str, *, max_len: int = 200) -> str:
 def require_code(value: object, field: str = "code") -> str:
     text = require_text(value, field, max_len=64)
     if not _CODE_RE.match(text):
-        raise unusable(
-            "bad_code",
+        fail("bad_code",
             f"{field} {text!r} must use letters, digits, '.', '_', '-' or '/'",
             field=field,
         )
@@ -46,18 +64,25 @@ def require_code(value: object, field: str = "code") -> str:
 def require_email(value: object, field: str = "email") -> str:
     text = require_text(value, field, max_len=254)
     if not _EMAIL_RE.match(text):
-        raise unusable("bad_email", f"{field} {text!r} is not an email address", field=field)
+        fail("bad_email", f"{field} {text!r} is not an email address", field=field)
     return text
 
 
 def parse_int(value: object, field: str) -> int:
     if isinstance(value, bool):
-        raise unusable("bad_integer", f"{field} must be an integer", field=field)
+        fail("bad_integer", f"{field} must be an integer", field=field)
     if isinstance(value, int):
+        if abs(value) >= 10**18:
+            fail("bad_integer", f"{field} exceeds the supported integer range", field=field)
         return value
     if isinstance(value, str) and re.fullmatch(r"[+-]?\d+", value.strip()):
+        # Digit cap before int(): an unbounded digit string hits
+        # Python's conversion limit as a bare ValueError, not the
+        # typed refusal every other bad input answers.
+        if len(value.strip().lstrip("+-")) > 18:
+            fail("bad_integer", f"{field} exceeds the supported integer range", field=field)
         return int(value.strip())
-    raise unusable("bad_integer", f"{field} must be an integer, got {value!r}", field=field)
+    fail("bad_integer", f"{field} must be an integer, got {value!r}", field=field)
 
 
 def require_range(value: int, field: str, low: int, high: int) -> int:
@@ -79,17 +104,25 @@ def parse_decimal(value: object, field: str) -> Decimal:
         result = value
     elif isinstance(value, int) and not isinstance(value, bool):
         result = Decimal(value)
+    elif isinstance(value, str) and _DECIMAL_RE.match(value.strip()):
+        digits = value.strip().lstrip("+-").replace(".", "").lstrip("0")
+        if len(digits) > _MAX_DECIMAL_DIGITS:
+            fail("bad_decimal",
+                 f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
+                 field=field)
+        result = Decimal(value.strip())
     elif isinstance(value, str):
-        try:
-            result = Decimal(value.strip())
-        except InvalidOperation:
-            raise unusable(
-                "bad_decimal", f"{field} must be a decimal number, got {value!r}", field=field
-            ) from None
+        raise unusable(
+            "bad_decimal", f"{field} must be a plain decimal number, got {value!r}", field=field
+        )
     else:
-        raise unusable("bad_decimal", f"{field} must be a decimal number", field=field)
+        fail("bad_decimal", f"{field} must be a decimal number", field=field)
     if not result.is_finite():
-        raise unusable("bad_decimal", f"{field} must be finite", field=field)
+        fail("bad_decimal", f"{field} must be finite", field=field)
+    if len(result.as_tuple().digits) > _MAX_DECIMAL_DIGITS:
+        fail("bad_decimal",
+             f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
+             field=field)
     return result
 
 
@@ -112,7 +145,7 @@ def parse_money_cents(value: object, field: str) -> int:
     amount = parse_decimal(value, field)
     cents = amount * 100
     if cents != cents.to_integral_value():
-        raise unusable("fractional_cents", f"{field} {value!r} has fractional cents", field=field)
+        fail("fractional_cents", f"{field} {value!r} has fractional cents", field=field)
     return int(cents)
 
 
@@ -130,22 +163,38 @@ def format_money(cents: int) -> str:
     return f"{sign}{whole}.{frac:02d}"
 
 
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def parse_date(value: object, field: str) -> date:
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str):
+    """Strict YYYY-MM-DD only: compact and week dates refuse.
+
+    ``date.fromisoformat`` also accepts ``20260331`` and
+    ``2026-W14-2``; stored text and string comparisons assume the
+    one canonical shape, so anything else is a typed refusal.
+    """
+    if isinstance(value, date) and not isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str) and _DATE_RE.match(value.strip()):
         try:
-            return date.fromisoformat(value.strip())
+            parsed = date.fromisoformat(value.strip())
         except ValueError:
-            pass
-    raise unusable("bad_date", f"{field} must be an ISO date (YYYY-MM-DD)", field=field)
+            parsed = None
+    else:
+        parsed = None
+    if parsed is not None:
+        if not _MIN_YEAR <= parsed.year <= _MAX_YEAR:
+            fail("bad_date",
+                 f"{field} year must be between {_MIN_YEAR} and {_MAX_YEAR}",
+                 field=field)
+        return parsed
+    fail("bad_date", f"{field} must be an ISO date (YYYY-MM-DD)", field=field)
 
 
 def require_choice(value: object, field: str, choices: tuple[str, ...]) -> str:
     text = require_text(value, field, max_len=64)
     if text not in choices:
-        raise unusable(
-            "bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
+        fail("bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
         )
     return text
 
@@ -155,13 +204,30 @@ def bp_range(value: object, field: str) -> int:
     return require_range(parse_int(value, field), field, 0, 10_000)
 
 
+def bp_fraction(value: object, field: str) -> Decimal:
+    """Basis points as an exact Decimal fraction, validated once here.
+
+    Efficiency and overhead rates state bp at the boundary and work
+    as fractions inside; converting in one home keeps the 10_000
+    divisor and its validation from drifting between domain rules.
+    """
+    return Decimal(bp_range(value, field)) / Decimal(10_000)
+
+
 def escape_like(text: str) -> str:
     """Escape LIKE wildcards so user search text matches literally."""
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def quantize(value: Decimal, places: str = "0.01") -> Decimal:
-    return value.quantize(Decimal(places))
+    """Quantize half-up: the one rounding mode for money and percents.
+
+    Decimal's context default is half-even, which would round an
+    exact half-cent differently from the SQL ``dec_round`` reports;
+    stating half-up here keeps calculator, domain and report
+    arithmetic in agreement at every boundary.
+    """
+    return value.quantize(Decimal(places), rounding=ROUND_HALF_UP)
 
 
 def percent_text(part: int, whole: int, *, zero: str = "0.00") -> str:

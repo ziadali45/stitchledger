@@ -4,6 +4,216 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
+## 0.9.0
+
+Depth pass on existing commands: shipment cartons are domain-owned
+(the generic writer refuses them), buyer currency locks once any
+purchase order exists, and declared create validators guard
+cross-entity rows at write time (invoice/order buyer match, bundle
+and finishing caps, defect and rework caps, LC shares, freight
+routes, duplicate order lines, operations, BOM items, remnants
+against roll length, active chemical restrictions). The audit log
+is hash-chained and append-only (schema v15) with filtered list,
+export and whole-chain verification. Money boards state totals per
+currency and never sum across currencies; order margins state an
+FX rate or refuse the mix. Bundle check simulates the import in a
+rolled-back transaction and reports the data-quality delta.
+Pipeline health answers stale, failing and flapping verdicts with
+violation trends. Input validation bounds control characters,
+decimal digits and date years. Conversion offset the depth:
+calculator case tables, command binder runs and shared test
+wrappers are declared rows with one home each; duplicate-extra
+measured 3,868 with repeated blocks and near-duplicate pairs zero
+against the unchanged 800 ceiling -- the gate remains red on
+extra and is stated plainly.
+
+Simulation depth on existing leaves: dispatch what-if capacity,
+fabric allocation planning, trim shortage/substitution, cash FX
+shock/delay/haircut scenarios, reservation-cover disruption, TNA
+critical-path float with delay simulation, line-balancing
+assignment optimisation, and AQL operating-characteristic analysis
+(producer/consumer risk, AOQ, ATI). Backup restore gains a
+read-only verify mode with live diff. Calculator families
+(resource, warehouse, people, order, planning, safety, style)
+converted to declared model rows with behaviour snapshots
+identical. Duplicate-extra measured 4,663, repeated blocks 1,
+near-duplicate pairs zero against the unchanged 800 ceiling --
+the gate remains red on extra and is stated plainly. Five modules
+now exceed 500 lines after the simulation depth (store, reliability,
+balancing, trim, bundle); the earlier under-500 claim below was true
+of that conversion pass and is superseded.
+
+Verified-fix pass: seven insight reports (cutting progress, carton
+shipment cover, invoice shipment lag, roll order allocation,
+bookings by carrier, shade-lot depth, remnant recovery) pre-aggregate
+child rows so two children no longer multiply parent sums; the
+sewing-line skill matrix averages half-up in declared SQL and two
+production ratios divide in exact Decimal text; migrations read the
+schema version under the write lock and init migrates and bootstraps
+in one transaction; transaction depth restores after commit or
+rollback, with a failed commit rolled back; ageing reports obey the
+runner limit instead of a hard-coded cap, entity lists state
+`returned`, and searching an entity with no searchable field refuses
+`no_search`. Seven read-only boards (certificate expiry, invoice
+dunning, consolidation, subcontract, machine, freight quotes, TNA
+slippage) are declared `board_row` rows; the first four now answer
+their entries under the shared `rows` key. Pipeline health totals
+derive from the assertion catalogue instead of a stale pin, and a
+bundle quantity floor counts only live (open or in-progress) rework,
+so closed rework no longer blocks an honest shrink. The planning
+loading calculators and the depth data-quality assertions are their
+own family modules under 500 lines each, shared SQL fragments live
+in `report_types` instead of the dispatch module, calculator
+registration has one path for function and model rows, and update
+validators take one `UpdateCheck` value whose floor and
+reassignment guards live once. Duplicate-extra fell to 3,675
+(filtered 6.87%, repeated blocks and near-duplicate pairs zero)
+against the unchanged 800 ceiling; the gate remains red on extra
+and is stated plainly.
+
+Conversion pass: every source module is under 500 lines -- frozen
+migration DDL, Decimal SQL aggregates, board expression helpers,
+the model-expression evaluator, update validators and the lab,
+floor, order and style calculator families each have their own
+module, with registry order and counts unchanged. Pipeline watches
+are declared rows parsed and validated like report rows, the table
+allowlist derives from the frozen DDL, and role names derive from
+the permission table. Declared SQL fragments assemble at one choke
+point (`sql_fragments`) that refuses smuggled statements, comments
+and placeholders, with table identifiers checked against the DDL
+allowlist; no `S608` suppressions remain in the source. Formatter
+artifacts in the CLI and store are normalized. Duplicate-extra
+fell to 3,664 (filtered 6.86%, repeated blocks and near-duplicate
+pairs zero) against the unchanged 800 ceiling; the gate remains
+red on extra and is stated plainly.
+
+Order depth adds 30 order, buyer, style and tech-pack calculators
+(ship-window load, buyer cadence, matrix balance, colourway and
+size tails, amendment churn, buyer concentration, penalty and
+deposit ladders, BOM cost and wastage, bulletin balance, grade
+steps, sample burden, fit load, tech-pack completeness, SMV spread,
+consumption variance, barcode coverage and development ageing), 18
+order-book, buyer, style-pipeline and tech-pack insight reports and
+10 order data-quality assertions, bringing the surface to 1,456
+calculators, 664 insight reports and 124 assertions over the same
+502 leaf commands and 52 entities. Duplicate-extra fell to 3,689
+(filtered 6.92%, repeated blocks and near-duplicate pairs zero)
+against the unchanged 800 ceiling; the gate remains red on extra
+and is stated plainly.
+
+Workplace depth adds 30 people, safety, sustainability and energy
+calculators (roster gaps, tenure mix, training seats, leave clash,
+overtime spread, incident trend, corrective-action ageing, PPE and
+guard cover, exposure quotients, solar self-consumption, water
+balance, carbon intensity, peak shaving and heat recovery), 18 crew,
+safety and resource insight reports and 10 workplace data-quality
+assertions, bringing the surface to 1,426 calculators, 646 insight
+reports and 114 assertions over the same 502 leaf commands and 52
+entities. Duplicate-extra fell to 3,825 (filtered 7.32%, repeated
+blocks and near-duplicate pairs zero) against the unchanged 800
+ceiling; the gate remains red on extra and is stated plainly.
+
+Planning depth adds 30 critical-chain, capacity-loading, sequencing
+and shipment-consolidation calculators, 18 TNA, capacity and booking
+window reports and 10 planning data-quality assertions, bringing the
+surface to 1,396 calculators, 628 insight reports and 104 assertions
+over the same 502 leaf commands and 52 entities. Calculator
+parameters state with semicolons so list values keep their commas,
+unknown settings and status filters on status-less entities refuse
+typed, decimal text states plain notation only, boolean record keys
+refuse, and unused date, migration and record helpers are deleted.
+Duplicate-extra fell to 3,942 (filtered 7.71%, repeated blocks and
+near-duplicate pairs zero) against the unchanged 800 ceiling; the
+gate remains red on extra and is stated plainly.
+
+Data-portability hardening: bundle import refuses unknown and null
+row fields and unvalidated creation stamps per row and counts
+refused rows (not refusal entries); bundle export reads one
+snapshot; backup restore proves schema shape, foreign keys and an
+active-admin actor before swapping, keeping a pre-restore safety
+copy; file outputs refuse the live database and its wal/shm
+sidecars; CSV exports escape spreadsheet formulas and audit export
+requires admin; audit detail states old-to-new values for updates
+and settings; debit-note settlement settles only that note's own
+accruals with one audit row each; report, search and audit totals
+are real counts beyond the limit. Docker first-run init is
+documented, Compose loads `.env`, CI gains timeouts, concurrency,
+one coverage cell, a Docker smoke job and a duplication-baseline
+raise guard, and Sentry PII collection is off explicitly. Supply
+depth adds 25 fabric/trim booking calculators, 15 supply reports
+and 8 supply data-quality assertions, bringing the surface to
+1,366 calculators, 610 insight reports and 94 assertions over the
+same 502 leaf commands and 52 entities. Duplicate-extra fell to
+3,989 (filtered 7.96%, repeated blocks and near-duplicate pairs
+zero) against the unchanged 800 ceiling; the gate remains red on
+extra and is stated plainly.
+
+Idempotency records now complete for any returned payload, so
+partial bundle imports and failed data-quality runs replay their
+stored answer and exit code instead of re-applying; finance and
+quality command binders mutate by default with explicit read
+binders. Declared per-entity update validators guard invoice,
+order, roll and reassignment floors, the last active admin cannot
+be suspended or demoted, init refuses an existing non-admin actor,
+settings/logging/sentry setup and corrupt stored settings answer
+inside the typed exit envelope, schema drift refuses typed while
+health exits negative, and reported percents and basis points use
+exact Decimal fragments with one half-up rounding mode. Commercial
+depth adds 25 LC, freight, margin, payment-terms and FX
+calculators, 15 currency/terms/margin reports and 8 finance
+data-quality assertions, bringing the surface to 1,341 calculators,
+595 insight reports and 86 assertions over the same 502 leaf
+commands and 52 entities. Duplicate-extra fell further to 4,034
+(filtered 8.18%) against the unchanged 800 ceiling; the gate
+remains red on extra and is stated plainly.
+
+Conversion pass over the calculator surface: over 700 pure-arithmetic
+calculator bodies now declare as model rows over one safe Decimal
+expression evaluator, pair verdicts declare through the same engine,
+and the size/style mix boards, expedite rows, packing plan and
+container stowage each have one shared mechanic. Dated domain
+boards now declare entry fields, verdict and counts over one
+board runner instead of copying the fetch/shape/count loop, and
+calculator case tables declare one header row per calculator with
+exact outcome rows instead of repeated dict shapes. Duplicate-extra
+fell from 6,799 to 4,178 and repeated six-line blocks from 50 to 0
+against ceilings of 800 and 3 that were not raised; filtered
+duplication is 8.65% against 18.0. The gate remains red on extra
+and is stated plainly rather than gamed. Remaining averages are exact:
+the dec_avg aggregate returns the exact mean rounded once, and no
+AVG( remains in source SQL. Calculator model families consolidate from 67 modules to 45
+area homes (finishing, printing, dyehouse, fabric, pattern,
+sewing operations, knitwear, sport kit, warehouse, flow,
+workplace, channel, lab, safety, trade finance, working
+capital, season, fastness and circular), each family keeping
+its declared rows and registry order. Calculator families added since
+0.8.0 (denim finishing, flatbed knitwear, lingerie, high-visibility,
+DTG and sublimation printing, laboratory assurance, compliance
+operations and floor-flow production) bring the surface to 1,316 calculators
+and 580 insight reports over the same 502 leaf commands and 52 entities. Data-quality
+assertions grow from 39 to 78 on the existing leaves, each with a
+failing-row outcome test, and pipeline health totals runs, failures
+and violations per kind across the recorded lineage. The model
+expression evaluator splits into one method per node kind, runtime
+dependencies carry upper bounds, aggregate queries fetch through one
+typed store path instead of per-caller optional narrowing or silent
+zero substitution, and dated boards bind as_of placeholders by
+convention, stating params only for derived values. Probability and
+queue calculators are exact: binomial coverage is rational, Poisson
+and Erlang terms are Decimal recurrences, and the normal quantile and
+arctangent are stated-precision Decimal approximations with pinned
+error bounds, so no binary float remains in calculator arithmetic.
+Declared calculator and board rows validate at registration, so a
+mistyped helper, accessor or parameter refuses where the row is
+declared instead of at first call. Dated boards and command families
+declare as rows over one runner and one command table, status
+transitions go through one guarded store helper, and shared test
+seed steps are fixtures. Pipeline assertion counts and their run
+records now commit in one transaction, the session actor binds once
+and refuses rebinding, CI runs the README quick start as written,
+and a suite pin keeps the lockfile matched to the declared runtime
+dependencies.
+
 ## 0.8.0
 
 Data-quality and lineage depth on the existing 52 entities: pipeline

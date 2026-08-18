@@ -22,7 +22,7 @@ def test_amendment_ageing_board_proposed_kinds(factory: Cli) -> None:
     empty_board = factory.ok("planning amendment-ageing", as_of="2026-03-25")
     assert empty_board["verdict"] == "amendments_current"
     assert empty_board["proposed"] == 0
-    factory.order_amendment(code="AMD-1", new_quantity=1200, reason="buyer upsized")
+    factory.order_amendment(new_quantity=1200, reason="buyer upsized")
     ageing_board = factory.negative("planning amendment-ageing", as_of="2030-01-01")
     assert ageing_board["verdict"] == "amendments_stale"
     assert ageing_board["proposed"] == 1
@@ -50,9 +50,12 @@ def test_certificate_horizon_board_expired_and_expiring(factory: Cli) -> None:
 
 
 def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
-    factory.operator_certification(code="CERT-OP1", skill="sewing", expiry_date="2026-04-15")
+    factory.operator_certification("CERT-OP1", expiry_date="2026-04-15")
     factory.operator_certification(
-        code="CERT-OP2", operator_code="OP-2", skill="quality", expiry_date="2027-04-15"
+        "CERT-OP2",
+        operator_code="OP-2",
+        skill="quality",
+        expiry_date="2027-04-15",
     )
     gap_board = factory.negative("quality certification-gap", as_of="2026-03-25", horizon_days=60)
     assert gap_board["verdict"] == "certification_cliff"
@@ -65,11 +68,11 @@ def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
 
 
 def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
-    factory.wash_recipe(code="WR-1")
-    factory.wash_batch(code="WB-1", quantity=500)
+    factory.wash_recipe()
+    factory.wash_batch(quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=320, completed_date="2026-03-10")
-    factory.wash_batch(code="WB-2", quantity=300, garment_weight_kg="75")
+    factory.wash_batch("WB-2", quantity=300, garment_weight_kg="75")
     factory.ok("wash-batch transition", key="WB-2", to="running")
     factory.ok("wash-batch fail", key="WB-2", reason="machine fault")
     wash_board = factory.negative("planning wash-batches", as_of="2027-01-15", days=365)
@@ -80,13 +83,13 @@ def test_wash_batch_board_done_and_failed(factory: Cli) -> None:
     assert enzyme_entry["done_batches"] == 1
     assert enzyme_entry["failed_batches"] == 1
     assert enzyme_entry["pieces"] == 800
-    assert enzyme_entry["avg_shrinkage_bp"] == 320.0
-    assert enzyme_entry["avg_target_bp"] == 300.0
+    assert enzyme_entry["avg_shrinkage_bp"] == "320.00"
+    assert enzyme_entry["avg_target_bp"] == "300.00"
 
 
 def test_label_batch_board_void_share(factory: Cli) -> None:
-    factory.label_batch(code="LB-1", label_count=100)
-    factory.label_batch(code="LB-2", kind="piece", prefix="PCE")
+    factory.label_batch(label_count=100)
+    factory.label_batch("LB-2", kind="piece", prefix="PCE")
     factory.ok("label-batch void", key="LB-2", reason="printer jam")
     label_board = factory.negative("planning label-batches", as_of="2026-03-25")
     assert label_board["verdict"] == "label_voids_present"
@@ -100,10 +103,10 @@ def test_label_batch_board_void_share(factory: Cli) -> None:
 
 
 def test_incentive_payout_board_zero_share(factory: Cli) -> None:
-    factory.incentive_scheme(code="INC-STD")
-    factory.line_operator(name="Operator OP-1", skill_grade="A", efficiency_bp=9000)
+    factory.incentive_scheme()
+    factory.line_operator(name="Operator OP-1")
     factory.line_operator(
-        operator_code="OP-2", name="Operator OP-2", skill_grade="A", efficiency_bp=7000
+        operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000
     )
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
@@ -119,11 +122,9 @@ def test_incentive_payout_board_zero_share(factory: Cli) -> None:
 
 
 def test_fit_comment_board_critical_open(factory: Cli) -> None:
-    factory.sample(code="SMP-FIT")
-    factory.fit_comment(
-        code="FC-1", area="sleeve", comment="sleeve pitch twisted", severity="critical"
-    )
-    factory.fit_comment(code="FC-2", area="hem", comment="hem uneven", severity="minor")
+    factory.sample()
+    factory.fit_comment("FC-1", comment="sleeve pitch twisted")
+    factory.fit_comment("FC-2", area="hem", comment="hem uneven", severity="minor")
     comment_board = factory.negative("quality fit-comments", as_of="2030-01-01")
     assert comment_board["verdict"] == "fit_critical_open"
     assert comment_board["critical_open"] == 1

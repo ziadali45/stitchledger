@@ -3,87 +3,34 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import assert_calc_refusal, calc_cases, refused_call
+from tests.conftest import assert_calc_refusal, calc_cases, calc_rows, refused_call
 
-MORE_CASES = [
-    (
-        "bundle-throughput",
-        {"pitch_minutes": "0.5", "bundle_size": "50"},
-        {"pieces_per_shift": "960.00", "bundles_per_shift": "19.20", "minutes_per_bundle": "25.00"},
-    ),
-    (
-        "cutting-waste",
-        {
-            "marker_length_m": "6.5",
-            "fabric_width_m": "1.8",
-            "pattern_area_m2": "0.85",
-            "garments_in_marker": "12",
-        },
-        {"waste_m2": "1.5000", "waste_pct": "12.82", "efficiency_pct": "87.18"},
-    ),
-    (
-        "balance-loss",
-        {"total_smv": "12.5", "operators": "25", "pitch_minutes": "0.6"},
-        {"ideal_pieces": "960.00", "actual_pieces": "800.00", "lost_pieces": "160.00"},
-    ),
-    (
-        "first-pass-yield",
-        {"inspected": "1000", "passed_first_time": "940"},
-        {"first_pass_yield_pct": "94.00", "rework_units": 60, "verdict": "watch"},
-    ),
-    (
-        "shade-band",
-        {"delta_e": "1.8"},
-        {"utilisation_pct": "120.00", "band": "slight", "verdict": "borderline"},
-    ),
-    (
-        "measurement-tolerance",
-        {"spec_cm": "100", "actual_cm": "101.2", "tolerance_cm": "1"},
-        {"deviation_cm": "1.20", "within_tolerance": False, "verdict": "fail"},
-    ),
-    (
-        "quote-price",
-        {"cost_cents": "393", "margin_bp": "2000", "commission_bp": "500"},
-        {"price_cents": 524, "price_usd": "5.24", "margin_cents": 105, "commission_cents": 27},
-    ),
-    (
-        "payment-terms-cost",
-        {"amount_cents": "625000", "terms_days": "90", "annual_rate_bp": "1200"},
-        {"financing_cost_cents": 18494, "effective_price_cents": 606506, "cost_pct": "2.96"},
-    ),
-    (
-        "freight-per-garment",
-        {"container_cost_cents": "300000", "pieces": "8000", "capacity_pieces": "10000"},
-        {"freight_per_garment_cents": "37.50", "fill_pct": "80.00", "wasted_freight_cents": 60000},
-    ),
-    (
-        "operators-for-date",
-        {"quantity": "10000", "smv_minutes": "12.5", "working_days": "10"},
-        {"operators_required": 33, "utilisation_pct": "98.64"},
-    ),
-    (
-        "critical-path",
-        {
-            "fabric_days": "45",
-            "trim_days": "30",
-            "cutting_days": "5",
-            "sewing_days": "20",
-            "finishing_days": "7",
-            "buffer_days": "5",
-        },
-        {"material_days": 45, "critical_material": "fabric", "total_lead_days": 82},
-    ),
-    (
-        "carton-weight",
-        {
-            "pieces": "24",
-            "garment_weight_kg": "0.25",
-            "packaging_weight_kg": "0.5",
-            "limit_kg": "6",
-        },
-        {"gross_weight_kg": "6.500", "pieces_to_remove": 2, "verdict": "overweight"},
-    ),
-]
+MORE_CASES = calc_rows(
+    "bundle-throughput|pitch_minutes,bundle_size",
+    "0.5;50|pieces_per_shift=960.00;bundles_per_shift=19.20;minutes_per_bundle=25.00",
+    "cutting-waste|marker_length_m,fabric_width_m,pattern_area_m2,garments_in_marker",
+    "6.5;1.8;0.85;12|waste_m2=1.5000;waste_pct=12.82;efficiency_pct=87.18",
+    "balance-loss|total_smv,operators,pitch_minutes",
+    "12.5;25;0.6|ideal_pieces=960.00;actual_pieces=800.00;lost_pieces=160.00",
+    "first-pass-yield|inspected,passed_first_time",
+    "1000;940|first_pass_yield_pct=94.00;rework_units=60;verdict=watch",
+    "shade-band|delta_e",
+    "1.8|utilisation_pct=120.00;band=slight;verdict=borderline",
+    "measurement-tolerance|spec_cm,actual_cm,tolerance_cm",
+    "100;101.2;1|deviation_cm=1.20;within_tolerance=False;verdict=fail",
+    "quote-price|cost_cents,margin_bp,commission_bp",
+    "393;2000;500|price_cents=524;price_usd=5.24;margin_cents=105;commission_cents=27",
+    "payment-terms-cost|amount_cents,terms_days,annual_rate_bp",
+    "625000;90;1200|financing_cost_cents=18494;effective_price_cents=606506;cost_pct=2.96",
+    "freight-per-garment|container_cost_cents,pieces,capacity_pieces",
+    "300000;8000;10000|freight_per_garment_cents=37.50;fill_pct=80.00;wasted_freight_cents=60000",
+    "operators-for-date|quantity,smv_minutes,working_days",
+    "10000;12.5;10|operators_required=33;utilisation_pct=98.64",
+    "critical-path|fabric_days,trim_days,cutting_days,sewing_days,finishing_days,buffer_days",
+    "45;30;5;20;7;5|material_days=45;critical_material=fabric;total_lead_days=82",
+    "carton-weight|pieces,garment_weight_kg,packaging_weight_kg,limit_kg",
+    "24;0.25;0.5;6|gross_weight_kg=6.500;pieces_to_remove=2;verdict=overweight",
+)
 
 
 @calc_cases(MORE_CASES)
@@ -91,8 +38,7 @@ def test_new_calculator_exact_outcomes() -> None:
     pass
 
 
-@pytest.mark.parametrize(
-    ("name", "params"),
+@pytest.mark.parametrize( ("name", "params"),
     [
         ("bundle-throughput", {"pitch_minutes": "0.5", "bundle_size": "0"}),
         (

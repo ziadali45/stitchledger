@@ -12,14 +12,12 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import finance as C
+from stitchledger.errors import fail
 
-C = grouped("finance")
 
-
-@C(
-    "fixed_setup_cents:i inhouse_variable_cents_per_piece:i"
+@C( "fixed_setup_cents:i inhouse_variable_cents_per_piece:i"
     " vendor_rate_cents_per_piece:i transport_cents_per_piece:i=0"
     " reject_bp:bp=0 handling_cents_per_reject:i=0 planned_pieces:i"
 )
@@ -39,7 +37,7 @@ def make_or_buy_volume(values: Values) -> CalcResult:
     handling = values.integer("handling_cents_per_reject")
     planned = values.positive_int("planned_pieces")
     if reject_rate >= 1:
-        raise unusable("bad_reject_rate", "reject_bp must be below 10000")
+        fail("bad_reject_rate", "reject_bp must be below 10000")
     vendor_per_accepted = Decimal(make_or_rate) + (Decimal(transport) + reject_rate * handling) / (
         1 - reject_rate
     )
@@ -65,8 +63,7 @@ def make_or_buy_volume(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "reserved_pieces_per_day:i days:i reservation_fee_cents_per_piece:i"
+@C( "reserved_pieces_per_day:i days:i reservation_fee_cents_per_piece:i"
     " utilisation_bp:bp spot_premium_cents_per_piece:i"
 )
 def capacity_reservation_cost(values: Values) -> CalcResult:
@@ -106,8 +103,7 @@ def capacity_reservation_cost(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "pieces:i base_rate_cents_per_piece:i premium_bp:bp days_saved:i"
+@C( "pieces:i base_rate_cents_per_piece:i premium_bp:bp days_saved:i"
     " late_penalty_cents_per_day:i avoided_chargeback_cents:i=0"
 )
 def expedite_premium(values: Values) -> CalcResult:
@@ -138,8 +134,7 @@ def expedite_premium(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "rejected_pieces:i garment_value_cents_per_piece:i"
+@C( "rejected_pieces:i garment_value_cents_per_piece:i"
     " vendor_rate_cents_per_piece:i chargeback_bp:bp cap_cents:i=0"
 )
 def reject_chargeback(values: Values) -> CalcResult:
@@ -207,46 +202,31 @@ def retention_financing_cost(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "total_pieces:i primary_capacity:i secondary_capacity:i"
-    " primary_rate_cents:i secondary_rate_cents:i min_secondary_bp:bp=0"
+_OUTSOURCING_ROWS_1 = model_rows("finance", "dual-sourcing-split|"
+    "total_pieces:i primary_capacity:i secondary_capacity:i primary_rate_cents:i "
+    "secondary_rate_cents:i min_secondary_bp:bp=0|"
+    "dual_sourcing_total:positive_int:total_pieces,primary_capacity:integer:primary_capacity,"
+    "secondary_capacity:integer:secondary_capacity,primary_rate:integer:primary_rate_cents,"
+    "secondary_rate:integer:secondary_rate_cents,min_share:bp_frac:min_secondary_bp|"
+    "!2:bad_rates:secondary_rate_cents must not undercut the primary rate::secondary_rate < "
+    "primary_rate;"
+    "minimum_secondary=ceil(Decimal(dual_sourcing_total) * min_share);"
+    "!2:min_share_unavailable:secondary capacity cannot hold the minimum qualifying "
+    "share::minimum_secondary > secondary_capacity;"
+    "secondary=max(minimum_secondary, dual_sourcing_total - primary_capacity);"
+    "!2:insufficient_capacity:combined capacity cannot hold total_pieces::secondary > "
+    "secondary_capacity or secondary > dual_sourcing_total;"
+    "primary=dual_sourcing_total - secondary;"
+    "total_cost=primary * primary_rate + secondary * secondary_rate;"
+    "premium=total_cost - dual_sourcing_total * primary_rate|"
+    "dual_sourced single_sourced secondary|primary_pieces=primary;secondary_pieces=secondary;"
+    "secondary_share_pct=pct(Decimal(secondary), Decimal(dual_sourcing_total));"
+    "primary_cost_cents=primary * primary_rate;"
+    "secondary_cost_cents=secondary * secondary_rate;total_cost_cents=total_cost;"
+    "blended_cents_per_piece=v.quantize(Decimal(total_cost) / dual_sourcing_total);"
+    "qualification_premium_cents=premium|"
+    "Split volume between a cheaper primary and a qualified secondary.",
 )
-def dual_sourcing_split(values: Values) -> CalcResult:
-    """Split volume between a cheaper primary and a qualified secondary.
-
-    The secondary takes the larger of its minimum qualifying share
-    and whatever the primary cannot hold. The premium over the
-    all-primary rate is the price of keeping the second source warm.
-    """
-    dual_sourcing_total = values.positive_int("total_pieces")
-    primary_capacity = values.integer("primary_capacity")
-    secondary_capacity = values.integer("secondary_capacity")
-    primary_rate = values.integer("primary_rate_cents")
-    secondary_rate = values.integer("secondary_rate_cents")
-    min_share = values.bp_frac("min_secondary_bp")
-    if secondary_rate < primary_rate:
-        raise unusable("bad_rates", "secondary_rate_cents must not undercut the primary rate")
-    minimum_secondary = ceil(Decimal(dual_sourcing_total) * min_share)
-    if minimum_secondary > secondary_capacity:
-        raise unusable(
-            "min_share_unavailable", "secondary capacity cannot hold the minimum qualifying share"
-        )
-    secondary = max(minimum_secondary, dual_sourcing_total - primary_capacity)
-    if secondary > secondary_capacity or secondary > dual_sourcing_total:
-        raise unusable("insufficient_capacity", "combined capacity cannot hold total_pieces")
-    primary = dual_sourcing_total - secondary
-    total_cost = primary * primary_rate + secondary * secondary_rate
-    premium = total_cost - dual_sourcing_total * primary_rate
-    return "dual_sourced" if secondary else "single_sourced", {
-        "primary_pieces": primary,
-        "secondary_pieces": secondary,
-        "secondary_share_pct": pct(Decimal(secondary), Decimal(dual_sourcing_total)),
-        "primary_cost_cents": primary * primary_rate,
-        "secondary_cost_cents": secondary * secondary_rate,
-        "total_cost_cents": total_cost,
-        "blended_cents_per_piece": v.quantize(Decimal(total_cost) / dual_sourcing_total),
-        "qualification_premium_cents": premium,
-    }
 
 
-OUTSOURCING_CALCS: tuple[Calc, ...] = C.calcs
+OUTSOURCING_CALCS = calcs_from(__name__) + _OUTSOURCING_ROWS_1

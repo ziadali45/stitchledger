@@ -6,9 +6,7 @@ from tests.conftest import Cli
 
 
 def test_buyer_crud_cycle(cli: Cli) -> None:
-    created = cli.create(
-        "buyer", code="B-01", name="Northwind", country="DE", payment_terms_days="45"
-    )
+    created = cli.buyer("B-01", name="Northwind", country="DE", payment_terms_days="45")
     assert created["code"] == "B-01"
     assert created["status"] == "active"
     assert created["payment_terms_days"] == 45
@@ -24,7 +22,7 @@ def test_buyer_crud_cycle(cli: Cli) -> None:
 
 
 def test_duplicate_code_refused(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     cli.refused_create("buyer", code="B-01", name="Two", error="duplicate_code")
 
 
@@ -39,7 +37,7 @@ def test_missing_and_bad_input(cli: Cli) -> None:
 
 
 def test_transitions_guarded(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     held = cli.ok("buyer transition", key="B-01", to="on_hold")
     assert held["status"] == "on_hold"
     back = cli.ok("buyer transition", key="B-01", to="active")
@@ -52,7 +50,7 @@ def test_transitions_guarded(cli: Cli) -> None:
 
 
 def test_update_cannot_change_code_or_status(cli: Cli) -> None:
-    cli.create("buyer", code="B-01", name="One")
+    cli.buyer("B-01", name="One")
     # Status and code are not update arguments at all: argparse refuses.
     update_cannot_code, _, stderr = cli.text("buyer update", key="B-01", status="closed")
     assert update_cannot_code == 2
@@ -70,14 +68,16 @@ def test_reference_resolution_and_missing_ref(factory: Cli) -> None:
         "PO-2", buyer_id="1", style_id="1", quantity="10", unit_price_cents="1.00"
     )
     assert by_id["buyer_id"] == 1
-    assert by_id["unit_price_usd"] == "1.00"
+    assert by_id["unit_price_amount"] == "1.00" and by_id["currency"] == "USD"
+    assert "unit_price_usd" not in by_id
 
 
 def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
     for index in range(5):
-        factory.ok("buyer create", code=f"B-1{index}", name=f"Buyer {index} 50%_off")
+        factory.buyer(f"B-1{index}", name=f"Buyer {index} 50%_off")
     page = factory.ok("buyer list", limit="2", offset="1")
     assert page["total"] == 6
+    assert page["returned"] == 2
     assert len(page["rows"]) == 2
     found = factory.ok("buyer list", search="50%_off")
     assert found["total"] == 5  # wildcards match literally, not as patterns
@@ -87,24 +87,18 @@ def test_list_search_pagination_and_like_escape(factory: Cli) -> None:
     assert filtered["total"] == 0
     bad_limit = factory.refused("buyer list", limit="9999", expect=2)
     assert bad_limit["error"] == "out_of_range"
+    # Entities with no searchable field refuse search, never zero rows.
+    unsearchable = factory.refused("production-entry list", search="x", expect=2)
+    assert unsearchable["error"] == "no_search"
 
 
 def test_actor_permissions(cli: Cli) -> None:
-    cli.create("actor", code="vera", name="Vera", role="viewer")
-    cli.create("actor", code="sam", name="Sam", role="storekeeper")
+    cli.create("actor", "vera", name="Vera", role="viewer")
+    cli.create("actor", "sam", name="Sam", role="storekeeper")
     denied = cli.refused_create("buyer", actor="vera", code="B-01", name="One")
     assert denied["error"] == "permission_denied"
     # Storekeeper can create fabric but not buyers or finance records.
-    roll = cli.ok(
-        "fabric-roll create",
-        actor="sam",
-        code="R-1",
-        fabric_code="FAB-1",
-        colour="navy",
-        width_cm="180",
-        gsm="180",
-        length_m="100",
-    )
+    roll = cli.fabric_roll("R-1", actor="sam")
     assert roll["status"] == "received"
     denied_finance = cli.refused_create(
         "invoice",

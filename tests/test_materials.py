@@ -10,8 +10,7 @@ from tests.conftest import Cli, inspect_roll_ok, reserve
 from stitchledger.domain_materials import test_verdict as verdict_of
 
 
-@pytest.mark.parametrize(
-    ("kind", "result", "limit", "expected"),
+@pytest.mark.parametrize( ("kind", "result", "limit", "expected"),
     [
         ("shrinkage", "-3.5", "4", "pass"),
         ("shrinkage", "-4.5", "4", "fail"),
@@ -28,7 +27,7 @@ def test_verdict_rules(kind: str, result: str, limit: str, expected: str) -> Non
 
 
 def make_test(factory: Cli, code: str, kind: str, result: str, limit: str) -> dict:
-    return factory.fabric_test(code=code, kind=kind, result_value=result, limit_value=limit)
+    return factory.fabric_test(code, kind=kind, result_value=result, limit_value=limit)
 
 
 def test_fabric_test_close_derives_verdict(factory: Cli) -> None:
@@ -65,12 +64,11 @@ def test_roll_untested_summary(factory: Cli) -> None:
 
 
 def add_roll(factory: Cli, code: str, lot: str, metres: str) -> None:
-    factory.fabric_roll(code=code, shade_lot=lot, length_m=metres)
+    factory.fabric_roll(code, shade_lot=lot, length_m=metres)
     inspect_roll_ok(factory, code=code, metres=metres)
 
 
-def test_shade_plan_prefers_single_covering_lot(factory: Cli) -> None:
-    inspect_roll_ok(factory)  # R-1, lot S1, 1500 m free
+def test_shade_plan_prefers_single_covering_lot(factory: Cli, roll_inspected: Cli) -> None:
     add_roll(factory, "R-2", "S2", "400")
     add_roll(factory, "R-3", "S2", "400")
     plan = factory.ok("fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="700")
@@ -84,8 +82,7 @@ def test_shade_plan_prefers_single_covering_lot(factory: Cli) -> None:
     ]
 
 
-def test_shade_plan_short_without_mixing(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_shade_plan_short_without_mixing(factory: Cli, roll_inspected: Cli) -> None:
     add_roll(factory, "R-2", "S2", "400")
     shade_plan_payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="1600"
@@ -106,8 +103,7 @@ def test_shade_plan_short_without_mixing(factory: Cli) -> None:
     assert sum(Decimal(row["metres"]) for row in mixed["plan"]) == Decimal("1600")
 
 
-def test_shade_plan_respects_reservations(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_shade_plan_respects_reservations(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1400")
     shade_plan_payload = factory.negative(
         "fabric shade-plan", fabric_code="FAB-1", colour="navy", required_m="200"
@@ -116,8 +112,7 @@ def test_shade_plan_respects_reservations(factory: Cli) -> None:
     assert shade_plan_payload["shortfall_m"] == "100"
 
 
-def test_remnant_return_and_stock(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_remnant_return_and_stock(factory: Cli, roll_inspected: Cli) -> None:
     factory.refused("remnant return", key="R-1", code="REM-1", metres="10", error="roll_not_issued")
     reserve(factory, "RSV-1", "1000")
     factory.ok("reservation issue", key="RSV-1")

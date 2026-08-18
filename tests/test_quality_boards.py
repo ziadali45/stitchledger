@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, inspect_roll_ok, make_bundle, pack, trim_stock
+from tests.conftest import Cli, accept_final, make_bundle, only_row, pack, trim_stock
 
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
-    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
-    factory.ok(
-        "inspection result",
+    factory.inspection(code, aql="2.5")
+    factory.ok("inspection result",
         key=code,
         defects_found=defects,
         inspector=inspector,
@@ -33,18 +32,14 @@ def test_inspector_workload_concentration(factory: Cli) -> None:
 
 def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
     _closed_inspection(factory, "INS-A", "Nadia", defects=12)
-    factory.defect_record(
-        inspection_id="INS-A",
+    factory.defect_record( inspection_id="INS-A",
         defect_code="NEEDLE-FRAGMENT",
         category="fabric",
         severity="critical",
         count=2,
     )
-    factory.defect_record(
-        inspection_id="INS-A",
+    factory.defect_record( inspection_id="INS-A",
         defect_code="OPEN-SEAM",
-        category="stitching",
-        severity="major",
         count=10,
     )
     defect_severity_payload = factory.negative("quality severity-mix", as_of="2026-03-25", days=90)
@@ -61,12 +56,8 @@ def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
 
 def test_rework_ageing_cost_prices_queue(factory: Cli) -> None:
     make_bundle(factory)
-    factory.rework_order(
-        code="RW-OLD", defect_code="OPEN-SEAM", quantity=120, opened_date="2026-02-01"
-    )
-    factory.rework_order(
-        code="RW-NEW", defect_code="OPEN-SEAM", quantity=30, opened_date="2026-03-20"
-    )
+    factory.rework_order("RW-OLD", defect_code="OPEN-SEAM", quantity=120, opened_date="2026-02-01")
+    factory.rework_order("RW-NEW", defect_code="OPEN-SEAM", quantity=30, opened_date="2026-03-20")
     rework_ageing_payload = factory.negative(
         "quality rework-ageing-cost", as_of="2026-03-25", cost_cents_per_piece=100
     )
@@ -90,8 +81,7 @@ def test_final_audit_readiness_uninspected_urgent_then_ready(factory: Cli) -> No
     assert ready["ready"] == 1
 
 
-def test_shade_lot_fragmentation_small_lots(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_shade_lot_fragmentation_small_lots(factory: Cli, roll_inspected: Cli) -> None:
     shade_lot_result = factory.ok("fabric shade-fragmentation", as_of="2026-03-25")
     assert shade_lot_result["verdict"] == "shade_consolidated"
     (shade_lot_entry,) = shade_lot_result["rows"]
@@ -124,7 +114,7 @@ def test_bundle_ageing_and_sample_ageing_empty(factory: Cli) -> None:
 
 
 def test_sample_ageing_overdue_sent_sample(factory: Cli) -> None:
-    factory.sample(code="SMP-1", sent_date="2026-03-01", due_date="2026-03-15")
+    factory.sample("SMP-1", sent_date="2026-03-01", due_date="2026-03-15")
     sample_ageing_payload = factory.negative("planning sample-ageing", as_of="2026-03-25")
     assert sample_ageing_payload["verdict"] == "samples_overdue"
     assert sample_ageing_payload["overdue"] == 1
@@ -142,51 +132,44 @@ def test_sample_ageing_overdue_sent_sample(factory: Cli) -> None:
 def test_defect_escapes_clear_before_packing(factory: Cli) -> None:
     payload = factory.ok("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "clear"
-    (row,) = payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["packed"] == 0
+    row = only_row(payload, po="PO-1", packed=0)
     assert row["expected_escapes"] is None
     assert row["state"] == "not_packed"
     assert payload["total_expected_escapes"] == "0.00"
 
 
-def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli) -> None:
-    pack(factory, 1000)
+def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli, packed: Cli) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "uninspected_packed_present"
     assert payload["uninspected_packed_orders"] == ["PO-1"]
-    (row,) = payload["rows"]
-    assert row["packed"] == 1000
-    assert row["sampled"] == 0
+    row = only_row(payload, packed=1000, sampled=0)
     assert row["defect_rate_pct"] is None
     assert row["expected_escapes"] is None
     assert row["state"] == "uninspected_packed"
 
 
-def test_defect_escapes_accepted_lot_still_carries_exposure(factory: Cli) -> None:
-    accept_final(factory)
-    pack(factory, 1000)
+def test_defect_escapes_accepted_lot_still_carries_exposure(
+    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "escape_risk_present"
     assert payload["escape_risk_orders"] == ["PO-1"]
     assert payload["total_expected_escapes"] == "34.50"
-    (row,) = payload["rows"]
-    assert row["sampled"] == 80
-    assert row["defects_found"] == 3
-    assert row["defect_rate_pct"] == "3.75"
-    assert row["unsampled_packed"] == 920
-    assert row["expected_escapes"] == "34.50"
-    assert row["state"] == "escape_risk"
+    only_row( payload,
+        sampled=80,
+        defects_found=3,
+        defect_rate_pct="3.75",
+        unsampled_packed=920,
+        expected_escapes="34.50",
+        state="escape_risk",
+    )
 
 
-def test_defect_escapes_watch_band_under_stated_threshold(factory: Cli) -> None:
-    accept_final(factory)
-    pack(factory, 1000)
+def test_defect_escapes_watch_band_under_stated_threshold(
+    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25", escape_threshold="40")
     assert payload["verdict"] == "escape_watch_present"
     assert payload["escape_threshold"] == "40.00"
-    (row,) = payload["rows"]
-    assert row["state"] == "escape_watch"
+    only_row(payload, state="escape_watch")
 
 
 def test_defect_escapes_clean_sample_contains(factory: Cli) -> None:
@@ -194,15 +177,11 @@ def test_defect_escapes_clean_sample_contains(factory: Cli) -> None:
     pack(factory, 1000)
     payload = factory.ok("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "escapes_contained"
-    (row,) = payload["rows"]
-    assert row["defect_rate_pct"] == "0.00"
-    assert row["expected_escapes"] == "0.00"
-    assert row["state"] == "contained"
+    only_row(payload, defect_rate_pct="0.00", expected_escapes="0.00", state="contained")
 
 
 def test_defect_escapes_refuses_nonpositive_threshold(factory: Cli) -> None:
-    factory.refused(
-        "quality defect-escapes",
+    factory.refused( "quality defect-escapes",
         as_of="2026-03-25",
         escape_threshold="0",
         expect=2,

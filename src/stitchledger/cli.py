@@ -8,6 +8,7 @@ replay and error mapping live here once, not per command.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import json
 import sqlite3
@@ -49,7 +50,8 @@ __all__ = [
     "req",
 ]
 from stitchledger.config import Settings
-from stitchledger.errors import StitchError, refused, unusable
+from stitchledger.errors import StitchError, fail, refuse, unusable
+from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import configure_logging, get_logger, init_sentry, record_command
 from stitchledger.records import require_actor
 from stitchledger.render import Payload, emit, jsonable
@@ -139,18 +141,23 @@ def _idempotent(
         )
         if idempotent_row is not None:
             if idempotent_row["request_hash"] != digest:
-                raise refused(
+                refuse(
                     "idempotency_conflict",
                     f"idempotency key {key!r} was used for a different request",
                 )
             if not idempotent_row["outcome_json"]:
-                raise refused(
+                refuse(
                     "idempotency_pending",
                     f"idempotency key {key!r} has a pending reservation; reconcile first",
                 )
             outcome: Payload = json.loads(str(idempotent_row["outcome_json"]))
+            # The stored envelope carries the original exit code under
+            # a reserved key so a negative-but-mutating answer (bundle
+            # partial, failed data-quality assertion) replays with the
+            # same code instead of being re-applied or reported as ok.
+            stored_code = outcome.pop("_exit_code", 0)
             outcome["idempotent_replay"] = True
-            return outcome
+            return outcome, stored_code if isinstance(stored_code, int) else 0
         session.execute(
             "INSERT INTO idempotency_keys(key, actor, command, request_hash, outcome_json,"
             " created_at) VALUES (?, ?, ?, ?, '', ?)",
@@ -159,9 +166,10 @@ def _idempotent(
     return None
 
 
-def _complete_idempotent(ctx: Context, key: str, payload: Payload) -> None:
+def _complete_idempotent(ctx: Context, key: str, payload: Payload, code: int) -> None:
     session = ctx.db()
     stored = {name: value for name, value in payload.items() if name != "idempotent_replay"}
+    stored["_exit_code"] = code
     with session.transaction():
         session.execute(
             "UPDATE idempotency_keys SET outcome_json = ? WHERE key = ?",
@@ -175,7 +183,17 @@ def _release_idempotent(ctx: Context, key: str) -> None:
         session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
 
 
+# Bounded: a process serves one command table in production and a
+# handful in tests, so the cache keeps the most recent few tables
+# instead of growing with every table a caller ever builds.
+_PARSER_CACHE_LIMIT = 4
 _PARSER_CACHE: dict[tuple[Command, ...], argparse.ArgumentParser] = {}
+
+
+def _emit_refusal(settings: Settings, payload: Payload) -> None:
+    """Render a refusal; a closed stderr pipe must not mask its code."""
+    with contextlib.suppress(BrokenPipeError):
+        emit(settings, payload, error=True)
 
 
 def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
@@ -187,6 +205,8 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     if parser is None:
         parser = build_parser(commands)
         _PARSER_CACHE[table_key] = parser
+        while len(_PARSER_CACHE) > _PARSER_CACHE_LIMIT:
+            _PARSER_CACHE.pop(next(iter(_PARSER_CACHE)))
     try:
         args = parser.parse_args(list(argv))
     except SystemExit as exc:
@@ -197,18 +217,39 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
     if command is None:
         parser.print_help(sys.stderr)
         return 2
-    settings = Settings.from_env(db=args.db, json_output=bool(args.json))
-    configure_logging(settings.log_level)
-    init_sentry(settings.sentry_dsn)
-    values: dict[str, object] = {arg.name: getattr(args, arg.name) for arg in command.args}
+    # Settings, logging and error-tracking setup run inside the
+    # envelope: a bad log level or DSN is unusable environment with
+    # a typed code and exit 2, never a traceback before dispatch.
+    # The fallback settings keep the requested output shape for
+    # rendering that refusal itself.
+    settings = Settings(json_output=bool(args.json))
     ctx = Context(settings=settings, actor=str(getattr(args, "actor", "") or ""))
+    values: dict[str, object] = {arg.name: getattr(args, arg.name) for arg in command.args}
     key = str(getattr(args, "idempotency_key", "") or "")
     try:
+        settings = Settings.from_env(db=args.db, json_output=bool(args.json))
+        ctx.settings = settings
+        configure_logging(settings.log_level)
+        init_sentry(settings.sentry_dsn)
         if command.needs_db:
             creating = command.path == ("init",)
             ctx.session = Session.connect(settings.db_path, create=creating)
             if not creating and ctx.session.schema_version() == 0:
-                raise unusable("db_not_initialised", "database has no schema; run init first")
+                fail("db_not_initialised", "database has no schema; run init first")
+            if not creating and command.path != ("health",):
+                # Any drift from the shipped schema refuses typed:
+                # running domain SQL against an older or newer shape
+                # would answer from tables this build does not know.
+                # Health stays reachable to report the drift itself.
+                drifted = ctx.session.schema_version()
+                if drifted != LATEST_VERSION:
+                    fail(
+                        "schema_drift",
+                        f"database schema {drifted} does not match {LATEST_VERSION};"
+                        " run init to migrate",
+                        schema_version=drifted,
+                        latest_schema=LATEST_VERSION,
+                    )
         if command.needs_actor and command.path != ("init",):
             require_actor(ctx.db(), ctx.actor, command.permission)
             ctx.db().actor = ctx.actor
@@ -219,38 +260,47 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
                 emit(settings, payload)
                 record_command("replay")
                 return code
+        writes_before = ctx.session.committed_writes if ctx.session is not None else 0
         try:
             result = command.handler(ctx, values)
         except BaseException:
-            if key and command.mutation:
+            # Release only when nothing committed: a pre-commit
+            # refusal rolled back whole, so a corrected retry is
+            # safe. After a commit the reservation stays pending and
+            # replay refuses for reconciliation instead of re-applying.
+            committed = ctx.session is not None and ctx.session.committed_writes != writes_before
+            if key and command.mutation and not committed:
                 _release_idempotent(ctx, key)
             raise
         payload, code = result if isinstance(result, tuple) else (result, 0)
         payload = {str(k): jsonable(v) for k, v in payload.items()}
-        if key and command.mutation and code == 0:
-            _complete_idempotent(ctx, key, payload)
-        elif key and command.mutation:
-            _release_idempotent(ctx, key)
+        if key and command.mutation:
+            # Any returned payload completes the record, whatever its
+            # exit code: the handler answered and may have mutated.
+            _complete_idempotent(ctx, key, payload, code)
         emit(settings, payload)
         record_command("ok" if code == 0 else "negative")
         get_logger().info("command", command=command.name, outcome=code)
         return code
     except StitchError as exc:
-        emit(settings, exc.payload(), error=True)
+        _emit_refusal(settings, exc.payload())
         record_command("refused")
         return exc.exit_code
     except sqlite3.Error as exc:
         # Locked/corrupt/missing-table databases are an unusable
         # environment, not a crash: stable code, envelope, exit 2.
-        emit(settings, unusable("db_error", f"database error: {exc}").payload(), error=True)
-        record_command("refused")
-        return 2
-    except OSError as exc:
-        emit(settings, unusable("io_error", f"file error: {exc}").payload(), error=True)
+        _emit_refusal(settings, unusable("db_error", f"database error: {exc}").payload())
         record_command("refused")
         return 2
     except BrokenPipeError:
+        # A downstream reader closed the pipe (``| head``): the
+        # answer was produced, so this is exit 0, and it must be
+        # caught before OSError, its parent class.
         return 0
+    except OSError as exc:
+        _emit_refusal(settings, unusable("io_error", f"file error: {exc}").payload())
+        record_command("refused")
+        return 2
     finally:
         if ctx.session is not None:
             ctx.session.close()
@@ -281,7 +331,7 @@ def all_commands() -> list[Command]:
     registry.extend(round3_commands())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
-        raise unusable("duplicate_command", "command table has duplicate paths")
+        fail("duplicate_command", "command table has duplicate paths")
     _ALL_COMMANDS = registry.commands
     return _ALL_COMMANDS
 

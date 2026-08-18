@@ -6,242 +6,23 @@ Discovery rows (reports, calculators, search) live in
 
 from __future__ import annotations
 
+import itertools
 import json
 from datetime import date
 
 from stitchledger import __version__
 from stitchledger import validate as v
-from stitchledger.command_types import Arg, Command, Context, bound, num, opt, req
-from stitchledger.errors import unusable
+from stitchledger.command_types import Arg, Command, Context, bound, num, opt, opt_num, req
+from stitchledger.errors import fail, refuse
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import health_check, metrics_text
+from stitchledger.pipeline_watches import DQ_KINDS, PIPELINE_KINDS, PIPELINE_WATCHES
 from stitchledger.records import require_actor
 from stitchledger.render import Payload
-from stitchledger.store import now_iso, row_int
+from stitchledger.sql_fragments import declared_sql
+from stitchledger.store import now_iso
+from stitchledger.store_audit import audit_filter
 
-# Declared pipeline watches: kind -> (summary key, count SQL with :as_of).
-PIPELINE_WATCHES: dict[str, tuple[str, str]] = {
-    "due_work": (
-        "overdue_tna_tasks",
-        "SELECT COUNT(*) AS n FROM tna_tasks"
-        " WHERE status IN ('pending','blocked') AND planned_date < :as_of",
-    ),
-    "certificate_watch": (
-        "certificates_expiring",
-        "SELECT COUNT(*) AS n FROM certificates"
-        " WHERE status IN ('valid','expiring')"
-        " AND julianday(expiry_date) - julianday(:as_of) <= :warn_days",
-    ),
-    "fabric_position": (
-        "rolls_awaiting_inspection",
-        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE status = 'received'",
-    ),
-    "capa_watch": (
-        "capa_actions_overdue",
-        "SELECT COUNT(*) AS n FROM capa_actions"
-        " WHERE status NOT IN ('done','verified') AND due_date < :as_of",
-    ),
-    "lc_watch": (
-        "lc_milestones_overdue",
-        "SELECT COUNT(*) AS n FROM lc_milestones"
-        " WHERE status IN ('pending','due','overdue') AND due_date < :as_of",
-    ),
-    "fabric_test_watch": (
-        "fabric_tests_open",
-        "SELECT COUNT(*) AS n FROM fabric_tests WHERE status = 'open'",
-    ),
-    "finishing_watch": (
-        "finishing_entries_open",
-        "SELECT COUNT(*) AS n FROM finishing_entries WHERE status IN ('open','rework')",
-    ),
-    # Data-quality assertions: a non-zero count is a failed assertion,
-    # recorded in the run summary and answered with exit 1.
-    "dq_matrix": (
-        "orders_matrix_mismatch",
-        "SELECT COUNT(*) AS n FROM purchase_orders po"
-        " WHERE EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id)"
-        " AND (SELECT SUM(pl.quantity) FROM po_lines pl WHERE pl.po_id = po.id)"
-        "     != po.quantity",
-    ),
-    "dq_cartons": (
-        "orders_overpacked",
-        "SELECT COUNT(*) AS n FROM purchase_orders po"
-        " WHERE (SELECT COALESCE(SUM(c.quantity), 0) FROM cartons c"
-        "        WHERE c.po_id = po.id) > po.quantity",
-    ),
-    "dq_production": (
-        "entries_defects_over_produced",
-        "SELECT COUNT(*) AS n FROM production_entries WHERE defects > produced",
-    ),
-    "dq_ship_window": (
-        "orders_ship_before_order",
-        "SELECT COUNT(*) AS n FROM purchase_orders WHERE ship_date < order_date",
-    ),
-    "dq_shipment_quantity": (
-        "orders_overshipped",
-        "SELECT COUNT(*) AS n FROM purchase_orders po"
-        " WHERE (SELECT COALESCE(SUM(s.quantity), 0) FROM shipments s"
-        "        WHERE s.po_id = po.id AND s.status != 'cancelled') > po.quantity",
-    ),
-    "dq_carton_double_shipped": (
-        "cartons_in_two_shipments",
-        "SELECT COUNT(*) AS n FROM (SELECT carton_id FROM shipment_cartons"
-        " GROUP BY carton_id HAVING COUNT(DISTINCT shipment_id) > 1)",
-    ),
-    "dq_lc_share": (
-        "orders_lc_over_subscribed",
-        "SELECT COUNT(*) AS n FROM (SELECT po_id FROM lc_milestones"
-        " WHERE status != 'cancelled' GROUP BY po_id HAVING SUM(pct_bp) > 10000)",
-    ),
-    "dq_booking_window": (
-        "bookings_eta_or_cutoff_inverted",
-        "SELECT COUNT(*) AS n FROM shipment_bookings WHERE eta < etd OR cutoff_date > etd",
-    ),
-    "dq_penalty_week": (
-        "penalties_days_beyond_week",
-        "SELECT COUNT(*) AS n FROM penalty_accruals WHERE days_late > week_no * 7",
-    ),
-    "dq_roll_inspected": (
-        "rolls_inspected_beyond_length",
-        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE inspected_m COLLATE DEC > length_m",
-    ),
-    "dq_reservation_roll": (
-        "rolls_reserved_beyond_length",
-        "SELECT COUNT(*) AS n FROM fabric_rolls fr WHERE"
-        " (SELECT dec_sum(r.metres) FROM reservations r WHERE r.roll_id = fr.id"
-        "  AND r.status IN ('held', 'issued')) COLLATE DEC > fr.length_m",
-    ),
-    "dq_remnant_roll": (
-        "remnants_beyond_roll_length",
-        "SELECT COUNT(*) AS n FROM remnants rm JOIN fabric_rolls fr ON fr.id = rm.roll_id"
-        " WHERE rm.metres COLLATE DEC > fr.length_m",
-    ),
-    "dq_bundle_cutplan": (
-        "cut_plans_bundled_beyond_plan",
-        "SELECT COUNT(*) AS n FROM cut_plans cp WHERE"
-        " (SELECT COALESCE(SUM(b.quantity), 0) FROM bundles b"
-        "  WHERE b.cut_plan_id = cp.id) > cp.planned_qty",
-    ),
-    "dq_cutplan_order": (
-        "cut_plans_beyond_order_quantity",
-        "SELECT COUNT(*) AS n FROM cut_plans cp"
-        " JOIN purchase_orders po ON po.id = cp.po_id"
-        " WHERE cp.planned_qty > po.quantity",
-    ),
-    "dq_finishing_defects": (
-        "finishing_defects_beyond_quantity",
-        "SELECT COUNT(*) AS n FROM finishing_entries WHERE defects > quantity",
-    ),
-    "dq_invoice_overpaid": (
-        "invoices_paid_beyond_amount",
-        "SELECT COUNT(*) AS n FROM invoices WHERE paid_cents > amount_cents",
-    ),
-    "dq_debit_overpaid": (
-        "debit_notes_paid_beyond_amount",
-        "SELECT COUNT(*) AS n FROM debit_notes WHERE paid_cents > amount_cents",
-    ),
-    "dq_inspection_sample": (
-        "inspections_sample_beyond_lot",
-        "SELECT COUNT(*) AS n FROM inspections WHERE sample_size > lot_size",
-    ),
-    "dq_defect_total": (
-        "inspections_defect_total_mismatch",
-        "SELECT COUNT(*) AS n FROM inspections i WHERE i.defects_found > 0"
-        " AND (SELECT COALESCE(SUM(d.count), 0) FROM defect_records d"
-        "      WHERE d.inspection_id = i.id) != i.defects_found",
-    ),
-    "dq_rework_bundle": (
-        "rework_beyond_bundle_quantity",
-        "SELECT COUNT(*) AS n FROM rework_orders r JOIN bundles b ON b.id = r.bundle_id"
-        " WHERE r.quantity > b.quantity",
-    ),
-    "dq_subcontract_received": (
-        "subcontract_received_beyond_sent",
-        "SELECT COUNT(*) AS n FROM subcontract_orders WHERE received_qty + rejected_qty > quantity",
-    ),
-    "dq_certificate_window": (
-        "certificates_expiry_not_after_issue",
-        "SELECT COUNT(*) AS n FROM certificates WHERE expiry_date <= issued_date",
-    ),
-    "dq_capa_evidence": (
-        "capa_verified_without_evidence",
-        "SELECT COUNT(*) AS n FROM capa_actions WHERE status = 'verified' AND evidence = ''",
-    ),
-    "dq_sample_window": (
-        "samples_due_before_sent",
-        "SELECT COUNT(*) AS n FROM samples WHERE due_date < sent_date",
-    ),
-    "dq_tna_done": (
-        "tna_done_without_date",
-        "SELECT COUNT(*) AS n FROM tna_tasks WHERE status = 'done' AND done_date = ''",
-    ),
-    "dq_operator_efficiency": (
-        "operators_efficiency_beyond_full",
-        "SELECT COUNT(*) AS n FROM line_operators"
-        " WHERE status = 'active' AND efficiency_bp > 10000",
-    ),
-    "dq_incentive_cap": (
-        "incentive_payouts_beyond_cap",
-        "SELECT COUNT(*) AS n FROM incentive_payouts p"
-        " JOIN incentive_schemes s ON s.id = p.scheme_id"
-        " WHERE s.cap_cents_per_operator > 0"
-        " AND p.amount_cents > s.cap_cents_per_operator",
-    ),
-    "dq_bom_consumption": (
-        "bom_lines_nonpositive_consumption",
-        "SELECT COUNT(*) AS n FROM bom_lines WHERE consumption COLLATE DEC <= '0'",
-    ),
-    "dq_operation_smv": (
-        "operations_nonpositive_smv",
-        "SELECT COUNT(*) AS n FROM operations WHERE smv_minutes COLLATE DEC <= '0'",
-    ),
-    "dq_roll_length": (
-        "rolls_nonpositive_length",
-        "SELECT COUNT(*) AS n FROM fabric_rolls WHERE length_m COLLATE DEC <= '0'",
-    ),
-    "dq_trim_negative": (
-        "trim_stock_negative_quantity",
-        "SELECT COUNT(*) AS n FROM trim_stock WHERE quantity < 0",
-    ),
-    "dq_carton_weight": (
-        "packed_cartons_without_weight",
-        "SELECT COUNT(*) AS n FROM cartons"
-        " WHERE status = 'packed' AND gross_weight_kg COLLATE DEC <= '0'",
-    ),
-    "dq_invoice_dates": (
-        "invoices_due_before_issued",
-        "SELECT COUNT(*) AS n FROM invoices WHERE due_date < issued_date",
-    ),
-    "dq_sample_decision": (
-        "samples_decided_before_sent",
-        "SELECT COUNT(*) AS n FROM samples WHERE decision_date != '' AND decision_date < sent_date",
-    ),
-    "dq_maintenance_window": (
-        "maintenance_completed_before_scheduled",
-        "SELECT COUNT(*) AS n FROM maintenance_jobs"
-        " WHERE completed_date != '' AND completed_date < scheduled_date",
-    ),
-    "dq_meter_cost": (
-        "meter_readings_negative_cost",
-        "SELECT COUNT(*) AS n FROM meter_readings WHERE cost_cents < 0",
-    ),
-    "dq_label_serial": (
-        "label_batches_nonpositive_count",
-        "SELECT COUNT(*) AS n FROM label_batches WHERE label_count <= 0",
-    ),
-    "dq_wash_result": (
-        "wash_batches_done_without_result",
-        "SELECT COUNT(*) AS n FROM wash_batches WHERE status = 'done' AND result = ''",
-    ),
-    "dq_amendment_change": (
-        "amendments_applied_without_change",
-        "SELECT COUNT(*) AS n FROM order_amendments WHERE status = 'applied'"
-        " AND new_quantity IS NULL AND new_price_cents IS NULL"
-        " AND new_ship_date IS NULL",
-    ),
-}
-DQ_KINDS = frozenset(kind for kind in PIPELINE_WATCHES if kind.startswith("dq_"))
-PIPELINE_KINDS = tuple(PIPELINE_WATCHES)
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
 SETTING_RULES = (
@@ -263,47 +44,76 @@ write = bound("write", mutation=True)
 
 def _init(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
-    actor = v.require_code(values["actor_name"], "actor")
-    version = session.migrate()
-    existing = session.fetchone("SELECT code, role FROM actors WHERE code = ?", (actor,))
-    created = False
-    if existing is None:
-        session.insert(
-            "actors",
-            {
-                "code": actor,
-                "name": v.require_text(values.get("name") or actor, "name"),
-                "role": "admin",
-                "status": "active",
-                "created_at": now_iso(),
-            },
-            actor=actor,
-            action="actor.bootstrap",
+    # Migrate and bootstrap in one transaction: a refused or
+    # crashed init leaves no half-migrated database behind.
+    with session.transaction():
+        actor = v.require_code(values["actor_name"], "actor")
+        version = session.migrate()
+        existing = session.fetchone(
+            "SELECT code, role, status FROM actors WHERE code = ?", (actor,)
         )
-        created = True
-    if values.get("factory_name"):
-        require_actor(session, actor, "admin")
-        session.set_setting(
-            "factory_name", v.require_text(values["factory_name"], "factory_name"), actor=actor
-        )
-    return {
-        "database": str(ctx.settings.db_path),
-        "schema_version": version,
-        "actor": actor,
-        "actor_created": created,
-        "version": __version__,
-    }
+        if existing is not None and (existing["role"] != "admin" or existing["status"] != "active"):
+            # Init bootstraps an admin; naming an existing non-admin (or
+            # suspended admin) must not report success while leaving the
+            # factory without the administrator the caller asked for.
+            refuse( "actor_not_admin",
+                f"actor {actor!r} already exists as {existing['role']}"
+                f" ({existing['status']}), not an active admin",
+                actor=actor,
+                role=str(existing["role"]),
+                status=str(existing["status"]),
+            )
+        if existing is None and session.scalar_int("SELECT COUNT(*) AS n FROM actors"):
+            # Bootstrap mints the first admin only. On a populated
+            # database an unknown actor name must not mint another
+            # admin: new admins are created by an existing admin
+            # through actor create, under the last-admin rules.
+            refuse("bootstrap_closed",
+                f"actor {actor!r} is not registered and bootstrap is closed:"
+                " the database already has actors",
+                actor=actor,
+            )
+        created = False
+        if existing is None:
+            session.insert( "actors",
+                {
+                    "code": actor,
+                    "name": v.require_text(values.get("name") or actor, "name"),
+                    "role": "admin",
+                    "status": "active",
+                    "created_at": now_iso(),
+                },
+                actor=actor,
+                action="actor.bootstrap",
+            )
+            created = True
+        if values.get("factory_name"):
+            require_actor(session, actor, "admin")
+            session.set_setting(
+                "factory_name", v.require_text(values["factory_name"], "factory_name"), actor=actor
+            )
+        return {
+            "database": str(ctx.settings.db_path),
+            "schema_version": version,
+            "actor": actor,
+            "actor_created": created,
+            "actor_role": "admin",
+            "version": __version__,
+        }
 
 
-def _health(ctx: Context, values: dict[str, object]) -> Payload:
+def _health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
-    return health_check(
+    payload = health_check(
         session.table_counts(),
         session.schema_version(),
         LATEST_VERSION,
         __version__,
         session.get_setting("factory_name"),
     )
+    # Drift is a negative answer: probes keying on exit code alone
+    # must see it without parsing the payload.
+    return payload, 0 if payload["status"] == "ok" else 1
 
 
 def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
@@ -313,6 +123,11 @@ def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
 
 def _settings_get(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
+    if key not in SETTING_RULES:
+        fail( "unknown_setting",
+            f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
+            key=key,
+        )
     return {"key": key, "value": ctx.db().get_setting(key)}
 
 
@@ -320,8 +135,7 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
     if key not in SETTING_RULES:
-        raise unusable(
-            "unknown_setting",
+        fail( "unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,
         )
@@ -339,22 +153,65 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     return {"key": key, "value": value}
 
 
-def _audit_list(ctx: Context, values: dict[str, object]) -> Payload:
+def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     limit = v.require_range(
         v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
         "limit",
         1,
         500,
     )
-    actor = str(values.get("actor_filter") or "")
-    entity = str(values.get("entity") or "")
-    _audit_list_rows = ctx.db().fetchall(
-        "SELECT id, actor, action, entity, entity_id, detail, created_at FROM audit_log"
-        " WHERE (? = '' OR actor = ?) AND (? = '' OR entity = ?)"
-        " ORDER BY id DESC LIMIT ?",
-        (actor, actor, entity, entity, limit),
+    offset = v.require_range(
+        v.parse_int(0 if values.get("offset") is None else values["offset"], "offset"),
+        "offset",
+        0,
+        1_000_000,
     )
-    return {"total": len(_audit_list_rows), "rows": _audit_list_rows}
+    entity_id = (
+        None
+        if values.get("entity_id") is None
+        else v.require_range(
+            v.parse_int(values["entity_id"], "entity_id"), "entity_id", 0, 10**15
+        )
+    )
+    where, params = audit_filter(
+        actor=v.optional_text(values.get("actor_filter"), "actor_filter", max_len=100),
+        entity=v.optional_text(values.get("entity"), "entity", max_len=100),
+        action=v.optional_text(values.get("action"), "action", max_len=100),
+        entity_id=entity_id,
+        since=v.optional_text(values.get("since"), "since", max_len=20),
+        until=v.optional_text(values.get("until"), "until", max_len=20),
+    )
+    rows = ctx.db().fetchall(
+        declared_sql(
+            "SELECT id, actor, action, entity, entity_id, detail, created_at,"
+            " prev_hash, entry_hash FROM audit_log",
+            where,
+            " ORDER BY id DESC LIMIT ? OFFSET ?",
+        ),
+        (*params, limit, offset),
+    )
+    # Real matching count, not the limited page size.
+    total = ctx.db().scalar_int(
+        declared_sql("SELECT COUNT(*) AS n FROM audit_log", where),
+        params,
+    )
+    payload: Payload = {
+        "total": total,
+        "returned": len(rows),
+        "limit": limit,
+        "offset": offset,
+        "rows": rows,
+    }
+    if values.get("verify") is True:
+        # Verification always walks the whole chain in id order:
+        # a filtered page cannot prove its own links, because each
+        # entry chains to a predecessor the filter may have hidden.
+        # A broken chain is a negative answer (exit 1), like health
+        # drift, with the first broken link stated.
+        verification = ctx.db().verify_audit_chain()
+        payload["verification"] = verification
+        return payload, 0 if verification["valid"] else 1
+    return payload, 0
 
 
 def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
@@ -363,57 +220,141 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
-    warn_days = session.get_setting("certificate_warn_days", "90")
-    pipeline_run_row = session.fetchone(
-        sql, {"as_of": as_of.isoformat(), "warn_days": int(warn_days or "90")}
-    )
-    violations = row_int(pipeline_run_row, "n") if pipeline_run_row else 0
-    summary: dict[str, object] = {summary_key: violations}
-    summary["as_of"] = as_of.isoformat()
-    failed = kind in DQ_KINDS and summary[summary_key] != 0
-    if kind in DQ_KINDS:
-        summary["assertion"] = "fail" if failed else "pass"
-    run_id = session.insert(
-        "pipeline_runs",
-        {
-            "kind": kind,
-            "status": "completed",
-            "started_at": started,
-            "finished_at": now_iso(),
-            "summary": json.dumps(summary, sort_keys=True),
-            "actor": ctx.actor,
-            "assertion": str(summary.get("assertion", "")),
-            "violations": violations if kind in DQ_KINDS else 0,
-        },
-        actor=ctx.actor,
-        action="pipeline.run",
-    )
+    # Assertion read and run record share one transaction: the count
+    # is a consistent snapshot and a crash cannot leave an executed
+    # run with no lineage row (or a row for a count never taken).
+    with session.transaction():
+        warn_days = session.setting_int("certificate_warn_days", 90)
+        violations = session.scalar_int(sql, {"as_of": as_of.isoformat(), "warn_days": warn_days})
+        summary: dict[str, object] = {summary_key: violations}
+        summary["as_of"] = as_of.isoformat()
+        failed = kind in DQ_KINDS and summary[summary_key] != 0
+        if kind in DQ_KINDS:
+            summary["assertion"] = "fail" if failed else "pass"
+        run_id = session.insert( "pipeline_runs",
+            {
+                "kind": kind,
+                "status": "completed",
+                "started_at": started,
+                "finished_at": now_iso(),
+                "summary": json.dumps(summary, sort_keys=True),
+                "actor": ctx.actor,
+                "assertion": str(summary.get("assertion", "")),
+                "violations": violations if kind in DQ_KINDS else 0,
+            },
+            actor=ctx.actor,
+            action="pipeline.run",
+        )
     payload = {"run_id": run_id, "kind": kind, "status": "completed", "summary": summary}
     return payload, 1 if failed else 0
 
 
 def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
+    """Freshness, failure and flapping verdicts per pipeline kind.
+
+    A kind that ran once long ago is not healthy, and an assertion
+    alternating pass/fail is not stable: age is judged against
+    ``max_age_days`` as of ``as_of``, flapping counts assertion
+    transitions across the last five runs, and the violation trend
+    compares the last two runs. Exit 1 names every unhealthy kind;
+    the payload states each verdict so a scheduler can act on it.
+    """
     session = ctx.db()
-    _pipeline_health_rows = session.fetchall(
+    as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
+    max_age = v.require_range(
+        v.parse_int(values.get("max_age_days", 7), "max_age_days"),
+        "max_age_days", 0, 3650,
+    )
+    latest = session.fetchall(
         "SELECT kind, finished_at AS last_finished, actor AS last_actor,"
         " assertion AS last_assertion, violations AS last_violations"
         " FROM pipeline_runs WHERE id IN"
         " (SELECT MAX(id) FROM pipeline_runs GROUP BY kind)"
     )
-    seen = {str(r["kind"]): r for r in _pipeline_health_rows}
-    out = [
-        {
+    # Lineage totals per kind in one grouped pass: how often each
+    # assertion ran, how often it failed, and the violations it
+    # has reported across its whole history, not just the last run.
+    totals = session.fetchall(
+        "SELECT kind, COUNT(*) AS runs,"
+        " SUM(CASE WHEN assertion = 'fail' THEN 1 ELSE 0 END) AS failures,"
+        " COALESCE(SUM(violations), 0) AS total_violations"
+        " FROM pipeline_runs GROUP BY kind"
+    )
+    # Last five runs per kind in one windowed pass: assertion
+    # transitions (flapping) and the previous violation count
+    # (trend) without a query per kind.
+    recent = session.fetchall(
+        "SELECT kind, assertion, violations FROM ("
+        " SELECT kind, assertion, violations,"
+        " ROW_NUMBER() OVER (PARTITION BY kind ORDER BY id DESC) AS rn"
+        " FROM pipeline_runs) WHERE rn <= 5 ORDER BY kind, rn"
+    )
+    history: dict[str, list[dict[str, object]]] = {}
+    for row in recent:
+        history.setdefault(str(row["kind"]), []).append(row)
+    seen = {str(r["kind"]): r for r in latest}
+    counted = {str(r["kind"]): r for r in totals}
+    out = []
+    for kind in PIPELINE_KINDS:
+        last = seen.get(kind)
+        runs = history.get(kind, [])
+        assertions = [str(r["assertion"]) for r in runs if r["assertion"]]
+        transitions = sum(
+            1 for before, after in itertools.pairwise(assertions)
+            if before != after
+        )
+        age_days = None
+        if last is not None:
+            finished = v.parse_date(str(last["last_finished"])[:10], "last_finished")
+            age_days = (as_of - finished).days
+        if last is None:
+            verdict = "never_run"
+        elif age_days is not None and age_days > max_age:
+            verdict = "stale"
+        elif last["last_assertion"] == "fail":
+            verdict = "failing"
+        elif transitions >= 2:
+            verdict = "flapping"
+        else:
+            verdict = "ok"
+        previous = runs[1]["violations"] if len(runs) > 1 else None
+        trend = None
+        if last is not None and previous is not None:
+            delta = int(str(last["last_violations"])) - int(str(previous))
+            trend = "rising" if delta > 0 else "falling" if delta < 0 else "flat"
+        out.append({
             "kind": kind,
-            "state": "completed" if kind in seen else "never_run",
-            "last_finished": seen[kind]["last_finished"] if kind in seen else None,
-            "last_actor": seen[kind]["last_actor"] if kind in seen else None,
-            "last_assertion": seen[kind]["last_assertion"] if kind in seen else None,
-            "last_violations": seen[kind]["last_violations"] if kind in seen else None,
-        }
-        for kind in PIPELINE_KINDS
-    ]
-    never = [r["kind"] for r in out if r["state"] == "never_run"]
-    return {"kinds": out, "never_run": never}, 1 if never else 0
+            "state": "completed" if last is not None else "never_run",
+            "verdict": verdict,
+            "age_days": age_days,
+            "transitions": transitions,
+            "violation_trend": trend,
+            "last_finished": last["last_finished"] if last is not None else None,
+            "last_actor": last["last_actor"] if last is not None else None,
+            "last_assertion": last["last_assertion"] if last is not None else None,
+            "last_violations": last["last_violations"] if last is not None else None,
+            "runs": counted[kind]["runs"] if kind in counted else 0,
+            "failures": counted[kind]["failures"] if kind in counted else 0,
+            "total_violations": counted[kind]["total_violations"] if kind in counted else 0,
+        })
+    by_verdict = {
+        verdict: [r["kind"] for r in out if r["verdict"] == verdict]
+        for verdict in ("never_run", "stale", "failing", "flapping")
+    }
+    payload: Payload = {
+        "as_of": as_of.isoformat(),
+        "max_age_days": max_age,
+        "kinds": out,
+        "never_run": by_verdict["never_run"],
+        "stale": by_verdict["stale"],
+        "failing": by_verdict["failing"],
+        "flapping": by_verdict["flapping"],
+        "dq_assertions": len(DQ_KINDS),
+        "dq_failing": sum(1 for r in out if r["last_assertion"] == "fail"),
+        "dq_never_run": sum(1 for kind in by_verdict["never_run"] if kind in DQ_KINDS),
+    }
+    unhealthy = any(by_verdict.values())
+    return payload, 1 if unhealthy else 0
 
 
 def _version(ctx: Context, values: dict[str, object]) -> Payload:
@@ -421,9 +362,7 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def system_commands() -> list[Command]:
-    return [
-        admin(
-            "init",
+    return [ admin( "init",
             _init,
             (
                 Arg("actor_name", required=True, help="bootstrap admin actor code"),
@@ -437,25 +376,34 @@ def system_commands() -> list[Command]:
         query("health", _health, needs_actor=False, help="aggregate health check"),
         query("metrics", _metrics, needs_actor=False, help="Prometheus metrics text"),
         query("version", _version, needs_db=False, needs_actor=False, help="show version"),
-        query("settings get", _settings_get, (req("key"),), help="read a setting"),
-        admin(
-            "settings set",
+        admin("settings get", _settings_get, (req("key"),), help="read a setting (admin only)"),
+        admin( "settings set",
             _settings_set,
             (req("key"), req("value")),
             mutation=True,
             help="write a setting (audited)",
         ),
-        query(
-            "audit list",
+        admin( "audit list",
             _audit_list,
-            (opt("actor_filter"), opt("entity"), num("limit", 50)),
-            help="recent audit trail rows",
+            (
+                opt("actor_filter"),
+                opt("entity"),
+                opt("action"),
+                opt_num("entity_id"),
+                opt("since"),
+                opt("until"),
+                num("limit", 50),
+                num("offset", 0),
+                Arg("verify", kind="bool", help="verify the whole hash chain"),
+            ),
+            help="recent audit trail rows (admin only)",
         ),
-        write(
-            "pipeline run",
+        write( "pipeline run",
             _pipeline_run,
             (Arg("kind", required=True, choices=PIPELINE_KINDS), opt("as_of")),
             help="run and record a pipeline check",
         ),
-        query("pipeline health", _pipeline_health, help="pipeline run freshness"),
+        query("pipeline health", _pipeline_health,
+              (opt("as_of"), num("max_age_days", 7)),
+              help="pipeline run freshness, failure and flapping verdicts"),
     ]

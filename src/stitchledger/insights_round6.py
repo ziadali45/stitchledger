@@ -11,30 +11,30 @@ cents; the runner appends the bound limit once.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger import report_types as rt
+from stitchledger.report_types import CONFIRMED_ORDER_FILTER, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 ROUND6_REPORTS: tuple[Report, ...] = reports(
-    "buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "
+    declared_sql("buyer-payment-terms-exposure | Open order value by buyer payment terms | SELECT "
     "b.code AS buyer, b.payment_terms_days, COUNT(po.id) AS orders, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status IN ('confirmed','in_production') "
-    "GROUP BY b.code, b.payment_terms_days ORDER BY value_cents DESC",
+    "JOIN purchase_orders po ON po.buyer_id = b.id ", CONFIRMED_ORDER_FILTER,
+    "GROUP BY b.code, b.payment_terms_days ORDER BY value_cents DESC"),
     "style-development-pipeline | Styles by development status and category | SELECT "
     "status, category, COUNT(*) AS styles, dec_round(dec_sum(smv_minutes), 2) AS smv_total "
     "FROM styles GROUP BY status, category ORDER BY status, styles DESC",
-    "order-lead-time-by-buyer | Average order-to-ship lead days by buyer | SELECT "
-    "b.code AS buyer, COUNT(po.id) AS orders, "
-    "ROUND(AVG(julianday(po.ship_date) - julianday(po.order_date)), 1) AS lead_days, "
+    declared_sql("order-lead-time-by-buyer | Average "
+    "order-to-ship lead days by buyer | SELECT ", rt.BUYER_ORDER_COUNT,
+    "dec_avg(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER), 1) "
+    "AS lead_days, "
     "MIN(po.ship_date) AS next_ship FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status IN ('confirmed','in_production') "
-    "GROUP BY b.code ORDER BY lead_days DESC",
+    "JOIN purchase_orders po ON po.buyer_id = b.id ", CONFIRMED_ORDER_FILTER,
+    "GROUP BY b.code ORDER BY lead_days DESC"),
     "po-matrix-size-spread | Size count and largest size share per open order | SELECT "
     "po.code AS po, COUNT(DISTINCT pl.size) AS sizes, COUNT(DISTINCT pl.colour) AS colours, "
     "SUM(pl.quantity) AS matrix_pieces, MAX(pl.quantity) AS largest_cell "
-    "FROM purchase_orders po JOIN po_lines pl ON pl.po_id = po.id "
-    "WHERE po.status IN ('confirmed','in_production') "
+    "FROM purchase_orders po JOIN po_lines pl ON pl.po_id = po.id " + CONFIRMED_ORDER_FILTER +
     "GROUP BY po.id ORDER BY sizes DESC, po.code",
     "bom-wastage-by-style | BOM wastage allowance weighted by consumption per style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "
@@ -53,14 +53,12 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "WHERE status IN ('inspected','reserved') "
     "GROUP BY fabric_code, width_cm, gsm ORDER BY inspected_m COLLATE DEC DESC",
     "trim-stock-by-unit | Trim stock quantity and value by unit and status | SELECT "
-    "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS value_cents FROM trim_stock "
+    "unit, status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
     "GROUP BY unit, status ORDER BY value_cents DESC",
     "reservation-held-by-ship-week | Held reservation metres by order ship week | SELECT "
     "strftime('%Y-W%W', po.ship_date) AS ship_week, COUNT(*) AS reservations, "
     "dec_round(dec_sum(r.metres), 1) AS held_m, COUNT(DISTINCT po.id) AS orders "
-    "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "
-    "WHERE r.status = 'held' GROUP BY ship_week ORDER BY ship_week",
+    + rt.RESERVATION_ORDER_FROM + "WHERE r.status = 'held' GROUP BY ship_week ORDER BY ship_week",
     "cut-plan-marker-yield | Planned pieces per marker metre by cut plan | SELECT "
     "cp.code AS cut_plan, po.code AS po, cp.planned_qty, cp.marker_length_m, cp.plies, "
     "dec_round(dec_div(cp.planned_qty, dec_mul(cp.marker_length_m, cp.plies)), 3) "
@@ -86,14 +84,14 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "inspection-sample-coverage | Sample share of lot by inspection kind and result | SELECT "
     "kind, result, COUNT(*) AS inspections, SUM(lot_size) AS lot_pieces, "
     "SUM(sample_size) AS sampled, "
-    "ROUND(SUM(sample_size) * 100.0 / NULLIF(SUM(lot_size), 0), 2) AS sample_pct, "
-    "SUM(defects_found) AS defects FROM inspections "
-    "GROUP BY kind, result ORDER BY kind, result",
+    + rt.pct("SUM(sample_size)", "SUM(lot_size)", "sample_pct") + ", "
+    + rt.DEFECT_SUM_FROM + "GROUP BY kind, result ORDER BY kind, result",
     "defect-critical-share-by-category | Critical share of defect counts by category | SELECT "
     "category, SUM(count) AS defects, "
     "SUM(CASE WHEN severity = 'critical' THEN count ELSE 0 END) AS critical, "
-    "ROUND(SUM(CASE WHEN severity = 'critical' THEN count ELSE 0 END) * 100.0 "
-    "/ NULLIF(SUM(count), 0), 2) AS critical_pct FROM defect_records "
+    + rt.pct("SUM(CASE WHEN severity = 'critical' THEN count ELSE 0 END)",
+             "SUM(count)", "critical_pct")
+    + "FROM defect_records "
     "GROUP BY category ORDER BY critical_pct DESC",
     "rework-open-by-defect-age | Open rework pieces by defect and oldest opening | SELECT "
     "defect_code, COUNT(*) AS orders, SUM(quantity) AS pieces, "
@@ -110,20 +108,21 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "method, strftime('%Y-%m', ship_date) AS ship_month, COUNT(*) AS shipments, "
     "SUM(quantity) AS pieces FROM shipments WHERE status != 'cancelled' "
     "GROUP BY method, ship_month ORDER BY ship_month, pieces DESC",
-    "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT "
-    "strftime('%Y-%m', due_date) AS due_month, COUNT(*) AS invoices, "
-    "SUM(amount_cents) AS invoiced_cents, SUM(paid_cents) AS paid_cents, "
-    "SUM(amount_cents - paid_cents) AS unpaid_cents FROM invoices "
-    "WHERE status IN ('issued','part_paid','overdue') "
-    "GROUP BY due_month ORDER BY due_month",
+    declared_sql(
+        "invoice-unpaid-by-due-month | Unpaid invoice balance by due month | SELECT b.currency, "
+    "strftime('%Y-%m', i.due_date) AS due_month, COUNT(*) AS invoices, "
+    "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS paid_cents, "
+    "SUM(i.amount_cents - i.paid_cents) AS unpaid_cents FROM invoices i JOIN buyers b ON "
+    "b.id=i.buyer_id "
+    "WHERE i.status IN ('issued','part_paid','overdue') ", "GROUP BY b.currency, due_month ORDER "
+    "BY due_month"),
     "certificate-scope-expiry | Certificates by scope with nearest expiry | SELECT "
     "kind, scope, COUNT(*) AS certificates, MIN(expiry_date) AS nearest_expiry, "
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired "
-    "FROM certificates GROUP BY kind, scope ORDER BY nearest_expiry",
+    + rt.CERT_EXPIRED_SUM + "FROM certificates GROUP BY kind, scope ORDER BY nearest_expiry",
     "tna-slip-by-owner | Completed TNA task slip days by owner | SELECT "
     "COALESCE(NULLIF(owner, ''), 'unassigned') AS owner, COUNT(*) AS done_tasks, "
     "SUM(CASE WHEN done_date > planned_date THEN 1 ELSE 0 END) AS late, "
-    "ROUND(AVG(julianday(done_date) - julianday(planned_date)), 1) AS avg_slip_days, "
+    "dec_avg(CAST(julianday(done_date) - julianday(planned_date) AS INTEGER), 1) AS avg_slip_days, "
     "MAX(CAST(julianday(done_date) - julianday(planned_date) AS INTEGER)) AS worst_slip_days "
     "FROM tna_tasks WHERE status = 'done' AND done_date IS NOT NULL "
     "GROUP BY owner ORDER BY avg_slip_days DESC",
@@ -151,8 +150,8 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY colour, shade_lot ORDER BY usable_m COLLATE DEC DESC",
     "finishing-defect-rate-by-process | Finishing defects per hundred pieces by process | SELECT "
     "process, COUNT(*) AS entries, SUM(quantity) AS pieces, SUM(defects) AS defects, "
-    "ROUND(SUM(defects) * 100.0 / NULLIF(SUM(quantity), 0), 2) AS defects_per_100 "
-    "FROM finishing_entries GROUP BY process ORDER BY defects_per_100 DESC",
+    + rt.pct("SUM(defects)", "SUM(quantity)", "defects_per_100")
+    + "FROM finishing_entries GROUP BY process ORDER BY defects_per_100 DESC",
     "shipment-carton-link-coverage | Linked cartons against declared shipment quantity | SELECT "
     "s.code AS shipment, po.code AS po, s.quantity AS declared_pieces, "
     "COUNT(sc.carton_id) AS linked_cartons, "
@@ -171,13 +170,13 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "WHERE status = 'active' GROUP BY applies_to, unit ORDER BY restrictions DESC",
     "booking-transit-by-carrier | Booked transit days from ETD to ETA by carrier | SELECT "
     "carrier, method, COUNT(*) AS bookings, "
-    "ROUND(AVG(julianday(eta) - julianday(etd)), 1) AS avg_transit_days, "
+    "dec_avg(CAST(julianday(eta) - julianday(etd) AS INTEGER), 1) AS avg_transit_days, "
     "MIN(etd) AS next_etd FROM shipment_bookings "
     "WHERE status NOT IN ('cancelled','arrived') AND eta != '' AND etd != '' "
     "GROUP BY carrier, method ORDER BY avg_transit_days DESC",
     "freight-transit-by-carrier | Active freight quote transit and rate by carrier | SELECT "
     "carrier, method, COUNT(*) AS quotes, "
-    "ROUND(AVG(transit_days), 1) AS avg_transit_days, "
+    "dec_avg(transit_days, 1) AS avg_transit_days, "
     "MIN(rate_cents_per_cbm) AS cheapest_rate_cents, "
     "MAX(rate_cents_per_cbm) AS dearest_rate_cents FROM freight_quotes "
     "WHERE status = 'active' AND valid_until >= :as_of "
@@ -185,8 +184,9 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "label-void-rate-by-kind | Label batches voided share by label kind | SELECT "
     "kind, COUNT(*) AS batches, SUM(label_count) AS labels, "
     "SUM(CASE WHEN status = 'void' THEN 1 ELSE 0 END) AS void_batches, "
-    "ROUND(SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END) * 100.0 "
-    "/ NULLIF(SUM(label_count), 0), 2) AS void_label_pct FROM label_batches "
+    + rt.pct("SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END)",
+             "SUM(label_count)", "void_label_pct")
+    + "FROM label_batches "
     "GROUP BY kind ORDER BY void_label_pct DESC",
     "barcode-size-coverage-by-style | Barcode assignments by style colour and size count | SELECT "
     "s.code AS style, ba.colour, COUNT(*) AS assignments, "
@@ -195,8 +195,8 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code, ba.colour ORDER BY assignments DESC",
     "wash-shrinkage-vs-target | Wash batch shrinkage against recipe target by process | SELECT "
     "wr.process, COUNT(*) AS batches, "
-    "ROUND(AVG(wb.shrinkage_bp), 0) AS avg_shrinkage_bp, "
-    "ROUND(AVG(wr.target_shrinkage_bp), 0) AS avg_target_bp, "
+    "dec_avg(wb.shrinkage_bp, 0) AS avg_shrinkage_bp, "
+    "dec_avg(wr.target_shrinkage_bp, 0) AS avg_target_bp, "
     "SUM(CASE WHEN wb.shrinkage_bp > wr.target_shrinkage_bp THEN 1 ELSE 0 END) "
     "AS over_target FROM wash_batches wb JOIN wash_recipes wr ON wr.id = wb.recipe_id "
     "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY over_target DESC",
@@ -204,10 +204,9 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "sl.code AS line, sl.operators, m.kind, COUNT(m.id) AS machines "
     "FROM sewing_lines sl LEFT JOIN machines m ON m.line_id = sl.id "
     "AND m.status = 'active' GROUP BY sl.id, m.kind ORDER BY sl.code, machines DESC",
-    "maintenance-downtime-cost-by-machine | Maintenance downtime and cost by machine | SELECT "
-    "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
+    "maintenance-downtime-cost-by-machine | "
+    "Maintenance downtime and cost by machine | SELECT " + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents, "
-    "SUM(CASE WHEN mj.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns "
-    "FROM machines m JOIN maintenance_jobs mj ON mj.machine_id = m.id "
+    "SUM(CASE WHEN mj.kind = 'breakdown' THEN 1 ELSE 0 END) AS breakdowns " + rt.MACHINE_JOB_FROM +
     "GROUP BY m.id ORDER BY downtime_minutes DESC",
 )

@@ -14,9 +14,8 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
 # Declared finishing routes per style category, in sequence order.
@@ -35,8 +34,7 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     _process_totals_rows = session.fetchall(
         "SELECT process, status, COALESCE(SUM(quantity), 0) AS quantity,"
         " COALESCE(SUM(defects), 0) AS defects FROM finishing_entries"
-        " WHERE po_id = ? GROUP BY process, status",
-        (po_id,),
+        " WHERE po_id = ? GROUP BY process, status", (po_id,),
     )
     totals: dict[str, dict[str, int]] = {}
     for row in _process_totals_rows:
@@ -52,7 +50,7 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
 
 def finishing_route(session: Session, po_id: int) -> BoardResult:
     """Route conformance: done quantities must not rise along the route."""
-    finishing_route_order = get_record(session, entity("purchase-order"), po_id)
+    finishing_route_order = fetch_record(session, "purchase-order", po_id)
     style = session.fetchone(
         "SELECT code, category FROM styles WHERE id = ?",
         (row_int(finishing_route_order, "style_id"),),
@@ -115,7 +113,7 @@ def finishing_route(session: Session, po_id: int) -> BoardResult:
 
 def finishing_rework(session: Session, po_id: int) -> BoardResult:
     """Share of finishing work looping back, per process and overall."""
-    finishing_rework_order = get_record(session, entity("purchase-order"), po_id)
+    finishing_rework_order = fetch_record(session, "purchase-order", po_id)
     totals = _process_totals(session, po_id)
     finishing_rework_rows: list[Payload] = []
     total_work = total_rework = total_defects = 0
@@ -143,8 +141,7 @@ def finishing_rework(session: Session, po_id: int) -> BoardResult:
     )
     return (
         "high_rework" if finishing_rework_rate > 5 else "normal" if total_work else "no_finishing"
-    ), {
-        "purchase_order": finishing_rework_order["code"],
+    ), { "purchase_order": finishing_rework_order["code"],
         "work_pieces": total_work,
         "rework_pieces": total_rework,
         "rework_rate_pct": v.percent_text(total_rework, total_work),

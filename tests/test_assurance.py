@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate, make_invoice
-from tests.test_compliance import finding_with_capa
+from tests.conftest import Cli, certificate
 from tests.test_trade import milestone
 
 
@@ -15,14 +14,14 @@ def test_certificate_expiry_states(factory: Cli) -> None:
     assert certificate_expiry_result["verdict"] == "expired_present"
     assert certificate_expiry_result["expired"] == 1
     assert certificate_expiry_result["expiring"] == 1
-    by_code = {row["code"]: row for row in certificate_expiry_result["certificates"]}
+    by_code = {row["code"]: row for row in certificate_expiry_result["rows"]}
     assert by_code["CERT-1"]["days_to_expiry"] == 26
     assert by_code["CERT-1"]["state"] == "expiring"
     assert by_code["CERT-2"]["days_to_expiry"] == -19
     assert by_code["CERT-2"]["state"] == "expired"
     assert by_code["CERT-3"]["state"] == "valid"
     # Sorted by expiry: the lapsed certificate leads.
-    assert certificate_expiry_result["certificates"][0]["code"] == "CERT-2"
+    assert certificate_expiry_result["rows"][0]["code"] == "CERT-2"
 
 
 def test_certificate_expiry_warn_window(factory: Cli) -> None:
@@ -34,8 +33,7 @@ def test_certificate_expiry_warn_window(factory: Cli) -> None:
     assert narrow["expiring"] == 0
 
 
-def test_buyer_compliance_blocked_by_critical(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_buyer_compliance_blocked_by_critical(factory: Cli, capa_finding: Cli) -> None:
     buyer_compliance_result = factory.refused("buyer compliance", key="B-01", as_of="2026-03-20")
     assert buyer_compliance_result["verdict"] == "blocked"
     assert buyer_compliance_result["open_orders"] == 1
@@ -53,9 +51,7 @@ def test_buyer_compliance_ready_and_attention(factory: Cli) -> None:
     ready = factory.ok("buyer compliance", key="B-01", as_of="2026-03-20")
     assert ready["verdict"] == "audit_ready"
     assert ready["open_findings"] == 0
-    factory.audit_finding(
-        "FND-1",
-        category="documentation",
+    factory.audit_finding( category="documentation",
         description="Training records incomplete",
         due_date="2026-05-01",
     )
@@ -65,15 +61,14 @@ def test_buyer_compliance_ready_and_attention(factory: Cli) -> None:
     assert attention["overdue_findings"] == 0
 
 
-def test_cash_forecast_buckets_overdue_first(factory: Cli) -> None:
-    make_invoice(factory)  # 625000 due 2026-05-20
+def test_cash_forecast_buckets_overdue_first(factory: Cli, invoice_made: Cli) -> None:
     milestone(factory, "LC-1", 3000, due="2026-03-01")  # 187500, overdue
     cash_forecast_result = factory.refused("finance cash-forecast", as_of="2026-03-20", weeks=10)
     assert cash_forecast_result["verdict"] == "overdue_receivables"
-    assert cash_forecast_result["overdue_cents"] == 187500
-    assert cash_forecast_result["forecast_total_cents"] == 812500
-    assert cash_forecast_result["forecast_total_usd"] == "8125.00"
-    assert cash_forecast_result["beyond_horizon_cents"] == 0
+    assert cash_forecast_result["overdue_cents_by_currency"] == {"USD": 187500}
+    assert cash_forecast_result["forecast_total_cents_by_currency"] == {"USD": 812500}
+    assert cash_forecast_result["forecast_total_amount_by_currency"] == {"USD": "8125.00"}
+    assert cash_forecast_result["beyond_horizon_cents_by_currency"] == {"USD": 0}
     first = cash_forecast_result["rows"][0]
     assert first["week_start"] == "2026-03-16"
     assert first["lc_cents"] == 187500
@@ -84,11 +79,10 @@ def test_cash_forecast_buckets_overdue_first(factory: Cli) -> None:
     assert invoice_week["cumulative_cents"] == 812500
 
 
-def test_cash_forecast_beyond_horizon(factory: Cli) -> None:
-    make_invoice(factory)
+def test_cash_forecast_beyond_horizon(factory: Cli, invoice_made: Cli) -> None:
     cash_forecast_result = factory.ok("finance cash-forecast", as_of="2026-03-20", weeks=2)
     assert cash_forecast_result["verdict"] == "scheduled"
-    assert cash_forecast_result["forecast_total_cents"] == 0
-    assert cash_forecast_result["beyond_horizon_cents"] == 625000
-    assert cash_forecast_result["collection_share_pct"] == "0.00"
+    assert cash_forecast_result["forecast_total_cents_by_currency"] == {"USD": 0}
+    assert cash_forecast_result["beyond_horizon_cents_by_currency"] == {"USD": 625000}
+    assert cash_forecast_result["collection_share_pct_by_currency"] == {"USD": "0.00"}
     assert len(cash_forecast_result["rows"]) == 2

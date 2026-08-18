@@ -20,7 +20,7 @@ def test_capacity_by_week_seeded(factory: Cli) -> None:
 
 
 def test_capacity_overloaded_week(factory: Cli) -> None:
-    factory.purchase_order(code="PO-BIG", quantity=5000, ship_date="2026-04-02")
+    factory.purchase_order("PO-BIG", quantity=5000, ship_date="2026-04-02")
     capacity_overloaded_payload = factory.negative(
         "planning capacity", from_date="2026-03-30", weeks=1
     )
@@ -76,13 +76,10 @@ def test_material_requirements_short_then_covered(factory: Cli) -> None:
     assert rows["LBL-1"]["available_stock"] == "1000.0000"
 
 
-def test_material_requirements_committed_is_per_fabric(factory: Cli) -> None:
+def test_material_requirements_committed_is_per_fabric(factory: Cli, roll_inspected: Cli) -> None:
 
-    inspect_roll_ok(factory)
     reserve(factory, "RSV-1", "1236")
-    factory.create(
-        "bom-line",
-        item_kind="fabric",
+    factory.create( "bom-line", item_kind="fabric",
         item_code="FAB-2",
         description="Lining",
         consumption="0.50",

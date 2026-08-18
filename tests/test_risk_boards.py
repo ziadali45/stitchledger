@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, inspect_roll_ok, produce, reserve
+from tests.conftest import Cli, produce, reserve
 
 
 def _inspection(factory: Cli, code: str, inspected: str) -> None:
-    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
+    factory.inspection(code, aql="2.5")
     factory.ok(
         "inspection result", key=code, defects_found=0, inspector="Nadia", inspected_date=inspected
     )
 
 
 def _defects(factory: Cli, inspection_code: str, code: str, count: int) -> None:
-    factory.defect_record(
-        inspection_id=inspection_code,
+    factory.defect_record( inspection_id=inspection_code,
         defect_code=code,
-        category="stitching",
-        severity="major",
         count=count,
     )
 
@@ -37,7 +34,7 @@ def test_order_risk_scoreboard_critical_when_unproduced_near_ship(factory: Cli) 
 
 def test_order_risk_scoreboard_steady_when_produced_and_packed(factory: Cli) -> None:
     produce(factory, 1000)
-    factory.carton(code="CTN-1", quantity=1000, gross_weight_kg="210")
+    factory.carton(quantity=1000, gross_weight_kg="210")
     order_risk_result = factory.ok("planning order-risk", as_of="2026-02-01")
     assert order_risk_result["verdict"] == "steady_book"
     (order_risk_entry,) = order_risk_result["rows"]
@@ -46,8 +43,7 @@ def test_order_risk_scoreboard_steady_when_produced_and_packed(factory: Cli) -> 
     assert order_risk_entry["band"] == "steady"
 
 
-def test_fabric_cover_horizon_thin_then_covered(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_fabric_cover_horizon_thin_then_covered(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1236")
     fabric_cover_payload = factory.negative("fabric cover-horizon", as_of="2026-03-25")
     assert fabric_cover_payload["verdict"] == "cover_thin"
@@ -95,8 +91,7 @@ def test_defect_cusum_board_drifting_code(factory: Cli) -> None:
         ("INS-JAN", "2026-01-15", 10),
         ("INS-FEB", "2026-02-15", 10),
         ("INS-MAR", "2026-03-15", 50),
-        ("INS-APR", "2026-04-15", 60),
-    ):
+        ("INS-APR", "2026-04-15", 60), ):
         _inspection(factory, defect_cusum_code, inspected)
         _defects(factory, defect_cusum_code, "OPEN-SEAM", defect_cusum_count)
     defect_cusum_payload = factory.negative("quality defect-cusum", as_of="2026-04-30", months=6)
@@ -113,8 +108,7 @@ def test_defect_cusum_board_stable_code(factory: Cli) -> None:
         ("INS-JAN", "2026-01-15", 10),
         ("INS-FEB", "2026-02-15", 12),
         ("INS-MAR", "2026-03-15", 11),
-        ("INS-APR", "2026-04-15", 13),
-    ):
+        ("INS-APR", "2026-04-15", 13), ):
         _inspection(factory, defect_cusum_code, inspected)
         _defects(factory, defect_cusum_code, "SHADE-BAND", defect_cusum_count)
     defect_cusum_result = factory.ok("quality defect-cusum", as_of="2026-04-30", months=6)
@@ -128,9 +122,9 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
     # ship week cumulative goes negative by the full order value.
     cash_gap_payload = factory.negative("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_payload["verdict"] == "funding_gap"
-    assert cash_gap_payload["total_shipping_value_cents"] == 625000
-    assert cash_gap_payload["total_cash_due_cents"] == 0
-    assert cash_gap_payload["gap_weeks"] >= 1
+    assert cash_gap_payload["total_shipping_value_cents_by_currency"] == {"USD": 625000}
+    assert cash_gap_payload["total_cash_due_cents_by_currency"] == {"USD": 0}
+    assert cash_gap_payload["gap_currency_weeks"] >= 1
     gap_week = next(
         cash_gap_entry
         for cash_gap_entry in cash_gap_payload["rows"]
@@ -140,26 +134,20 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
 
 
 def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
-    factory.invoice(
-        code="INV-1", amount_cents="7000.00", issued_date="2026-03-01", due_date="2026-03-27"
+    factory.invoice( "INV-1",
+        amount_cents="7000.00",
+        issued_date="2026-03-01",
+        due_date="2026-03-27",
     )
     cash_gap_result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_result["verdict"] == "funded_horizon"
-    assert cash_gap_result["total_cash_due_cents"] == 700000
-    assert cash_gap_result["gap_weeks"] == 0
+    assert cash_gap_result["total_cash_due_cents_by_currency"] == {"USD": 700000}
+    assert cash_gap_result["gap_currency_weeks"] == 0
 
 
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
-    factory.fabric_roll(
-        code="R-BAD",
-        shade_lot="S9",
-        width_cm=180,
-        gsm=180,
-        supplier="CheapTex",
-        received_date="2026-02-01",
-    )
-    factory.ok(
-        "fabric-roll inspect",
+    factory.fabric_roll("R-BAD", shade_lot="S9", supplier="CheapTex", received_date="2026-02-01")
+    factory.ok("fabric-roll inspect",
         key="R-BAD",
         inspected_m="100",
         points="80",
@@ -178,8 +166,8 @@ def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
 
 
 def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
-    factory.carton(code="CTN-HEAVY", quantity=100, gross_weight_kg="30")
-    factory.carton(code="CTN-LIGHT", quantity=100, gross_weight_kg="20")
+    factory.carton("CTN-HEAVY", quantity=100, gross_weight_kg="30")
+    factory.carton("CTN-LIGHT", quantity=100, gross_weight_kg="20")
     carton_cube_payload = factory.negative("planning carton-cube", as_of="2026-03-25")
     assert carton_cube_payload["verdict"] == "carton_review"
     (carton_cube_entry,) = carton_cube_payload["rows"]
@@ -190,7 +178,7 @@ def test_carton_cube_board_overweight_and_unweighed(factory: Cli) -> None:
 
 
 def test_carton_cube_board_within_limits(factory: Cli) -> None:
-    factory.carton(code="CTN-OK", quantity=100, gross_weight_kg="20")
+    factory.carton("CTN-OK", quantity=100, gross_weight_kg="20")
     carton_cube_result = factory.ok("planning carton-cube", as_of="2026-03-25")
     assert carton_cube_result["verdict"] == "cartons_within_limits"
     (carton_cube_entry,) = carton_cube_result["rows"]

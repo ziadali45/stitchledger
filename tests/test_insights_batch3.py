@@ -15,8 +15,7 @@ from tests.conftest import (
     trim_stock,
 )
 
-NEW_REPORTS = [
-    "orders-by-buyer-status",
+NEW_REPORTS = [ "orders-by-buyer-status",
     "style-order-book",
     "fabric-by-shade-lot",
     "roll-ageing",
@@ -40,9 +39,7 @@ def seed(factory: Cli) -> None:
     produce(factory, 400, entry_date="2026-03-19", hour=9, defects=4)
     produce(factory, 100, entry_date="2026-03-19", hour=10, defects=1)
     accept_final(factory)
-    factory.rework_order(
-        code="RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18"
-    )
+    factory.rework_order("RW-1", defect_code="OPEN-SEAM", quantity=40, opened_date="2026-03-18")
     pack(factory)
     make_invoice(factory)
     certificate(factory, "CERT-1", "social_audit", "2026-08-01", issued="2025-08-01")
@@ -59,7 +56,8 @@ def test_order_and_style_reports(factory: Cli) -> None:
     seed(factory)
     rows = report(factory, "orders-by-buyer-status")["rows"]
     assert rows == [
-        {"buyer": "B-01", "status": "confirmed", "orders": 1, "pieces": 1000, "value_cents": 625000}
+        {"currency": "USD", "buyer": "B-01", "status": "confirmed", "orders": 1,
+         "pieces": 1000, "value_cents": 625000}
     ]
     order_and_styles = report(factory, "style-order-book")["rows"]
     assert order_and_styles[0]["style"] == "ST-100"
@@ -105,7 +103,7 @@ def test_production_reports(factory: Cli) -> None:
     assert production[0]["po"] == "PO-1"
     assert production[0]["produced"] == 500
     assert production[0]["defects"] == 5
-    assert production[0]["defect_rate_pct"] == 1.0
+    assert production[0]["defect_rate_pct"] == "1.00"
     hourly = report(factory, "hourly-output-profile")["rows"]
     assert [(row["hour"], row["produced"]) for row in hourly] == [(9, 400), (10, 100)]
 

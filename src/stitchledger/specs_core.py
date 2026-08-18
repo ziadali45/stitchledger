@@ -9,10 +9,11 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "actor | code name "
     "role:choice=admin/manager/merchandiser/storekeeper/supervisor/"
     "inspector/operator/viewer@operator "
-    "status:status=active/suspended | active>suspended suspended>active | create=admin",
+    "status:status=active/suspended | active>suspended suspended>active | create=admin "
+    "validators=last_admin",
     "buyer | code name country? currency:choice=USD/EUR/GBP@USD contact_email?:email "
     "payment_terms_days:pos=30 status:status=active/on_hold/closed | active>on_hold,closed "
-    "on_hold>active,closed closed>",
+    "on_hold>active,closed closed> | validators=buyer_currency",
     "style | code name "
     "category:choice=knit_top/woven_top/bottom/dress/outerwear/underwear/uniform@knit_top "
     "smv_minutes:decimal=0..600 target_cost_cents:cents=0 "
@@ -23,22 +24,25 @@ CORE_ENTITIES: tuple[Entity, ...] = entities(
     "unit_price_cents:cents order_date:date ship_date:date penalty_bp_per_week:bp=0 "
     "status:status=confirmed/in_production/shipped/closed/cancelled | "
     "confirmed>in_production,cancelled in_production>shipped,cancelled shipped>closed closed> "
-    "cancelled> | guarded_to=closed",
-    "po-line | po_id:ref=purchase_orders colour size quantity:pos |  | status=none created=no",
+    "cancelled> | guarded_to=closed validators=po_floor,po_reassign money=buyer",
+    "po-line | po_id:ref=purchase_orders colour size quantity:pos |  | status=none created=no "
+    "create_validators=po_line_unique",
     "bom-line | style_id:ref=styles "
     "item_kind:choice=fabric/trim/accessory/packaging/thread/label@fabric item_code "
     "description? consumption:decimal=0..1000 unit:choice=metre/piece/kilogram/cone/set@metre "
-    "wastage_bp:bp=0 unit_cost_cents:cents=0 |  | status=none created=no",
+    "wastage_bp:bp=0 unit_cost_cents:cents=0 |  | status=none created=no "
+    "create_validators=bom_line_unique",
     "operation | style_id:ref=styles seq:pos name "
     "machine:choice=overlock/flatlock/single_needle/double_needle/"
     "buttonhole/bartack/manual/press@single_needle "
-    "smv_minutes:decimal=0..120 grade:choice=A/B/C/D@B |  | status=none created=no",
+    "smv_minutes:decimal=0..120 grade:choice=A/B/C/D@B |  | status=none created=no "
+    "create_validators=operation_seq_unique",
     "fabric-roll | code fabric_code colour shade_lot? width_cm:pos gsm:pos "
     "length_m:decimal=0..100000 inspected_m?:decimal=0..100000 points:nonneg=0 supplier? "
     "received_date?:date status:status=received/inspected/reserved/issued/exhausted/rejected | "
     "received>inspected,rejected inspected>reserved,issued,rejected reserved>issued,inspected "
     "issued>exhausted,inspected exhausted> rejected> | create=fabric guarded=inspected_m,points "
-    "guarded_to=inspected,reserved,issued,exhausted",
+    "guarded_to=inspected,reserved,issued,exhausted validators=roll_floor",
     "trim-stock | code item_code description? quantity:nonneg=0 "
     "unit:choice=piece/cone/kilogram/metre/set@piece unit_cost_cents:cents=0 "
     "status:status=available/low/exhausted | available>low,exhausted low>available,exhausted "

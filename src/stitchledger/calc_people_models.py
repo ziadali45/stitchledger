@@ -11,10 +11,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
-
-C = grouped("production")
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows, pct
+from stitchledger.engine import production as C
+from stitchledger.errors import fail, out_of_range
 
 
 @C("operators_per_operation:t operations:i")
@@ -29,8 +28,7 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     coverage = values.int_list("operators_per_operation")
     operations = values.positive_int("operations")
     if len(coverage) != operations:
-        raise unusable(
-            "length_mismatch",
+        fail("length_mismatch",
             f"operators_per_operation has {len(coverage)} entries for {operations} operations",
         )
     if any(count < 0 for count in coverage):
@@ -50,77 +48,7 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     )
 
 
-@C("monthly_wage_cents:i attended_minutes:i efficiency_bp:bp")
-def wage_per_earned_minute(values: Values) -> CalcResult:
-    """Labour cost per earned standard minute at stated efficiency.
-
-    Wages buy attended minutes; only the efficient share becomes
-    earned SMV minutes that costing can charge to a garment. The gap
-    between the two rates is the efficiency tax on every quote.
-    """
-    wage = Decimal(values.positive_int("monthly_wage_cents"))
-    attended = Decimal(values.positive_int("attended_minutes"))
-    efficiency = values.bp_frac("efficiency_bp")
-    if not 0 < efficiency <= 1:
-        raise out_of_range("efficiency_bp must be inside 1..10000")
-    attended_rate = wage / attended
-    earned_rate = wage / (attended * efficiency)
-    return "efficiency_costly" if efficiency < Decimal("0.7") else "efficiency_ok", {
-        "attended_rate_cents": v.quantize(attended_rate, "0.0001"),
-        "earned_rate_cents": v.quantize(earned_rate, "0.0001"),
-        "efficiency_tax_pct": pct(earned_rate - attended_rate, attended_rate),
-        "earned_minutes": v.quantize(attended * efficiency),
-    }
-
-
-@C("operators:i leavers_per_year:i replacement_cost_cents:i training_days:i daily_output:i")
-def operator_churn_cost(values: Values) -> CalcResult:
-    """Annual cost of operator churn: replacement spend plus lost output.
-
-    Each leaver costs recruitment and training cash and a training
-    period at partial output, valued here in pieces so production and
-    finance see the same churn bill in their own units.
-    """
-    operator_churn_operators = values.positive_int("operators")
-    leavers = values.positive_int("leavers_per_year")
-    replacement = Decimal(values.positive_int("replacement_cost_cents"))
-    training_days = values.positive_int("training_days")
-    daily_output = values.positive_int("daily_output")
-    churn_rate = Decimal(leavers) / operator_churn_operators
-    cash_cost = replacement * leavers
-    # Trainees average half output across the training window.
-    lost_pieces = Decimal(leavers * training_days * daily_output) / 2
-    return "churn_high" if churn_rate > Decimal("0.25") else "churn_managed", {
-        "churn_pct": pct(Decimal(leavers), Decimal(operator_churn_operators)),
-        "replacement_cash_cents": ceil(cash_cost),
-        "lost_pieces_training": v.quantize(lost_pieces),
-        "cost_per_operator_cents": ceil(cash_cost / operator_churn_operators),
-    }
-
-
-@C("operators:i supervisors:i lines:i")
-def supervision_span(values: Values) -> CalcResult:
-    """Operators per supervisor against the span a line can absorb.
-
-    Beyond roughly thirty operators a supervisor stops coaching and
-    starts firefighting; the board also names supervisors per line,
-    because a shared supervisor across lines is not the same cover
-    as one standing on the line.
-    """
-    supervision_span_operators = values.positive_int("operators")
-    supervisors = values.positive_int("supervisors")
-    lines = values.positive_int("lines")
-    span = Decimal(supervision_span_operators) / supervisors
-    per_line = Decimal(supervisors) / lines
-    return "span_wide" if span > 30 else "span_ok", {
-        "operators_per_supervisor": v.quantize(span),
-        "supervisors_per_line": v.quantize(per_line, "0.0001"),
-        "operators_per_line": v.quantize(Decimal(supervision_span_operators) / lines),
-    }
-
-
-@C(
-    "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
+@C( "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
     "premium_bp:bp=5000 wage_cents_per_hour:i"
 )
 def overtime_output_curve(values: Values) -> CalcResult:
@@ -161,196 +89,121 @@ def overtime_output_curve(values: Values) -> CalcResult:
     )
 
 
-@C("target_pieces_per_day ramp_weeks:i start_bp:bp=4000")
-def trainee_ramp_output(values: Values) -> CalcResult:
-    """Pieces a trainee produces across a linear ramp to target output.
+_PEOPLE_ROWS_1 = model_rows("production",
+    "absence-day-cost|operators:i absence_bp:bp daily_output_per_operator:i "
+    "cover_cost_cents_per_day:i|absence_day_operators:positive_int:operators,"
+    "absence:bp_frac:absence_bp,output_each:positive:daily_output_per_operator,"
+    "cover_cost:positive_int+dec:cover_cost_cents_per_day|!2:out_of_range:absence_bp must be "
+    "inside 1..9999:absence_bp:not 0 < absence < 1;"
+    "expected_absent=Decimal(absence_day_operators) * absence;lost=expected_absent * "
+    "output_each|absence_high absence_managed absence > Decimal('0.08')|"
+    "expected_absent=v.quantize(expected_absent);lost_pieces_per_day=v.quantize(lost);"
+    "cover_spend_cents_per_day=ceil(expected_absent * cover_cost);absence_pct=pct(absence, "
+    "Decimal(1))|Expected daily cost of absence: lost pieces plus cover spend.",
+    "uniform-returns-recovery|returned_sets:i issued_sets:i reusable_bp:bp|"
+    "returned:nonnegative_int:returned_sets,issued:positive_int:issued_sets,"
+    "reusable:integer:reusable_bp|recovered=returned * reusable // 10000|returns_strong "
+    "returns_weak returned * 2 >= issued|return_rate_pct=pct(Decimal(returned), "
+    "Decimal(issued));recovered_sets=recovered|Returned uniform sets recovered for reissue at "
+    "the reusable share.",
+    "supervision-span|operators:i supervisors:i lines:i|"
+    "supervision_span_operators:positive_int:operators,supervisors:positive_int:supervisors,"
+    "lines:positive_int:lines|span=Decimal(supervision_span_operators) / supervisors;"
+    "per_line=Decimal(supervisors) / lines|span_wide span_ok span > 30|"
+    "operators_per_supervisor=v.quantize(span);supervisors_per_line=v.quantize(per_line, "
+    "'0.0001');operators_per_line=v.quantize(Decimal(supervision_span_operators) / lines)|"
+    "Operators per supervisor against the span a line can absorb.~Beyond roughly thirty "
+    "operators a supervisor stops coaching and starts firefighting, the board also names "
+    "supervisors per line, because a shared supervisor across lines is not the same cover as "
+    "one standing on the line.",
+    "uniform-issue-plan|wearers:i sets_per_wearer:i spare_bp:bp=0|wearers:positive_int:wearers,"
+    "sets:positive_int:sets_per_wearer,spare:integer:spare_bp|issued=wearers * sets;"
+    "spares=ceil(Decimal(issued) * spare / 10000)|issue_with_spares issue_exact spares|"
+    "issued_sets=issued;spare_sets=spares;total_sets=issued + spares|Uniform sets to issue "
+    "from wearer count, sets each and spare cover..",
+    "uniform-service-life|laundry_cycles:i rated_cycles:i garments:i|"
+    "cycles:positive_int:laundry_cycles,rated:positive_int:rated_cycles,"
+    "garments:positive_int:garments|-|uniform_end_of_life uniform_in_service cycles >= rated|"
+    "life_used_pct=pct(Decimal(cycles), Decimal(rated));cycles_remaining=rated - cycles;"
+    "fleet_cycles=cycles * garments|Laundry cycles consumed against rated life across the "
+    "issued fleet..",
+    "logo-embroidery-time|embroidery_stitches:i machines:i stitches_per_minute:i|"
+    "stitches:positive_int:embroidery_stitches,machines:positive_int:machines,"
+    "speed:positive_int:stitches_per_minute|minutes=Decimal(stitches) / speed|logo_dense "
+    "logo_standard stitches > 10000|minutes_per_logo=v.quantize(minutes, '0.01');"
+    "logos_per_hour=v.quantize(Decimal(60) * machines / minutes, '0.1')|Embroidery minutes per "
+    "logo and per machine-hour of output..",
+    "name-tape-requirement|name_tape_metres garments:i waste_bp:bp=0|"
+    "metres:positive:name_tape_metres,garments:positive_int:garments,waste:integer:waste_bp|"
+    "gross=metres * garments * (1 + Decimal(waste) / 10000)|tape_bulk tape_standard gross > "
+    "500|net_metres=v.quantize(metres * garments, '0.1');gross_metres=v.quantize(gross, '0.1')|"
+    "Name-tape metres for the issue, waste included..",
+    "uniform-replacement-budget|replacement_bp:bp fleet_sets:i unit_cost:m|"
+    "rate:integer:replacement_bp,fleet:positive_int:fleet_sets,unit:integer:unit_cost|"
+    "replacements=ceil(Decimal(fleet) * rate / 10000)|replacement_heavy replacement_standard "
+    "rate > 3000|replacement_sets=replacements;budget_cents=replacements * unit|Annual "
+    "replacement sets and budget from fleet size and wear rate..",
+    "uniform-fitting-capacity|fit_sessions:i wearers:i minutes_per_session|"
+    "sessions:positive_int:fit_sessions,wearers:positive_int:wearers,"
+    "minutes:positive:minutes_per_session|-|fitting_tight fitting_planned wearers > sessions * "
+    "20|wearers_per_session=v.quantize(Decimal(wearers) / sessions, '0.1');"
+    "total_minutes=v.quantize(minutes * sessions, '0.1')|Fitting-session capacity against the "
+    "wearer population..",
+    "trainee-ramp-output|target_pieces_per_day ramp_weeks:i start_bp:bp=4000|"
+    "target:positive:target_pieces_per_day,weeks:positive_int:ramp_weeks,"
+    "start:bp_frac:start_bp|!2:out_of_range:start_bp must be inside 1..9999:start_bp:not 0 < "
+    "start < 1;trainee_ramp_days=weeks * 5;average_share=(start + 1) / 2;produced=target * "
+    "trainee_ramp_days * average_share;mature=target * trainee_ramp_days|ramp_long "
+    "ramp_standard weeks > 8|ramp_days=trainee_ramp_days;"
+    "average_efficiency_pct=pct(average_share, Decimal(1));trainee_pieces=v.quantize(produced);"
+    "mature_pieces=v.quantize(mature);shortfall_pieces=v.quantize(mature - produced)|Pieces a "
+    "trainee produces across a linear ramp to target output.~Efficiency climbs linearly from "
+    "the stated start share to full target over the ramp weeks, five days a week. The "
+    "shortfall against a mature operator is the capacity planning must not promise from a new "
+    "hire's first month.",
+    "wage-per-earned-minute|monthly_wage_cents:i attended_minutes:i efficiency_bp:bp|"
+    "wage:positive_int+dec:monthly_wage_cents,attended:positive_int+dec:attended_minutes,"
+    "efficiency:bp_frac:efficiency_bp|!2:out_of_range:efficiency_bp must be inside "
+    "1..10000::not 0 < efficiency <= 1;attended_rate=wage / attended;earned_rate=wage / "
+    "(attended * efficiency)|efficiency_costly efficiency_ok efficiency < Decimal('0.7')|"
+    "attended_rate_cents=v.quantize(attended_rate, '0.0001');"
+    "earned_rate_cents=v.quantize(earned_rate, '0.0001');efficiency_tax_pct=pct(earned_rate - "
+    "attended_rate, attended_rate);earned_minutes=v.quantize(attended * efficiency)|Labour "
+    "cost per earned standard minute at stated efficiency.~Wages buy attended minutes, only "
+    "the efficient share becomes earned SMV minutes that costing can charge to a garment. The "
+    "gap between the two rates is the efficiency tax on every quote.",
+    "operator-churn-cost|operators:i leavers_per_year:i replacement_cost_cents:i "
+    "training_days:i daily_output:i|operator_churn_operators:positive_int:operators,"
+    "leavers:positive_int:leavers_per_year,replacement:positive_int+dec:replacement_cost_cents,"
+    "training_days:positive_int:training_days,daily_output:positive_int:daily_output|"
+    "churn_rate=Decimal(leavers) / operator_churn_operators;cash_cost=replacement * leavers;"
+    "lost_pieces=Decimal(leavers * training_days * daily_output) / 2|churn_high churn_managed "
+    "churn_rate > Decimal('0.25')|churn_pct=pct(Decimal(leavers), "
+    "Decimal(operator_churn_operators));replacement_cash_cents=ceil(cash_cost);"
+    "lost_pieces_training=v.quantize(lost_pieces);cost_per_operator_cents=ceil(cash_cost / "
+    "operator_churn_operators)|Annual cost of operator churn: replacement spend plus lost "
+    "output.~Each leaver costs recruitment and training cash and a training period at partial "
+    "output, valued here in pieces so production and finance see the same churn bill in their "
+    "own units.",
+    "skill-premium-mix|grade_counts:t grade_wages_cents:t|counts:int_list:grade_counts,"
+    "wages:int_list:grade_wages_cents|grades=paired_lengths(counts, wages, "
+    "'grade_counts/grade_wages_cents');headcount=sum(counts);!2:out_of_range:grade counts must "
+    "total positive with positive wages::headcount <= 0 or any((count < 0 for count in "
+    "counts)) or any((wage <= 0 for wage in wages));wage_bill=sum((counts[slot] * wages[slot] "
+    "for slot in range(grades)));blended=Decimal(wage_bill) / headcount;"
+    "entry_wage=Decimal(min(wages));premium_bill=wage_bill - entry_wage * headcount|"
+    "skill_heavy entry_heavy premium_bill * 4 > wage_bill|grades;headcount;"
+    "wage_bill_cents=wage_bill;blended_wage_cents=ceil(blended);"
+    "premium_share_pct=pct(premium_bill, Decimal(wage_bill))|Blended wage of a grade mix and "
+    "the premium over the lowest grade.~Counts and monthly wages per grade blend to one "
+    "average wage, the premium share says how much of the wage bill buys skill above the entry "
+    "grade, which training plans should move.",
+    "uniform-size-curve|size_counts:t total_wearers:i|counts:int_list:size_counts,"
+    "wearers:positive_int:total_wearers|!2:out_of_range:size_counts entries must be "
+    "non-negative::any((count < 0 for count in counts)) or not counts|curve_balanced "
+    "curve_unreconciled sum(counts) == wearers|sizes_offered=len(counts);"
+    "counted_wearers=sum(counts);largest_share_pct=pct(Decimal(max(counts)), Decimal(wearers))|"
+    "Largest size share of the wearer population from the size curve..",
+)
 
-    Efficiency climbs linearly from the stated start share to full
-    target over the ramp weeks, five days a week. The shortfall
-    against a mature operator is the capacity planning must not
-    promise from a new hire's first month.
-    """
-    target = values.positive("target_pieces_per_day")
-    weeks = values.positive_int("ramp_weeks")
-    start = values.bp_frac("start_bp")
-    if not 0 < start < 1:
-        raise out_of_range("start_bp must be inside 1..9999", field="start_bp")
-    trainee_ramp_days = weeks * 5
-    average_share = (start + 1) / 2
-    produced = target * trainee_ramp_days * average_share
-    mature = target * trainee_ramp_days
-    return "ramp_long" if weeks > 8 else "ramp_standard", {
-        "ramp_days": trainee_ramp_days,
-        "average_efficiency_pct": pct(average_share, Decimal(1)),
-        "trainee_pieces": v.quantize(produced),
-        "mature_pieces": v.quantize(mature),
-        "shortfall_pieces": v.quantize(mature - produced),
-    }
-
-
-@C("operators:i absence_bp:bp daily_output_per_operator:i cover_cost_cents_per_day:i")
-def absence_day_cost(values: Values) -> CalcResult:
-    """Expected daily cost of absence: lost pieces plus cover spend.
-
-    Expected absentees are operators times the absence rate; output
-    lost is valued in pieces and cover is priced per absentee-day,
-    so a floater pool can be compared against doing nothing.
-    """
-    absence_day_operators = values.positive_int("operators")
-    absence = values.bp_frac("absence_bp")
-    if not 0 < absence < 1:
-        raise out_of_range("absence_bp must be inside 1..9999", field="absence_bp")
-    output_each = values.positive("daily_output_per_operator")
-    cover_cost = Decimal(values.positive_int("cover_cost_cents_per_day"))
-    expected_absent = Decimal(absence_day_operators) * absence
-    lost = expected_absent * output_each
-    return "absence_high" if absence > Decimal("0.08") else "absence_managed", {
-        "expected_absent": v.quantize(expected_absent),
-        "lost_pieces_per_day": v.quantize(lost),
-        "cover_spend_cents_per_day": ceil(expected_absent * cover_cost),
-        "absence_pct": pct(absence, Decimal(1)),
-    }
-
-
-@C("grade_counts:t grade_wages_cents:t")
-def skill_premium_mix(values: Values) -> CalcResult:
-    """Blended wage of a grade mix and the premium over the lowest grade.
-
-    Counts and monthly wages per grade blend to one average wage;
-    the premium share says how much of the wage bill buys skill
-    above the entry grade, which training plans should move.
-    """
-    counts = values.int_list("grade_counts")
-    wages = values.int_list("grade_wages_cents")
-    grades = paired_lengths(counts, wages, "grade_counts/grade_wages_cents")
-    headcount = sum(counts)
-    if headcount <= 0 or any(count < 0 for count in counts) or any(wage <= 0 for wage in wages):
-        raise out_of_range("grade counts must total positive with positive wages")
-    wage_bill = sum(counts[slot] * wages[slot] for slot in range(grades))
-    blended = Decimal(wage_bill) / headcount
-    entry_wage = Decimal(min(wages))
-    premium_bill = wage_bill - entry_wage * headcount
-    return "skill_heavy" if premium_bill * 4 > wage_bill else "entry_heavy", {
-        "grades": grades,
-        "headcount": headcount,
-        "wage_bill_cents": wage_bill,
-        "blended_wage_cents": ceil(blended),
-        "premium_share_pct": pct(premium_bill, Decimal(wage_bill)),
-    }
-
-
-@C("wearers:i sets_per_wearer:i spare_bp:bp=0")
-def uniform_issue_plan(values: Values) -> CalcResult:
-    """Uniform sets to issue from wearer count, sets each and spare cover."""
-    wearers = values.positive_int("wearers")
-    sets = values.positive_int("sets_per_wearer")
-    spare = values.integer("spare_bp")
-    issued = wearers * sets
-    spares = ceil(Decimal(issued) * spare / 10000)
-
-    return "issue_with_spares" if spares else "issue_exact", {
-        "issued_sets": issued,
-        "spare_sets": spares,
-        "total_sets": issued + spares,
-    }
-
-
-@C("laundry_cycles:i rated_cycles:i garments:i")
-def uniform_service_life(values: Values) -> CalcResult:
-    """Laundry cycles consumed against rated life across the issued fleet."""
-    cycles = values.positive_int("laundry_cycles")
-    rated = values.positive_int("rated_cycles")
-    garments = values.positive_int("garments")
-
-    return "uniform_end_of_life" if cycles >= rated else "uniform_in_service", {
-        "life_used_pct": pct(Decimal(cycles), Decimal(rated)),
-        "cycles_remaining": rated - cycles,
-        "fleet_cycles": cycles * garments,
-    }
-
-
-@C("size_counts:t total_wearers:i")
-def uniform_size_curve(values: Values) -> CalcResult:
-    """Largest size share of the wearer population from the size curve."""
-    counts = values.int_list("size_counts")
-    wearers = values.positive_int("total_wearers")
-    if any(count < 0 for count in counts) or not counts:
-        raise out_of_range("size_counts entries must be non-negative")
-
-    return "curve_balanced" if sum(counts) == wearers else "curve_unreconciled", {
-        "sizes_offered": len(counts),
-        "counted_wearers": sum(counts),
-        "largest_share_pct": pct(Decimal(max(counts)), Decimal(wearers)),
-    }
-
-
-@C("embroidery_stitches:i machines:i stitches_per_minute:i")
-def logo_embroidery_time(values: Values) -> CalcResult:
-    """Embroidery minutes per logo and per machine-hour of output."""
-    stitches = values.positive_int("embroidery_stitches")
-    machines = values.positive_int("machines")
-    speed = values.positive_int("stitches_per_minute")
-    minutes = Decimal(stitches) / speed
-
-    return "logo_dense" if stitches > 10000 else "logo_standard", {
-        "minutes_per_logo": v.quantize(minutes, "0.01"),
-        "logos_per_hour": v.quantize(Decimal(60) * machines / minutes, "0.1"),
-    }
-
-
-@C("name_tape_metres garments:i waste_bp:bp=0")
-def name_tape_requirement(values: Values) -> CalcResult:
-    """Name-tape metres for the issue, waste included."""
-    metres = values.positive("name_tape_metres")
-    garments = values.positive_int("garments")
-    waste = values.integer("waste_bp")
-    gross = metres * garments * (1 + Decimal(waste) / 10000)
-
-    return "tape_bulk" if gross > 500 else "tape_standard", {
-        "net_metres": v.quantize(metres * garments, "0.1"),
-        "gross_metres": v.quantize(gross, "0.1"),
-    }
-
-
-@C("replacement_bp:bp fleet_sets:i unit_cost:m")
-def uniform_replacement_budget(values: Values) -> CalcResult:
-    """Annual replacement sets and budget from fleet size and wear rate."""
-    rate = values.integer("replacement_bp")
-    fleet = values.positive_int("fleet_sets")
-    unit = values.integer("unit_cost")
-    replacements = ceil(Decimal(fleet) * rate / 10000)
-
-    return "replacement_heavy" if rate > 3000 else "replacement_standard", {
-        "replacement_sets": replacements,
-        "budget_cents": replacements * unit,
-    }
-
-
-@C("fit_sessions:i wearers:i minutes_per_session")
-def uniform_fitting_capacity(values: Values) -> CalcResult:
-    """Fitting-session capacity against the wearer population."""
-    sessions = values.positive_int("fit_sessions")
-    wearers = values.positive_int("wearers")
-    minutes = values.positive("minutes_per_session")
-
-    return "fitting_tight" if wearers > sessions * 20 else "fitting_planned", {
-        "wearers_per_session": v.quantize(Decimal(wearers) / sessions, "0.1"),
-        "total_minutes": v.quantize(minutes * sessions, "0.1"),
-    }
-
-
-@C("returned_sets:i issued_sets:i reusable_bp:bp")
-def uniform_returns_recovery(values: Values) -> CalcResult:
-    """Returned uniform sets recovered for reissue at the reusable share."""
-    returned = values.nonnegative_int("returned_sets")
-    issued = values.positive_int("issued_sets")
-    reusable = values.integer("reusable_bp")
-    recovered = returned * reusable // 10000
-
-    return "returns_strong" if returned * 2 >= issued else "returns_weak", {
-        "return_rate_pct": pct(Decimal(returned), Decimal(issued)),
-        "recovered_sets": recovered,
-    }
-
-
-PEOPLE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+PEOPLE_MODEL_CALCS = calcs_from(__name__) + _PEOPLE_ROWS_1

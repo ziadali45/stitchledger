@@ -9,6 +9,8 @@ greedy a storekeeper would do by eye); whether held reservations for
 one order already straddle shade lots, which is where panel shade
 variation is born; and which received rolls are still relaxing, since
 knit fabric cut before it settles grows back on the table.
+Disruption simulation and recovery allocation live in
+``domain_continuity_recovery``; this module is the board surface.
 """
 
 from __future__ import annotations
@@ -17,11 +19,19 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload, board_payload
+from stitchledger.boards import board_row
+from stitchledger.domain_continuity_recovery import EXACT_ROLL_LIMIT, choose_rolls
+from stitchledger.domain_continuity_recovery import disruption_scenario as _disruption_scenario
+from stitchledger.render import BoardResult, Payload
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal
 
-EXACT_ROLL_LIMIT = 24
+__all__ = [
+    "EXACT_ROLL_LIMIT", "choose_rolls", "relaxation_board",
+    "reservation_continuity_board", "roll_end_plan",
+]
 
 
 @dataclass
@@ -30,59 +40,6 @@ class _OrderLots:
     lots: list[Payload] = field(default_factory=list)
     held_m: Decimal = Decimal(0)
     rolls: int = 0
-
-
-def choose_rolls(
-    candidates: list[tuple[str, Decimal]], required: Decimal
-) -> tuple[list[tuple[str, Decimal]], str]:
-    """Subset of rolls covering ``required`` with least leftover metres.
-
-    Exact branch-and-bound up to ``EXACT_ROLL_LIMIT`` rolls; beyond
-    that, largest-first greedy, and the method is stated either way so
-    a greedy answer is never dressed as an optimum. Ties break to
-    fewer rolls, then roll code order, so plans are reproducible.
-    Returns the chosen rolls and the method; an uncoverable
-    requirement returns every candidate.
-    """
-    ordered = sorted(candidates, key=lambda item: (-item[1], item[0]))
-    choose_rolls_total = sum((metres for _, metres in ordered), Decimal(0))
-    if choose_rolls_total < required:
-        return ordered, "all_available"
-    if len(ordered) > EXACT_ROLL_LIMIT:
-        chosen: list[tuple[str, Decimal]] = []
-        covered = Decimal(0)
-        for roll in ordered:
-            if covered >= required:
-                break
-            chosen.append(roll)
-            covered += roll[1]
-        return chosen, "greedy_largest_first"
-
-    suffix = [Decimal(0)] * (len(ordered) + 1)
-    for index in range(len(ordered) - 1, -1, -1):
-        suffix[index] = suffix[index + 1] + ordered[index][1]
-
-    best: list[tuple[str, Decimal]] = []
-    best_key: tuple[Decimal, int, tuple[str, ...]] | None = None
-
-    def search(index: int, chosen: list[tuple[str, Decimal]], covered: Decimal) -> None:
-        nonlocal best, best_key
-        if covered >= required:
-            key = (covered - required, len(chosen), tuple(code for code, _ in chosen))
-            if best_key is None or key < best_key:
-                best, best_key = list(chosen), key
-            return
-        if index >= len(ordered) or covered + suffix[index] < required:
-            return
-        if best_key is not None and covered - required >= best_key[0]:
-            return
-        chosen.append(ordered[index])
-        search(index + 1, chosen, covered + ordered[index][1])
-        chosen.pop()
-        search(index + 1, chosen, covered)
-
-    search(0, [], Decimal(0))
-    return best, "exact_subset"
 
 
 def _greedy_leftover(candidates: list[tuple[str, Decimal]], required: Decimal) -> Decimal:
@@ -111,8 +68,7 @@ def roll_end_plan(
         " GROUP BY fr.id ORDER BY fr.code",
         (fabric_code, colour, shade_lot),
     )
-    candidates = [
-        (str(row["code"]), row_decimal(row, "free_m"))
+    candidates = [ (str(row["code"]), row_decimal(row, "free_m"))
         for row in roll_end_rows
         if row_decimal(row, "free_m") > 0
     ]
@@ -138,23 +94,39 @@ def roll_end_plan(
     }
 
 
-def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 9000) -> BoardResult:
+def reservation_continuity_board(
+    session: Session,
+    *,
+    min_dominant_bp: int = 9000,
+    lose_roll: str = "",
+    lose_supplier: str = "",
+    delay_days: int = 0,
+    as_of: date | None = None,
+) -> BoardResult:
     """Held reservations per order: does one shade lot dominate?
 
     Panels cut from two lots of the same colour read as two garments
     under shop light. An order whose largest lot is under the stated
     share (90% by default) is flagged before cutting, while the
-    reservation can still be moved.
+    reservation can still be moved. The disruption arguments
+    (``lose_roll`` / ``lose_supplier`` / ``delay_days`` at ``as_of``)
+    add a ``scenario`` block recomputing cover without those rolls
+    and stating the cheapest recovery; with none stated the answer
+    is exactly the baseline board. An unrecovered scenario shortfall
+    answers ``cover_lost`` instead of the baseline verdict.
     """
     threshold = v.bp_range(min_dominant_bp, "min_dominant_bp")
+    # Validate the scenario arguments before any query, so a refused
+    # simulation is never mistaken for a computed answer.
+    lost_roll = v.require_code(lose_roll, "lose_roll") if lose_roll else ""
+    lost_supplier = v.optional_text(lose_supplier, "lose_supplier")
+    delay = v.require_range(v.parse_int(delay_days, "delay_days"), "delay_days", 0, 365)
     reservation_continuity_rows = session.fetchall(
-        "SELECT po.code AS po, fr.shade_lot,"
+        declared_sql("SELECT po.code AS po, fr.shade_lot,"
         " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
-        " FROM reservations r"
-        " JOIN purchase_orders po ON po.id = r.po_id"
-        " JOIN fabric_rolls fr ON fr.id = r.roll_id"
-        " WHERE r.status = 'held'"
-        " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
+        " FROM reservations r", rt.RESERVATION_ORDER_JOIN,
+        " JOIN fabric_rolls fr ON fr.id = r.roll_id", rt.HELD_RESERVATION_WHERE,
+        " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC"),
         (),
     )
     reservation_continuity_orders: dict[str, _OrderLots] = {}
@@ -202,59 +174,63 @@ def reservation_continuity_board(session: Session, *, min_dominant_bp: int = 900
         reservation_continuity_verdict = "single_lot_dominant"
     else:
         reservation_continuity_verdict = "no_reservations"
-    return reservation_continuity_verdict, {
+    payload: Payload = {
         "min_dominant_bp": threshold,
         "orders": len(reservation_continuity_entries),
         "multi_lot_orders": multi_lot,
         "rows": reservation_continuity_entries,
     }
+    if lost_roll or lost_supplier or delay:
+        scenario, residual = _disruption_scenario(
+            session,
+            baseline_verdict=reservation_continuity_verdict,
+            lose_roll=lost_roll,
+            lose_supplier=lost_supplier,
+            delay_days=delay,
+            as_of=as_of or date.today(),
+        )
+        payload["scenario"] = scenario
+        if residual > 0:
+            reservation_continuity_verdict = "cover_lost"
+    return reservation_continuity_verdict, payload
 
 
-def relaxation_board(session: Session, *, as_of: date, relaxation_days: int = 2) -> BoardResult:
-    """Received rolls still inside their relaxation window before cutting.
+relaxation_board = board_row(
+    "relaxation_board",
+    "SELECT code, fabric_code, colour, shade_lot, length_m,"
+    " received_date, status FROM fabric_rolls"
+    " WHERE status IN ('received', 'inspected', 'reserved')"
+    " ORDER BY received_date, code",
+    "code; fabric_code; colour; shade_lot; length_m; received_date; status;"
+    " age_days=days_since(received_date) if received_date else None;"
+    " _state='undated' if age_days is None"
+    "   else 'ready' if age_days >= window else 'relaxing'",
+    "'relaxing_present'"
+    " if sum(1 for item in intermediates if item['_state'] == 'relaxing')"
+    " else 'ready'"
+    "   if sum(1 for item in intermediates if item['_state'] == 'ready')"
+    " else 'no_stock'",
+    "relaxation_days=window;"
+    " ready_rolls=int(sum(1 for item in intermediates"
+    "   if item['_state'] == 'ready'));"
+    " ready_m=str(dec(sum(dec(entry['length_m'])"
+    "   for entry, item in zip(entries, intermediates)"
+    "   if item['_state'] == 'ready')));"
+    " relaxing_rolls=int(sum(1 for item in intermediates"
+    "   if item['_state'] == 'relaxing'));"
+    " relaxing_m=str(dec(sum(dec(entry['length_m'])"
+    "   for entry, item in zip(entries, intermediates)"
+    "   if item['_state'] == 'relaxing')));"
+    " undated_rolls=int(sum(1 for item in intermediates"
+    "   if item['_state'] == 'undated'))",
+    keep="age_days is None or age_days < window",
+    sort_by="(age_days is None, received_date, code)",
+    board_params="relaxation_days:int=2:0..30",
+    derive="window=relaxation_days",
+    doc="""Received rolls still inside their relaxation window before cutting.
 
     Knit rolls are unrolled and left to settle; cutting inside the
     window bakes growth into the panel. Rolls with no received date
     are counted separately -- unknown age is not ready age.
-    """
-    window = v.require_range(relaxation_days, "relaxation_days", 0, 30)
-    relaxation_rows = session.fetchall(
-        "SELECT code, fabric_code, colour, shade_lot, length_m, received_date, status"
-        " FROM fabric_rolls WHERE status IN ('received', 'inspected', 'reserved')"
-        " ORDER BY received_date, code",
-        (),
-    )
-    ready: list[Payload] = []
-    relaxing: list[Payload] = []
-    undated: list[Payload] = []
-    for row in relaxation_rows:
-        if not row["received_date"]:
-            undated.append({**row, "age_days": None})
-            continue
-        age = (as_of - v.parse_date(row["received_date"], "received_date")).days
-        relaxation_board_entry = {**row, "age_days": age}
-        if age >= window:
-            ready.append(relaxation_board_entry)
-        else:
-            relaxing.append(relaxation_board_entry)
-
-    def metres(entries: list[Payload]) -> str:
-        return str(sum((row_decimal(e, "length_m") for e in entries), Decimal(0)))
-
-    if relaxing:
-        relaxation_board_verdict = "relaxing_present"
-    elif ready:
-        relaxation_board_verdict = "ready"
-    else:
-        relaxation_board_verdict = "no_stock"
-    return board_payload(
-        as_of,
-        relaxing + undated,
-        relaxation_board_verdict,
-        relaxation_days=window,
-        ready_rolls=len(ready),
-        ready_m=metres(ready),
-        relaxing_rolls=len(relaxing),
-        relaxing_m=metres(relaxing),
-        undated_rolls=len(undated),
-    )
+    """,
+)

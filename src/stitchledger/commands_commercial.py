@@ -3,19 +3,7 @@
 from __future__ import annotations
 
 from stitchledger.command_types import Arg, Command, req
-from stitchledger.commands_common import (
-    KEY,
-    approve,
-    finance,
-    finance_rows,
-    quality,
-    quality_rows,
-    query,
-    query_rows,
-    write,
-    write_rows,
-)
-from stitchledger.commands_common import domain_row as row
+from stitchledger.commands_common import KEY, command_table, finance_read_rows
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
 from stitchledger.domain_buyer_econ import buyer_payment_profile, buyer_risk_board, credit_headroom
 from stitchledger.domain_certification import certification_board, renew_certification
@@ -54,117 +42,91 @@ from stitchledger.domain_subcontract import (
 
 
 def penalty_commands() -> list[Command]:
-    return [
-        *finance_rows(
-            ("penalty accrue", accrue_penalties, {"mutation": True}),
-            ("penalty exposure", penalty_exposure, {"unless": "clear"}),
-        ),
-        row(approve, "penalty-accrual waive", waive_accrual),
-        row(finance, "debit-note settle", settle_debit_note, mutation=True),
-    ]
+    return command_table( ("finance", "penalty accrue", accrue_penalties),
+        ("finance_read", "penalty exposure", penalty_exposure, {"unless": "clear"}),
+        ("approve", "penalty-accrual waive", waive_accrual),
+        ("finance", "debit-note settle", settle_debit_note),
+    )
 
 
 def sample_commands() -> list[Command]:
-    return [
-        row(
-            quality,
+    return command_table( ( "quality",
             "sample decide",
             decide_sample,
-            (
-                KEY,
-                Arg("decision", required=True, choices=("approved", "rejected", "revise")),
-                req("decided_by"),
-                req("decision_date"),
-            ),
-            mutation=True,
+            {"args": ( KEY,
+            Arg("decision", required=True, choices=("approved", "rejected", "revise")),
+            req("decided_by"),
+            req("decision_date"),
+            )},
         ),
-        row(write, "sample resubmit", resubmit_sample),
-        row(quality, "fit-comment verify", verify_comment, mutation=True),
-        *query_rows(
-            ("sample gate", approval_gate, {"table": "styles", "unless": "approved"}),
-            ("sample ageing", sample_ageing, {"unless": "clear"}),
-        ),
-    ]
+        ("write", "sample resubmit", resubmit_sample),
+        ("quality", "fit-comment verify", verify_comment),
+        ("query", "sample gate", approval_gate, {"table": "styles", "unless": "approved"}),
+        ("query", "sample ageing", sample_ageing, {"unless": "clear"}),
+    )
 
 
 def incentive_commands() -> list[Command]:
-    return [
-        *finance_rows(
-            (
-                "incentive calculate",
-                calculate_payouts,
-                {"table": "incentive_schemes", "mutation": True},
-            ),
-            ("incentive summary", payout_summary, {"unless": "summarised"}),
-            ("incentive simulate", scheme_simulation, {"table": "incentive_schemes"}),
-        ),
-        row(approve, "incentive-payout approve", approve_payout),
-        row(finance, "incentive-payout pay", pay_payout, mutation=True),
-    ]
+    return command_table(
+        ("finance", "incentive calculate", calculate_payouts, {"table": "incentive_schemes"},),
+        ("finance_read", "incentive summary", payout_summary, {"unless": "summarised"}),
+        ("finance_read", "incentive simulate", scheme_simulation, {"table": "incentive_schemes"}),
+        ("approve", "incentive-payout approve", approve_payout),
+        ("finance", "incentive-payout pay", pay_payout),
+    )
 
 
 def margin_commands() -> list[Command]:
-    return [
-        *finance_rows(
-            ("purchase-order margin", order_margin, {"unless": "healthy"}),
-            ("buyer profitability", buyer_profitability, {"unless": "healthy"}),
-            ("finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
-            ("buyer payment-profile", buyer_payment_profile, ("severe_overdue", "overdue_present")),
-            ("buyer credit-headroom", credit_headroom, ("over_limit", "proposed_exceeds")),
-            ("purchase-order margin-bridge", margin_bridge, {"unless": "already_at_target"}),
-        )
-    ]
+    return finance_read_rows(
+        ("purchase-order margin", order_margin, {"unless": "healthy"}),
+        ("buyer profitability", buyer_profitability, {"unless": "healthy"}),
+        ("finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
+        ("buyer payment-profile", buyer_payment_profile, ("severe_overdue", "overdue_present")),
+        ("buyer credit-headroom", credit_headroom, ("over_limit", "proposed_exceeds")),
+        ("purchase-order margin-bridge", margin_bridge, {"unless": "already_at_target"}),
+    )
 
 
 def quality_econ_commands() -> list[Command]:
-    return [
-        *quality_rows(
-            ("quality cost", cost_of_quality, {"unless": "within_budget"}),
-            ("quality defect-cost", defect_cost, {"unless": "costed"}),
-            ("purchase-order audit-readiness", audit_readiness, {"unless": "ready"}),
-        )
-    ]
+    return command_table(
+        ("quality_read", "quality cost", cost_of_quality, {"unless": "within_budget"}),
+        ("quality_read", "quality defect-cost", defect_cost, {"unless": "costed"}),
+        ("quality_read", "purchase-order audit-readiness", audit_readiness, {"unless": "ready"}),
+    )
 
 
 def amendment_commands() -> list[Command]:
-    return [
-        row(approve, "order-amendment approve", approve_amendment),
-        row(write, "order-amendment apply", apply_amendment),
-        row(query, "purchase-order amendments", amendment_impact, unless="no_open_amendments"),
-    ]
+    return command_table( ("approve", "order-amendment approve", approve_amendment),
+        ("write", "order-amendment apply", apply_amendment),
+        ("query", "purchase-order amendments", amendment_impact, {"unless": "no_open_amendments"}),
+    )
 
 
 def subcontract_commands() -> list[Command]:
-    return [
-        *write_rows(
-            ("subcontract-order receive", receive_subcontract),
-            ("subcontract-order close", close_subcontract),
+    return command_table( ("write", "subcontract-order receive", receive_subcontract),
+        ("write", "subcontract-order close", close_subcontract),
+        ("query", "subcontract board", subcontract_board, {"unless": "on_track"}),
+        ("finance_read", "subcontract vendor-scorecard", vendor_scorecard_board,
+            ("probation_present",)),
+        (
+            "finance_read",
+            "subcontract exposure",
+            subcontract_exposure_board,
+            ("overdue_exposure", "concentrated_exposure"),
         ),
-        row(query, "subcontract board", subcontract_board, unless="on_track"),
-        *finance_rows(
-            ("subcontract vendor-scorecard", vendor_scorecard_board, ("probation_present",)),
-            (
-                "subcontract exposure",
-                subcontract_exposure_board,
-                ("overdue_exposure", "concentrated_exposure"),
-            ),
-            ("subcontract process-yield", process_yield_board, ("high_reject_present",)),
-        ),
-    ]
+        ("finance_read", "subcontract process-yield", process_yield_board,
+            ("high_reject_present",)),
+    )
 
 
 def certification_commands() -> list[Command]:
-    return [
-        *quality_rows(
-            ("operator-certification renew", renew_certification, {"mutation": True}),
-            ("certification board", certification_board, {"unless": "covered"}),
-        )
-    ]
+    return command_table( ("quality", "operator-certification renew", renew_certification),
+        ("quality_read", "certification board", certification_board, {"unless": "covered"}),
+    )
 
 
 def commercial_commands() -> list[Command]:
-    return (
-        penalty_commands()
+    return ( penalty_commands()
         + sample_commands()
         + incentive_commands()
         + margin_commands()

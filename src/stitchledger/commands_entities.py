@@ -24,7 +24,7 @@ from stitchledger.domain_samples import create_cut_plan, submit_sample
 from stitchledger.domain_scheduling import book_shipment
 from stitchledger.domain_trade import create_lc_milestone
 from stitchledger.domain_washing import plan_wash
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.records import (
     create_record,
     get_record,
@@ -62,11 +62,9 @@ _CREATE_HANDLERS: dict[str, Callable[..., Payload]] = {
 def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     spec_field = entity.field(name)
     if spec_field is None:
-        raise unusable("unknown_field", f"{entity.name} has no field {name!r}", field=name)
+        fail("unknown_field", f"{entity.name} has no field {name!r}", field=name)
     kind = "int" if spec_field.kind in {"int", "pos_int", "nonneg_int", "bp"} else "text"
-    return Arg(
-        name,
-        kind=kind,
+    return Arg( name, kind=kind,
         required=spec_field.required and not for_update and spec_field.default is None,
         choices=spec_field.choices,
         help=f"{entity.name} {name}",
@@ -90,20 +88,16 @@ def _create(entity: Entity) -> Command:
         args = (*args, opt("aql"))
     if entity.name == "barcode-assignment":
         args = (*args, req("upc_input"))
-    return Command(
-        (entity.name, "create"),
-        handler,
+    return Command( (entity.name, "create"), handler,
         args=args,
-        permission=entity.create_permission,
-        mutation=True,
+        permission=entity.create_permission, mutation=True,
         help=f"create {entity.name} record",
     )
 
 
 def _list(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
-        return list_records(
-            ctx.db(),
+        return list_records( ctx.db(),
             entity,
             status=str(values.get("status") or ""),
             search=str(values.get("search") or ""),
@@ -114,8 +108,9 @@ def _list(entity: Entity) -> Command:
     args = [opt("search"), num("limit", 50), num("offset", 0)]
     if entity.status_field:
         args.insert(0, Arg("status", default="", choices=entity.statuses))
-    return Command(
-        (entity.name, "list"), handler, args=tuple(args), help=f"list {entity.name} records"
+    return Command( (entity.name, "list"), handler,
+        args=tuple(args), permission=entity.read_permission,
+        help=f"list {entity.name} records",
     )
 
 
@@ -123,10 +118,9 @@ def _show(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         return get_record(ctx.db(), entity, values["key"])
 
-    return Command(
-        (entity.name, "show"),
-        handler,
+    return Command( (entity.name, "show"), handler,
         args=(Arg("key", required=True, help="id or code"),),
+        permission=entity.read_permission,
         help=f"show one {entity.name} record",
     )
 
@@ -139,12 +133,9 @@ def _update(entity: Entity) -> Command:
         raw = {k: v for k, v in values.items() if k != "key" and v is not None}
         return update_record(ctx.db(), entity, values["key"], raw, actor=ctx.actor)
 
-    return Command(
-        (entity.name, "update"),
-        handler,
+    return Command( (entity.name, "update"), handler,
         args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
-        permission=entity.create_permission,
-        mutation=True,
+        permission=entity.create_permission, mutation=True,
         help=f"update {entity.name} record",
     )
 
@@ -161,9 +152,7 @@ def _transition(entity: Entity) -> Command:
             ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor
         )
 
-    return Command(
-        (entity.name, "transition"),
-        handler,
+    return Command( (entity.name, "transition"), handler,
         args=(
             req("key"),
             Arg(
@@ -172,8 +161,7 @@ def _transition(entity: Entity) -> Command:
                 choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions),
             ),
         ),
-        permission=entity.create_permission,
-        mutation=True,
+        permission=entity.create_permission, mutation=True,
         help=f"move {entity.name} record to a new status",
     )
 

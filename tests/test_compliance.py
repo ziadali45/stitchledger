@@ -6,8 +6,7 @@ from tests.conftest import Cli
 
 
 def restriction(factory: Cli) -> None:
-    factory.create(
-        "chemical-restriction",
+    factory.create( "chemical-restriction",
         "CHEM-1",
         substance="formaldehyde",
         limit_value="75",
@@ -46,8 +45,7 @@ def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
 
 
 def test_composition_label_printable(factory: Cli) -> None:
-    composition_label_result = factory.ok(
-        "style composition-label",
+    composition_label_result = factory.ok( "style composition-label",
         key="ST-100",
         components="cotton:60,polyester:40",
         origin="Bangladesh",
@@ -59,8 +57,7 @@ def test_composition_label_printable(factory: Cli) -> None:
 
 
 def test_composition_label_problems_listed(factory: Cli) -> None:
-    composition_label_payload = factory.negative(
-        "style composition-label",
+    composition_label_payload = factory.negative( "style composition-label",
         key="ST-100",
         components="polyester:30,cotton:60",
         origin="",
@@ -74,22 +71,8 @@ def test_composition_label_problems_listed(factory: Cli) -> None:
     assert "microwave" in problems
 
 
-def finding_with_capa(factory: Cli) -> None:
-    factory.audit_finding(
-        "FND-1",
-        category="safety",
-        severity="critical",
-        description="Blocked fire exit",
-        due_date="2026-03-15",
-    )
-    factory.capa_action(
-        "CAPA-1", action="Clear exit corridor", owner="Rahim", due_date="2026-03-10"
-    )
-    factory.capa_action("CAPA-2", action="Monthly exit drill", owner="Rahim", due_date="2026-04-10")
 
-
-def test_capa_status_and_closure_guard(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_capa_status_and_closure_guard(factory: Cli, capa_finding: Cli) -> None:
     status = factory.ok("audit-finding capa-status", key="FND-1", as_of="2026-03-20")
     assert status["actions"] == 2
     assert status["verified"] == 0
@@ -114,11 +97,8 @@ def test_capa_status_and_closure_guard(factory: Cli) -> None:
     factory.refused("audit-finding close", key="FND-1", error="bad_transition")
 
 
-def test_capa_overdue_worst_first(factory: Cli) -> None:
-    finding_with_capa(factory)
-    factory.ok(
-        "audit-finding create",
-        code="FND-2",
+def test_capa_overdue_worst_first(factory: Cli, capa_finding: Cli) -> None:
+    factory.audit_finding( "FND-2",
         category="documentation",
         severity="minor",
         description="Missing training record",

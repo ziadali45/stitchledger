@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 
 LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -22,7 +22,7 @@ class Settings:
     def from_env(cls, db: str | None = None, json_output: bool = False) -> Settings:
         level = os.environ.get("STITCHLEDGER_LOG_LEVEL", "INFO").upper()
         if level not in LOG_LEVELS:
-            raise unusable("bad_log_level", f"STITCHLEDGER_LOG_LEVEL must be one of {LOG_LEVELS}")
+            fail("bad_log_level", f"STITCHLEDGER_LOG_LEVEL must be one of {LOG_LEVELS}")
         path = db or os.environ.get("STITCHLEDGER_DB") or "stitchledger.db"
         return cls(
             db_path=Path(path),

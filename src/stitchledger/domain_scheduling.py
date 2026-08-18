@@ -14,15 +14,18 @@ from __future__ import annotations
 from datetime import date, timedelta
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
+from stitchledger.boards import board_row
 from stitchledger.domain_quality import shipment_release_check
-from stitchledger.errors import refused
-from stitchledger.records import create_record, get_record, transition_record
-from stitchledger.render import BoardResult, Payload, board_payload, dated_payload
+from stitchledger.errors import refuse
+from stitchledger.records import create_record, fetch_record, transition_record
+from stitchledger.render import BoardResult, Payload
+from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.specs import entity
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
-ACTIVE_BOOKING = ("booked", "confirmed", "loaded")
 OPEN_PO = ("confirmed", "in_production")
 
 
@@ -31,9 +34,9 @@ def _booking_dates(raw: dict[str, object]) -> tuple[date, date, date]:
     eta = v.parse_date(raw.get("eta"), "eta")
     cutoff = v.parse_date(raw.get("cutoff_date"), "cutoff_date")
     if cutoff > etd:
-        raise refused("cutoff_after_etd", "cutoff_date cannot be after etd")
+        refuse("cutoff_after_etd", "cutoff_date cannot be after etd")
     if eta < etd:
-        raise refused("eta_before_etd", "eta cannot be before etd")
+        refuse("eta_before_etd", "eta cannot be before etd")
     return etd, eta, cutoff
 
 
@@ -41,10 +44,9 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     """Book freight for an open order; one active booking per order."""
     _booking_dates(raw)
     with session.transaction():
-        book_shipment_order = get_record(session, entity("purchase-order"), raw.get("po_id"))
+        book_shipment_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if book_shipment_order["status"] not in OPEN_PO:
-            raise refused(
-                "order_not_open",
+            refuse("order_not_open",
                 f"purchase order is {book_shipment_order['status']}, not open for booking",
             )
         active = session.scalar_int(
@@ -53,8 +55,7 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
             (row_int(book_shipment_order, "id"),),
         )
         if active:
-            raise refused(
-                "booking_exists",
+            refuse("booking_exists",
                 "order already has an active booking; cancel or reschedule it first",
             )
         record = create_record(session, entity("shipment-booking"), raw)
@@ -70,23 +71,21 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
 def advance_booking(session: Session, booking_id: int, *, to_status: str, actor: str) -> Payload:
     """Move a booking forward; loading checks audit release and packing."""
     with session.transaction():
-        booking = get_record(session, entity("shipment-booking"), booking_id)
+        booking = fetch_record(session, "shipment-booking", booking_id)
         if to_status == "loaded":
             po_id = row_int(booking, "po_id")
             release = shipment_release_check(session, po_id)
             if not release["releasable"]:
-                raise refused(
-                    "shipment_not_released",
+                refuse("shipment_not_released",
                     "final audit has not accepted this order; it cannot load",
                     details={"release": release},
                 )
             packed = session.scalar_int(
-                "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
-                " WHERE po_id = ? AND status IN ('packed', 'labelled')",
+                rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
                 (po_id,),
             )
             if packed <= 0:
-                raise refused("nothing_packed", "no packed cartons to load for this order")
+                refuse("nothing_packed", "no packed cartons to load for this order")
         moved = transition_record(
             session, entity("shipment-booking"), booking_id, to_status, internal=True
         )
@@ -100,84 +99,57 @@ def reschedule_booking(
     """Move an unloaded booking to new dates, keeping date order rules."""
     _booking_dates({"etd": etd, "eta": eta, "cutoff_date": cutoff_date})
     with session.transaction():
-        booking = get_record(session, entity("shipment-booking"), booking_id)
+        booking = fetch_record(session, "shipment-booking", booking_id)
         if booking["status"] not in ("booked", "confirmed"):
-            raise refused(
-                "booking_locked",
+            refuse("booking_locked",
                 f"booking is {booking['status']}; only booked/confirmed can reschedule",
             )
-        session.update(
-            "shipment_bookings",
+        session.update("shipment_bookings",
             booking_id,
             {"etd": etd, "eta": eta, "cutoff_date": cutoff_date},
             action="shipment-booking.reschedule",
             expect={"status": str(booking["status"])},
         )
-        moved = get_record(session, entity("shipment-booking"), booking_id)
+        moved = fetch_record(session, "shipment-booking", booking_id)
         moved["verdict"] = "rescheduled"
         return moved
 
 
-def schedule_board(session: Session, *, as_of: date) -> BoardResult:
-    """Every open order with its booking, packing and cutoff risk.
+schedule_board = board_row(
+    "schedule_board",
+    declared_sql("SELECT po.code AS po_code, po.quantity, po.ship_date,"
+    " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
+    " b.status AS booking_status,"
+    " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
+    "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
+    " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
+    "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
+    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result", rt.ORDER_FROM,
+    " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
+    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')", OPEN_PO_WHERE,
+    rt.ORDER_BY_SHIP_DATE),
+    "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
+    " etd; cutoff_date; booking_status;"
+    " final_result=final_result or 'none';"
+    " days_to_cutoff=days_to(cutoff_date) if booking_code else None;"
+    " verdict='unbooked_late' if not booking_code and days_to(ship_date) < 0"
+    "   else 'unbooked' if not booking_code"
+    "   else 'cutoff_missed'"
+    "     if days_to_cutoff < 0 and booking_status != 'sailed'"
+    "   else 'at_risk' if days_to_cutoff <= 3 and packed < quantity"
+    "   else 'on_track'",
+    "'attention' if n_where('verdict', 'cutoff_missed')"
+    " + n_where('verdict', 'unbooked_late')"
+    " + n_where('verdict', 'at_risk') else 'clear'",
+    "counts=counts_where('verdict',"
+    " ('on_track', 'at_risk', 'cutoff_missed', 'unbooked', 'unbooked_late'))",
+    doc="""Every open order with its booking, packing and cutoff risk.
 
     One set-based query joins the active booking, packed carton quantity
     and latest closed final-audit result per order; verdicts are then
     pure date arithmetic over those rows.
-    """
-    schedule_rows = session.fetchall(
-        "SELECT po.id AS po_id, po.code AS po_code, po.quantity, po.ship_date,"
-        " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
-        " b.status AS booking_status,"
-        " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
-        "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
-        " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
-        "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-        "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result"
-        " FROM purchase_orders po"
-        " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
-        "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code"
-    )
-    board: list[Payload] = []
-    counts = {"on_track": 0, "at_risk": 0, "cutoff_missed": 0, "unbooked": 0, "unbooked_late": 0}
-    for row in schedule_rows:
-        ship_date = v.parse_date(row["ship_date"], "ship_date")
-        packed = row_int(row, "packed")
-        schedule_board_quantity = row_int(row, "quantity")
-        if row["booking_code"] is None:
-            schedule_board_verdict = "unbooked_late" if ship_date < as_of else "unbooked"
-            days_to_cutoff = None
-        else:
-            cutoff = v.parse_date(row["cutoff_date"], "cutoff_date")
-            days_to_cutoff = (cutoff - as_of).days
-            if days_to_cutoff < 0 and row["booking_status"] != "sailed":
-                schedule_board_verdict = "cutoff_missed"
-            elif days_to_cutoff <= 3 and packed < schedule_board_quantity:
-                schedule_board_verdict = "at_risk"
-            else:
-                schedule_board_verdict = "on_track"
-        counts[schedule_board_verdict] += 1
-        board.append(
-            {
-                "po_code": row["po_code"],
-                "quantity": schedule_board_quantity,
-                "packed": packed,
-                "ship_date": row["ship_date"],
-                "booking_code": row["booking_code"],
-                "carrier": row["carrier"],
-                "method": row["method"],
-                "etd": row["etd"],
-                "cutoff_date": row["cutoff_date"],
-                "booking_status": row["booking_status"],
-                "final_result": row["final_result"] or "none",
-                "days_to_cutoff": days_to_cutoff,
-                "verdict": schedule_board_verdict,
-            }
-        )
-    attention = counts["cutoff_missed"] + counts["unbooked_late"] + counts["at_risk"]
-    return board_payload(as_of, board, "attention" if attention else "clear", counts=counts)
+    """,
+)
 
 
 def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> BoardResult:
@@ -188,7 +160,7 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     overall is useless if it lands after the buyer deadline.
     """
     volume = v.decimal_range(cbm, "cbm", low="0.001", high="100000")
-    quote_comparison_order = get_record(session, entity("purchase-order"), po_id)
+    quote_comparison_order = fetch_record(session, "purchase-order", po_id)
     ship_date = v.parse_date(quote_comparison_order["ship_date"], "ship_date")
     quote_comparison_rows = session.fetchall(
         "SELECT code, carrier, method, origin, destination, rate_cents_per_cbm,"
@@ -229,41 +201,27 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     }
 
 
-def consolidation_plan(session: Session, *, as_of: date) -> Payload:
-    """Open orders grouped by buyer and ship week for consolidation.
+
+consolidation_plan = board_row(
+    "consolidation_plan",
+    "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
+    " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
+    " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
+    " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
+    + rt.ORDER_BUYER_FROM_SQL +
+    " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
+    "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
+    " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"
+    " GROUP BY b.code, ship_week ORDER BY ship_week, b.code",
+    "buyer_code; ship_week; orders; quantity; booked; earliest_cutoff;"
+    " first_ship_date; consolidatable=orders > 1",
+    "'planned' if entries else 'empty'",
+    "consolidatable_groups=n_where('consolidatable', True)",
+    doc="""Open orders grouped by buyer and ship week for consolidation.
 
     Orders for one buyer leaving in the same ISO week are candidates for
     one container; the plan shows quantity, booked share and the earliest
     cutoff in each group so a forwarder call can cover the group.
-    """
-    consolidation_rows = session.fetchall(
-        "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
-        " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
-        " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
-        " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
-        " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
-        " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
-        "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
-        " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"
-        " GROUP BY b.code, ship_week ORDER BY ship_week, b.code",
-        (as_of.isoformat(),),
-    )
-    groups = [
-        {
-            "buyer_code": row["buyer_code"],
-            "ship_week": row["ship_week"],
-            "orders": row_int(row, "orders"),
-            "quantity": row_int(row, "quantity"),
-            "booked": row_int(row, "booked"),
-            "earliest_cutoff": row["earliest_cutoff"],
-            "first_ship_date": row["first_ship_date"],
-            "consolidatable": row_int(row, "orders") > 1,
-        }
-        for row in consolidation_rows
-    ]
-    return dated_payload(
-        as_of,
-        groups=groups,
-        consolidatable_groups=sum(1 for g in groups if g["consolidatable"]),
-        verdict="planned" if groups else "empty",
-    )
+    """,
+)
+

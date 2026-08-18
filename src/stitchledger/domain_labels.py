@@ -14,8 +14,8 @@ from __future__ import annotations
 import math
 
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused, unusable
-from stitchledger.records import create_record, get_record
+from stitchledger.errors import bad_transition, fail, refuse
+from stitchledger.records import create_record, fetch_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
@@ -27,7 +27,7 @@ CODE39 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%"
 def gs1_check_digit(body: str) -> int:
     """GS1 check digit for an 11-digit UPC-A body (weights 3,1,3,1...)."""
     if len(body) != 11 or not body.isdigit():
-        raise unusable("bad_upc_body", "UPC body must be exactly 11 digits", field="upc")
+        fail("bad_upc_body", "UPC body must be exactly 11 digits", field="upc")
     gs1_check_total = sum(
         int(digit) * (3 if index % 2 == 0 else 1) for index, digit in enumerate(body)
     )
@@ -61,20 +61,19 @@ def register_upc(session: Session, raw: dict[str, object], *, actor: str) -> Pay
     elif len(supplied) == 12 and supplied.isdigit():
         check = wrap_board_result(validate_upc(supplied))
         if not check["valid"]:
-            raise refused(
-                "bad_check_digit",
+            refuse("bad_check_digit",
                 f"UPC check digit should be {check['expected_check_digit']}",
                 expected_check_digit=check["expected_check_digit"],
             )
         upc = supplied
     else:
-        raise unusable("bad_upc", "supply an 11-digit UPC body or full 12-digit UPC", field="upc")
+        fail("bad_upc", "supply an 11-digit UPC body or full 12-digit UPC", field="upc")
     with session.transaction():
         clash = session.fetchone(
             "SELECT code FROM barcode_assignments WHERE upc = ? AND status = 'active'", (upc,)
         )
         if clash:
-            raise refused("upc_in_use", f"UPC already assigned as {clash['code']}")
+            refuse("upc_in_use", f"UPC already assigned as {clash['code']}")
         record = create_record(
             session, entity("barcode-assignment"), {**raw, "upc": upc}, internal=True
         )
@@ -93,8 +92,7 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
     allocate_labels_count = v.positive_int(raw.get("label_count"), "label_count")
     end = _range_end(start, allocate_labels_count)
     with session.transaction():
-        clash = session.fetchone(
-            "SELECT code, start_serial, label_count FROM label_batches"
+        clash = session.fetchone( "SELECT code, start_serial, label_count FROM label_batches"
             " WHERE prefix = ? AND status != 'void'"
             " AND start_serial <= ? AND start_serial + label_count - 1 >= ?"
             " ORDER BY start_serial LIMIT 1",
@@ -102,8 +100,7 @@ def allocate_labels(session: Session, raw: dict[str, object], *, actor: str) -> 
         )
         if clash:
             clash_end = _range_end(row_int(clash, "start_serial"), row_int(clash, "label_count"))
-            raise refused(
-                "serial_overlap",
+            refuse("serial_overlap",
                 f"range {start}-{end} overlaps batch {clash['code']}"
                 f" ({clash['start_serial']}-{clash_end})",
                 conflicting_batch=str(clash["code"]),
@@ -125,17 +122,13 @@ def payload_text(prefix: str, serial: int) -> str:
 def print_batch(session: Session, batch_id: int, *, actor: str) -> Payload:
     """Mark a batch printed and return its first/last payloads."""
     with session.transaction():
-        batch = get_record(session, entity("label-batch"), batch_id)
+        batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] != "issued":
             raise bad_transition(f"label batch is {batch['status']}; only issued can print")
-        session.update(
-            "label_batches",
-            batch_id,
-            {"status": "printed"},
-            action="label-batch.print",
-            expect={"status": "issued"},
+        session.transition("label_batches", batch_id, "printed",
+            action="label-batch.print", expect_status="issued",
         )
-        printed = get_record(session, entity("label-batch"), batch_id)
+        printed = fetch_record(session, "label-batch", batch_id)
         start = row_int(batch, "start_serial")
         end = _range_end(start, row_int(batch, "label_count"))
         printed["first_payload"] = payload_text(str(batch["prefix"]), start)
@@ -148,29 +141,26 @@ def void_batch(session: Session, batch_id: int, *, reason: str, actor: str) -> P
     """Void a batch, freeing its serial range for reallocation."""
     text = v.require_text(reason, "reason")
     with session.transaction():
-        batch = get_record(session, entity("label-batch"), batch_id)
+        batch = fetch_record(session, "label-batch", batch_id)
         if batch["status"] not in ("issued", "printed"):
             raise bad_transition(f"label batch is {batch['status']}; cannot void")
-        session.update(
-            "label_batches",
-            batch_id,
+        session.update("label_batches", batch_id,
             {"status": "void", "void_reason": text},
             action="label-batch.void",
             expect={"status": str(batch["status"])},
         )
-        voided = get_record(session, entity("label-batch"), batch_id)
+        voided = fetch_record(session, "label-batch", batch_id)
         voided["verdict"] = "void"
         return voided
 
 
 def label_payload(session: Session, batch_id: int, *, serial: int) -> BoardResult:
     """Payload for one serial, refusing serials outside the batch range."""
-    batch = get_record(session, entity("label-batch"), batch_id)
+    batch = fetch_record(session, "label-batch", batch_id)
     start = row_int(batch, "start_serial")
     end = _range_end(start, row_int(batch, "label_count"))
     if not start <= serial <= end:
-        raise refused(
-            "serial_out_of_range",
+        refuse("serial_out_of_range",
             f"serial {serial} outside batch range {start}-{end}",
             start_serial=start,
             end_serial=end,
@@ -224,7 +214,7 @@ def serial_audit(session: Session, *, prefix: str) -> BoardResult:
 def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> BoardResult:
     """Labels an order needs by kind against live allocated batches."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
-    label_plan_order = get_record(session, entity("purchase-order"), po_id)
+    label_plan_order = fetch_record(session, "purchase-order", po_id)
     label_plan_quantity = row_int(label_plan_order, "quantity")
     label_plan_cartons = math.ceil(label_plan_quantity / per_carton)
     needed = {
@@ -235,8 +225,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Board
     }
     label_rows = session.fetchall(
         "SELECT kind, SUM(label_count) AS allocated FROM label_batches"
-        " WHERE po_id = ? AND status != 'void' GROUP BY kind",
-        (po_id,),
+        " WHERE po_id = ? AND status != 'void' GROUP BY kind", (po_id,),
     )
     allocated = {str(row["kind"]): row_int(row, "allocated") for row in label_rows}
     kinds = [
@@ -249,8 +238,7 @@ def label_plan(session: Session, po_id: int, *, pieces_per_carton: int) -> Board
         for kind, label_plan_count in needed.items()
     ]
     short = [row["kind"] for row in kinds if row_int(row, "shortfall") > 0]
-    return ("short" if short else "covered"), {
-        "po_code": label_plan_order["code"],
+    return ("short" if short else "covered"), { "po_code": label_plan_order["code"],
         "quantity": label_plan_quantity,
         "cartons": label_plan_cartons,
         "kinds": kinds,

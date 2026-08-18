@@ -7,6 +7,8 @@ it and returns its exit code. Nothing is silently clamped or skipped.
 
 from __future__ import annotations
 
+from typing import NoReturn
+
 
 class StitchError(Exception):
     """An expected, user-facing failure with a stable machine code."""
@@ -35,6 +37,16 @@ def unusable(code: str, message: str, **details: object) -> StitchError:
 def refused(code: str, message: str, **details: object) -> StitchError:
     """Build an exit-1 error: a valid request with a negative answer."""
     return StitchError(code, message, exit_code=1, details=dict(details) or None)
+
+
+def refuse(code: str, message: str, **details: object) -> NoReturn:
+    """Raise an exit-1 refusal: a valid request, a negative answer."""
+    raise refused(code, message, **details)
+
+
+def fail(code: str, message: str, **details: object) -> NoReturn:
+    """Raise an exit-2 failure: the input or environment is unusable."""
+    raise unusable(code, message, **details)
 
 
 def not_found(entity: str, key: object) -> StitchError:

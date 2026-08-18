@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from tests.conftest import Cli, refused_call
 
 from stitchledger import __version__
@@ -19,7 +20,9 @@ from stitchledger.cli import (
     opt,
     req,
 )
+from stitchledger.commands_common import command_table, query_rows
 from stitchledger.config import Settings
+from stitchledger.spec_types import PERMISSIONS
 
 
 def test_arg_factories_and_flags() -> None:
@@ -62,6 +65,29 @@ def test_registry_collects_commands_in_order() -> None:
     assert [command.name for command in registry.commands] == ["a one", "b two", "c three"]
 
 
+def test_command_table_splices_row_lists_in_order() -> None:
+    def board(session: object) -> dict[str, object]:
+        """Splice board."""
+        return {"verdict": "clear"}
+
+    commands = command_table(
+        ("query", "alpha one", board),
+        query_rows(("beta two", board), ("beta three", board)),
+        ("quality_read", "gamma four", board),
+    )
+    assert [command.name for command in commands] == [
+        "alpha one",
+        "beta two",
+        "beta three",
+        "gamma four",
+    ]
+    assert [command.permission for command in commands] == ["read", "read", "read", "quality"]
+    assert [command.mutation for command in commands] == [False, False, False, False]
+    assert [command.help for command in commands] == ["Splice board"] * 4
+    with pytest.raises(ValueError, match="list entry must hold commands"):
+        command_table([board])
+
+
 def test_context_without_session_refuses_db() -> None:
     context = Context(settings=Settings(db_path=Path("nowhere.db")))
     error = refused_call(context.db)
@@ -71,26 +97,18 @@ def test_context_without_session_refuses_db() -> None:
 
 def test_command_table_invariants() -> None:
     commands = all_commands()
-    assert len(commands) == 502
+    assert len(commands) == 509
     for command in commands:
         assert command.path
         assert command.help, command.name
-        assert command.permission in {
-            "read",
-            "write",
-            "approve",
-            "finance",
-            "fabric",
-            "production",
-            "quality",
-            "admin",
-        }
+        assert command.permission in PERMISSIONS
         arg_names = [arg.name for arg in command.args]
         assert len(arg_names) == len(set(arg_names)), command.name
         if command.mutation:
             assert command.permission != "read", command.name
     mutations = [c for c in commands if c.mutation]
-    assert len(mutations) == 193
+    # 195: inspection result and audit-finding close are mutations.
+    assert len(mutations) == 195
     actorless = {c.name for c in commands if not c.needs_actor}
     assert actorless == {"init", "health", "metrics", "version", "calc list", "calc run"}
     dbless = {c.name for c in commands if not c.needs_db}
@@ -99,13 +117,13 @@ def test_command_table_invariants() -> None:
     for command in commands:
         by_permission[command.permission] = by_permission.get(command.permission, 0) + 1
     assert by_permission == {
-        "read": 218,
-        "write": 53,
-        "production": 72,
-        "quality": 64,
-        "fabric": 24,
-        "admin": 11,
-        "finance": 57,
+        "read": 144,
+        "write": 52,
+        "production": 102,
+        "quality": 84,
+        "fabric": 34,
+        "admin": 16,
+        "finance": 74,
         "approve": 3,
     }
 
@@ -149,6 +167,12 @@ def test_parser_cache_keyed_by_command_table(capsys) -> None:  # type: ignore[no
     # The cached first table still resolves to its own handler.
     assert dispatch(first, ["--json", "thing", "run"]) == 0
     assert '"first"' in capsys.readouterr().out
+    # The cache is bounded: many tables still dispatch correctly.
+    for index in range(6):
+        handler = lambda ctx, values, index=index: {"which": f"t{index}"}  # noqa: E731
+        table = [cmd("thing run", handler, needs_db=False, needs_actor=False)]
+        assert dispatch(table, ["--json", "thing", "run"]) == 0
+        assert f'"t{index}"' in capsys.readouterr().out
 
 
 def test_row_args_and_table_derive_from_signature() -> None:

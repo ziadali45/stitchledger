@@ -2,19 +2,17 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, lc_milestone, make_invoice, pack, ship
+from tests.conftest import Cli, lc_milestone, make_invoice, ship
 
 
 def buyer_order(factory: Cli, buyer: str, code: str, quantity: int) -> None:
-    factory.ok("buyer create", code=buyer, name=f"Buyer {buyer}", country="DE", currency="USD")
+    factory.buyer(buyer, name=f"Buyer {buyer}", country="DE", currency="USD")
     factory.purchase_order(
         code, buyer_id=buyer, quantity=quantity, order_date="2026-02-15", ship_date="2026-04-15"
     )
 
 
-def test_shipment_documents_complete(factory: Cli) -> None:
-    pack(factory)
-    accept_final(factory)
+def test_shipment_documents_complete(factory: Cli, packed: Cli, final_accepted: Cli) -> None:
     ship(factory)
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
@@ -35,9 +33,8 @@ def test_shipment_documents_complete(factory: Cli) -> None:
     assert shipment_documents_result["tracking_ref"] == "MSKU-123"
 
 
-def test_shipment_documents_names_missing_pieces(factory: Cli) -> None:
-    pack(factory)
-    accept_final(factory)
+def test_shipment_documents_names_missing_pieces(
+    factory: Cli, packed: Cli, final_accepted: Cli) -> None:
     ship(factory)
     shipment_documents_result = factory.refused("shipment documents", key="SHP-1")
     assert shipment_documents_result["verdict"] == "incomplete"
@@ -65,8 +62,7 @@ def test_buyer_concentration_diversified(factory: Cli) -> None:
     assert buyer_concentration_result["open_value_cents"] == 1875000
     assert buyer_concentration_result["top_share_pct"] == "33.33"
     assert buyer_concentration_result["herfindahl"] == "3333"
-    assert [row["share_pct"] for row in buyer_concentration_result["rows"]] == [
-        "33.33",
+    assert [row["share_pct"] for row in buyer_concentration_result["rows"]] == [ "33.33",
         "33.33",
         "33.33",
     ]

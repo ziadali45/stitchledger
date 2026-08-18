@@ -27,9 +27,7 @@ def test_roll_inspection_accepts_with_four_point_score(factory: Cli) -> None:
 
 
 def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
-    roll_inspection_result = factory.ok(
-        "fabric-roll inspect",
-        key="R-1",
+    roll_inspection_result = factory.ok( "fabric-roll inspect", key="R-1",
         inspected_m="1500",
         points="2000",
         length_yards="1640",
@@ -41,9 +39,7 @@ def test_roll_inspection_rejects_over_point_limit(factory: Cli) -> None:
 
 
 def test_inspected_metres_cannot_exceed_roll_length(factory: Cli) -> None:
-    inspected_metres_refused = factory.refused(
-        "fabric-roll inspect",
-        key="R-1",
+    inspected_metres_refused = factory.refused( "fabric-roll inspect", key="R-1",
         inspected_m="1501",
         points="0",
         length_yards="1640",
@@ -59,8 +55,8 @@ def test_reserve_before_inspection_refused(factory: Cli) -> None:
     assert factory.ok("reservation", "list")["total"] == 0
 
 
-def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_reservation_holds_exact_metres_and_blocks_over_issue(
+    factory: Cli, roll_inspected: Cli) -> None:
     held = reserve(factory, "RSV-1", "1236.50")
     assert held["status"] == "held"
     assert held["created_by"] == "amina"
@@ -75,8 +71,7 @@ def test_reservation_holds_exact_metres_and_blocks_over_issue(factory: Cli) -> N
     assert exact["position"]["free_m"] == "0.00"
 
 
-def test_issue_and_release_move_position_and_roll_status(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_issue_and_release_move_position_and_roll_status(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1000")
     reserve(factory, "RSV-2", "500")
     issued = factory.ok("reservation issue", key="RSV-1")
@@ -96,16 +91,13 @@ def test_issue_and_release_move_position_and_roll_status(factory: Cli) -> None:
     assert release_issued["error"] == "bad_transition"
 
 
-def test_full_issue_exhausts_roll(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_full_issue_exhausts_roll(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1500")
     factory.ok("reservation issue", key="RSV-1")
     position = factory.ok("fabric-roll position", key="R-1")
     assert position["status"] == "exhausted"
     assert position["free_m"] == "0"
-    full_issue_refused = factory.refused(
-        "fabric-roll inspect",
-        key="R-1",
+    full_issue_refused = factory.refused( "fabric-roll inspect", key="R-1",
         inspected_m="10",
         points="0",
         length_yards="11",
@@ -139,8 +131,7 @@ def test_inspection_plan_is_derived_not_caller_supplied(factory: Cli) -> None:
     assert small["sample_size"] == 8
 
 
-def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli, final_open: Cli) -> None:
     accepted = close(factory, "INS-1", 7)
     assert accepted["verdict"] == "accept"
     assert accepted["result"] == "accept"
@@ -149,8 +140,7 @@ def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli) -> No
     open_final(factory, "INS-2")
     rejected = close(factory, "INS-2", 8)
     assert rejected["verdict"] == "reject"
-    reopen = factory.refused(
-        "inspection result",
+    reopen = factory.refused( "inspection result",
         key="INS-2",
         defects_found="0",
         inspector="Nadia",
@@ -161,9 +151,7 @@ def test_inspection_accept_at_accept_number_reject_at_reject(factory: Cli) -> No
 
 def test_defects_cannot_exceed_sample(factory: Cli) -> None:
     open_final(factory, "INS-1", lot=40)
-    defects_cannot_refused = factory.refused(
-        "inspection result",
-        key="INS-1",
+    defects_cannot_refused = factory.refused( "inspection result", key="INS-1",
         defects_found="9",
         inspector="Nadia",
         inspected_date="2026-03-20",
@@ -196,7 +184,7 @@ def test_release_check_needs_latest_closed_audit_accepted(factory: Cli) -> None:
 
 
 def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
-    factory.inspection(code="INS-IN", kind="inline", lot_size="1000")
+    factory.inspection("INS-IN", kind="inline")
     close(factory, "INS-IN", 0)
     inline_inspection_payload = factory.negative("purchase-order release-check", key="PO-1")
     assert inline_inspection_payload["accepted_audits"] == 0
@@ -204,14 +192,12 @@ def test_inline_inspection_does_not_release_shipment(factory: Cli) -> None:
 
 def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
     opened = open_final(factory, "INS-1")
-    rows = [
-        ("open-seam", "stitching", 30, "major"),
+    rows = [ ("open-seam", "stitching", 30, "major"),
         ("stain", "fabric", 10, "minor"),
         ("broken-stitch", "stitching", 10, "major"),
     ]
     for defect_code, category, defect_pareto_count, severity in rows:
-        factory.defect_record(
-            inspection_id=str(opened["id"]),
+        factory.defect_record( inspection_id=str(opened["id"]),
             defect_code=defect_code,
             category=category,
             count=str(defect_pareto_count),
@@ -230,11 +216,8 @@ def test_defect_pareto_shares_and_cumulative(factory: Cli) -> None:
 
 def test_rework_order_lifecycle(factory: Cli) -> None:
     cut_plan(factory)
-    bundle = factory.bundle(code="BND-1", quantity="50")
-    rework = factory.rework_order(
-        "RW-1",
-        bundle_id=str(bundle["id"]),
-        defect_code="open-seam",
+    bundle = factory.bundle(quantity="50")
+    rework = factory.rework_order( bundle_id=str(bundle["id"]),
         quantity="12",
         opened_date="2026-03-10",
     )

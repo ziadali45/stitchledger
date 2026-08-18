@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, assert_reports, pack
-from tests.test_compliance import finding_with_capa, restriction
+from tests.conftest import Cli, accept_final, assert_reports, finding_with_capa, pack, report
+from tests.test_compliance import restriction
 from tests.test_grading import seed_rules
 from tests.test_materials import make_test
 from tests.test_trade import milestone
 
-NEW_REPORTS = [
-    "fabric-test-failures",
+NEW_REPORTS = [ "fabric-test-failures",
     "remnant-stock",
     "finishing-progress",
     "lc-milestones-due",
@@ -26,8 +25,6 @@ NEW_REPORTS = [
 ]
 
 
-def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
@@ -44,7 +41,7 @@ def test_reports_reflect_round2_data(factory: Cli) -> None:
     factory.cost_actual(amount_cents="3000.00")
     pack(factory, 1000)
     accept_final(factory)
-    factory.shipment(code="SHP-1")
+    factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
 
     failures = report(factory, "fabric-test-failures")
@@ -79,8 +76,7 @@ def test_report_row_grammar_refuses_malformed_rows() -> None:
         "Bad Name | Description | SELECT code FROM purchase_orders",
         "no-description |  | SELECT code FROM purchase_orders",
         "write-attempt | Description | DELETE FROM purchase_orders",
-        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1",
-    ):
+        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1", ):
         try:
             reports(declared)
         except ValueError:
@@ -105,5 +101,6 @@ def test_report_limit_is_bound_by_the_runner(factory: Cli) -> None:
     full = report(factory, "remaining-work-by-order")
     assert full["total"] == 3
     capped = factory.ok("report run", name="remaining-work-by-order", as_of="2026-03-20", limit=2)
-    assert capped["total"] == 2
+    assert capped["total"] == 3
+    assert capped["returned"] == 2
     assert [row["po"] for row in capped["rows"]] == [row["po"] for row in full["rows"][:2]]

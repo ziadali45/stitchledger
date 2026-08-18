@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import pytest
-from tests.conftest import Cli, accept_final, make_invoice
+from tests.conftest import Cli
 
 OPERATIONS_REPORT_NAMES = [
     "buyer-ship-month-value",
@@ -64,20 +66,18 @@ def test_colour_mix_open_orders_share(factory: Cli) -> None:
     assert colour_entry["colour"] == "navy"
     assert colour_entry["orders"] == 1
     assert colour_entry["pieces"] == 1000
-    assert colour_entry["share_pct"] == 100.0
+    assert colour_entry["share_pct"] == "100.00"
 
 
-def test_inspector_accept_rate_after_final(factory: Cli) -> None:
-    accept_final(factory)
+def test_inspector_accept_rate_after_final(factory: Cli, final_accepted: Cli) -> None:
     accept_rate = factory.ok("report run", name="inspector-accept-rate", as_of="2026-03-25")
     assert accept_rate["total"] >= 1
     for inspector_entry in accept_rate["rows"]:
         assert inspector_entry["closed_lots"] >= 1
-        assert 0 <= inspector_entry["accept_pct"] <= 100
+        assert 0 <= Decimal(inspector_entry["accept_pct"]) <= 100
 
 
-def test_invoice_collection_by_month(factory: Cli) -> None:
-    make_invoice(factory)
+def test_invoice_collection_by_month(factory: Cli, invoice_made: Cli) -> None:
     collection = factory.ok("report run", name="invoice-collection-by-month", as_of="2026-04-20")
     (collection_entry,) = collection["rows"]
     assert collection_entry["issue_month"] == "2026-04"
@@ -85,4 +85,4 @@ def test_invoice_collection_by_month(factory: Cli) -> None:
     assert collection_entry["invoiced_cents"] == 625000
     assert collection_entry["collected_cents"] == 0
     assert collection_entry["outstanding_cents"] == 625000
-    assert collection_entry["collected_pct"] == 0.0
+    assert collection_entry["collected_pct"] == "0.00"

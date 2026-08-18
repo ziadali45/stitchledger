@@ -2,124 +2,47 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-from tests.conftest import refused_call
-
-from stitchledger.engine import run_calc
-
-
-def test_production_batch() -> None:
-    marker = run_calc(
-        "marker-length",
-        {"consumption_m_per_garment": "1.2", "garments_per_lay": 50, "marker_efficiency_bp": 8500},
-    )
-    assert marker["net_fabric_m"] == Decimal("60.00")
-    assert marker["marker_length_m"] == Decimal("70.59")
-    assert marker["total_with_end_loss_m"] == Decimal("70.69")
-    tickets = run_calc(
-        "bundle-ticket-count", {"colour_size_cells": 12, "pieces_per_cell": 90, "bundle_size": 20}
-    )
-    assert tickets["tickets_per_cell"] == 5
-    assert tickets["total_tickets"] == 60
-    assert tickets["naive_tickets"] == 54
-    assert tickets["extra_tickets_from_cells"] == 6
-
-
-def test_quality_batch() -> None:
-    escape = run_calc(
-        "escape-cost",
-        {
-            "shipped_pieces": 10000,
-            "defect_bp": 200,
-            "detection_bp": 9000,
-            "cost_cents_per_escape": 5000,
-        },
-    )
-    assert escape["expected_escapes"] == Decimal("20.00")
-    assert escape["expected_cost_cents"] == 100000
-    assert escape["escapes_per_thousand"] == Decimal("2.00")
-    assert escape["verdict"] == "escape_risk"
-    drift = run_calc(
-        "process-drift",
-        {"early_defects": 10, "early_inspected": 1000, "late_defects": 30, "late_inspected": 1000},
-    )
-    assert drift["early_rate_pct"] == Decimal("1.00")
-    assert drift["late_rate_pct"] == Decimal("3.00")
-    assert drift["relative_drift_pct"] == Decimal("200.00")
-    assert drift["verdict"] == "drifting"
-    stable = run_calc(
-        "process-drift",
-        {"early_defects": 20, "early_inspected": 1000, "late_defects": 22, "late_inspected": 1000},
-    )
-    assert stable["verdict"] == "stable"
+BATCH6_CASES = calc_rows(
+    "marker-length|consumption_m_per_garment,garments_per_lay,marker_efficiency_bp",
+    "1.2;50;8500|net_fabric_m=60.00;marker_length_m=70.59;total_with_end_loss_m=70.69",
+    "bundle-ticket-count|colour_size_cells,pieces_per_cell,bundle_size",
+    "12;90;20|tickets_per_cell=5;total_tickets=60;naive_tickets=54;extra_tickets_from_cells=6",
+    "escape-cost|shipped_pieces,defect_bp,detection_bp,cost_cents_per_escape",
+    "10000;200;9000;5000|expected_escapes=20.00;expected_cost_cents=100000;"
+    "escapes_per_thousand=2.00;verdict=escape_risk",
+    "process-drift|early_defects,early_inspected,late_defects,late_inspected",
+    "10;1000;30;1000|early_rate_pct=1.00;late_rate_pct=3.00;relative_drift_pct=200.00;"
+    "verdict=drifting",
+    "20;1000;22;1000|verdict=stable",
+    "buyer-credit-limit|avg_monthly_paid_cents,open_order_cents,late_payment_bp",
+    "1000000;3000000;1000|history_cap_cents=2000000;book_cap_cents=1500000;"
+    "credit_limit_cents=1350000;binding=order_book",
+    "profit-sensitivity|price_cents,fabric_cents,labour_cents,other_cents,fabric_rise_bp,"
+    "efficiency_drop_bp",
+    "625;240;150;100;1000;1000|base_margin_pct=21.60;fabric_rise_margin_pct=17.76;"
+    "efficiency_drop_margin_pct=18.93;combined_margin_pct=15.09;verdict=resilient",
+    "pallet-pattern|pallet_length_cm,pallet_width_cm,carton_length_cm,carton_width_cm,layers",
+    "120;100;60;40;5|cartons_per_layer=4;orientation=straight;cartons_per_pallet=20;"
+    "footprint_utilisation_pct=80.00",
+    "rollover-cost|cartons,storage_cents_per_carton_day,days_to_next_sailing,rebooking_cents,"
+    "order_value_cents,penalty_bp",
+    "100;50;7;10000;625000;100|storage_cents=35000;penalty_cents=6250;total_rollover_cents=51250",
+)
 
 
-def test_finance_batch() -> None:
-    credit = run_calc(
-        "buyer-credit-limit",
-        {"avg_monthly_paid_cents": 1000000, "open_order_cents": 3000000, "late_payment_bp": 1000},
-    )
-    assert credit["history_cap_cents"] == 2000000
-    assert credit["book_cap_cents"] == 1500000
-    assert credit["credit_limit_cents"] == 1350000
-    assert credit["binding"] == "order_book"
-    sensitivity = run_calc(
-        "profit-sensitivity",
-        {
-            "price_cents": 625,
-            "fabric_cents": 240,
-            "labour_cents": 150,
-            "other_cents": 100,
-            "fabric_rise_bp": 1000,
-            "efficiency_drop_bp": 1000,
-        },
-    )
-    assert sensitivity["base_margin_pct"] == Decimal("21.60")
-    assert sensitivity["fabric_rise_margin_pct"] == Decimal("17.76")
-    assert sensitivity["efficiency_drop_margin_pct"] == Decimal("18.93")
-    assert sensitivity["combined_margin_pct"] == Decimal("15.09")
-    assert sensitivity["verdict"] == "resilient"
+@calc_cases(BATCH6_CASES)
+def test_batch6_cases() -> None:
+    pass
 
 
-def test_planning_batch() -> None:
-    pallet = run_calc(
-        "pallet-pattern",
-        {
-            "pallet_length_cm": "120",
-            "pallet_width_cm": "100",
-            "carton_length_cm": "60",
-            "carton_width_cm": "40",
-            "layers": 5,
-        },
-    )
-    assert pallet["cartons_per_layer"] == 4
-    assert pallet["orientation"] == "straight"
-    assert pallet["cartons_per_pallet"] == 20
-    assert pallet["footprint_utilisation_pct"] == Decimal("80.00")
-    error = refused_call(
-        run_calc,
-        "pallet-pattern",
-        {
-            "pallet_length_cm": "120",
-            "pallet_width_cm": "100",
-            "carton_length_cm": "130",
-            "carton_width_cm": "110",
-            "layers": 5,
-        },
-    )
-    assert error.code == "carton_exceeds_pallet"
-    rollover = run_calc(
-        "rollover-cost",
-        {
-            "cartons": 100,
-            "storage_cents_per_carton_day": 50,
-            "days_to_next_sailing": 7,
-            "rebooking_cents": 10000,
-            "order_value_cents": 625000,
-            "penalty_bp": 100,
-        },
-    )
-    assert rollover["storage_cents"] == 35000
-    assert rollover["penalty_cents"] == 6250
-    assert rollover["total_rollover_cents"] == 51250
+BATCH6_REFUSALS = refusal_rows(
+    "pallet-pattern|pallet_length_cm=120;pallet_width_cm=100;carton_length_cm=130;"
+    "carton_width_cm=110;layers=5|carton_exceeds_pallet",
+)
+
+
+@calc_refusals(BATCH6_REFUSALS)
+def test_batch6_refusals() -> None:
+    pass
