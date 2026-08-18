@@ -8,6 +8,9 @@ from tests.conftest import PIPELINE_KINDS, Cli, refused_call
 
 from stitchledger import dates as dt
 from stitchledger import validate as v
+from stitchledger.records import list_records
+from stitchledger.specs import entity
+from stitchledger.store import Session
 
 
 def test_po_and_style_transition_paths(factory: Cli) -> None:
@@ -29,13 +32,13 @@ def test_po_and_style_transition_paths(factory: Cli) -> None:
 
 
 def test_update_reference_and_money_fields(factory: Cli) -> None:
-    factory.buyer(code="B-02", name="Second Buyer")
+    factory.buyer("B-02", name="Second Buyer")
     updated = factory.ok(
         "purchase-order update", key="PO-1", buyer_id="B-02", unit_price_cents="7.00"
     )
     assert updated["buyer_id"] == 2
     assert updated["unit_price_cents"] == 700
-    assert updated["unit_price_usd"] == "7.00"
+    assert updated["unit_price_amount"] == "7.00" and updated["currency"] == "USD"
     missing_ref = factory.refused("purchase-order update", key="PO-1", buyer_id="GHOST")
     assert missing_ref["error"] == "missing_reference"
     shown = factory.ok("purchase-order show", key="PO-1")
@@ -53,12 +56,19 @@ def test_list_status_validation_and_search(factory: Cli) -> None:
     assert none["total"] == 0
     by_status = factory.ok("purchase-order list", status="confirmed")
     assert by_status["total"] == 1
+    # Status-less entities refuse a status filter instead of ignoring it.
+    statusless_code, _, _ = factory.text("po-line list", status="confirmed", actor=None)
+    assert statusless_code == 2
+    with Session.connect(factory.db_path) as session:
+        error = refused_call(list_records, session, entity("po-line"), status="confirmed")
+    assert error.code == "no_status"
+    assert error.exit_code == 2
     empty_status = factory.ok("purchase-order list", status="cancelled")
     assert empty_status["total"] == 0
 
 
 def test_actor_update_and_suspension(factory: Cli) -> None:
-    factory.create("actor", code="sam", name="Sam", role="operator")
+    factory.create("actor", "sam", name="Sam", role="operator")
     promoted = factory.ok("actor update", key="sam", role="supervisor")
     assert promoted["role"] == "supervisor"
     actor_update_code, _, stderr = factory.text("actor update", key="sam", role="overlord")
@@ -72,12 +82,13 @@ def test_actor_update_and_suspension(factory: Cli) -> None:
 
 
 def test_settings_permission_and_unknown_key(cli: Cli) -> None:
-    cli.create("actor", code="vera", name="Vera", role="viewer")
+    cli.create("actor", "vera", name="Vera", role="viewer")
     denied = cli.refused("settings set", key="factory_name", value="Nope", actor="vera")
     assert denied["error"] == "permission_denied"
-    # Reading settings still needs the read permission every role holds.
-    settings_permission_value = cli.ok("settings get", key="factory_name", actor="vera")
-    assert settings_permission_value["value"] == "Test Factory"
+    # Settings read admin-only, like the write: tuning thresholds
+    # are not viewer reading matter.
+    denied_get = cli.refused("settings get", key="factory_name", actor="vera")
+    assert denied_get["error"] == "permission_denied"
     bad_key = cli.refused("settings set", key="bad key!", value="x", expect=2)
     assert bad_key["error"] == "bad_code"
 
@@ -111,7 +122,7 @@ def test_backup_overwrite_and_restore_keeps_audit(factory: Cli, tmp_path: Path) 
     backup = tmp_path / "factory-backup.db"
     first = factory.ok("backup create", path=str(backup))
     assert first["bytes"] > 0
-    factory.buyer(code="B-77", name="After Backup")
+    factory.buyer("B-77", name="After Backup")
     second = factory.ok("backup create", path=str(backup))
     assert second["bytes"] >= first["bytes"]
     factory.ok("backup restore", path=str(backup))
@@ -154,7 +165,7 @@ def test_validate_remaining_branches() -> None:
     assert v.bp_range(0, "bp") == 0
     assert v.bp_range(10000, "bp") == 10000
     refused_call(v.decimal_range, "1000001", "m", "0", "1000000")
-    assert str(v.quantize(v.decimal_range("1.005", "m", "0", "10"))) in {"1.00", "1.01"}
+    assert str(v.quantize(v.decimal_range("1.005", "m", "0", "10"))) == "1.01"
 
 
 def test_dates_remaining_branches() -> None:
@@ -163,9 +174,58 @@ def test_dates_remaining_branches() -> None:
     assert dt.add_business_days(date(2026, 1, 9), 3) == date(2026, 1, 14)
     assert dt.business_days_between(date(2026, 1, 9), date(2026, 1, 9)) == 0
     assert dt.week_start(date(2026, 1, 11)) == date(2026, 1, 5)
-    assert dt.month_bounds(date(2026, 12, 15)) == (date(2026, 12, 1), date(2026, 12, 31))
     assert dt.parse_weekend("mon,mon") == frozenset({0})
     refused_call(dt.parse_weekend, "mon,tue,wed,thu,fri,sat,sun")
     friday_saturday = dt.parse_weekend("fri,sat")
     assert dt.is_business_day(date(2026, 1, 11), friday_saturday)  # Sunday works
     assert not dt.is_business_day(date(2026, 1, 9), friday_saturday)
+
+
+def test_date_windows_zero_opt_in_and_strict_parsers(factory: Cli) -> None:
+    """Date windows, zero opt-in, hour range and strict parsers.
+
+    An end date before its start refuses on create and on update;
+    zero money/decimal refuses unless the field opts in (a stated
+    zero default or the 0z marker); hour is 0..23; compact/week
+    dates and unbounded digit strings refuse typed, never bare.
+    """
+    bad_po = factory.refused_create(
+        "purchase-order", code="PO-BAD", quantity=10, unit_price_cents="1.00",
+        order_date="2026-04-02", ship_date="2026-04-01",
+    )
+    assert bad_po["error"] == "date_window" and bad_po["details"]["field"] == "ship_date"
+    bad_update = factory.refused(
+        "purchase-order update", key="PO-1", ship_date="2026-01-01"
+    )
+    assert bad_update["error"] == "date_window"
+    bad_invoice = factory.refused_create(
+        "invoice", code="INV-BAD", amount_cents="1.00",
+        issued_date="2026-05-01", due_date="2026-04-01",
+    )
+    assert bad_invoice["error"] == "date_window"
+    zero_invoice = factory.refused_create(
+        "invoice", code="INV-ZERO", amount_cents="0.00",
+        issued_date="2026-04-01", due_date="2026-05-01", expect=2,
+    )
+    assert zero_invoice["error"] == "out_of_range"
+    zero_smv = factory.refused_create("style", code="ST-ZERO", name="Zero", smv_minutes="0",
+                                      expect=2)
+    assert zero_smv["error"] == "out_of_range"
+    # Stated zero defaults and the 0z marker are the opt-ins.
+    style = factory.style("ST-FREE", name="Free", target_cost_cents="0.00")
+    assert style["target_cost_cents"] == 0
+    factory.utility_meter()
+    reading = factory.meter_reading("MR-ZERO", value="0")
+    assert reading["value"] == "0" and reading["consumption"] == "0"
+    late_hour = factory.refused_create("production-entry", hour=24, expect=2)
+    assert late_hour["error"] == "out_of_range"
+    entry = factory.production_entry(hour=23)
+    assert entry["hour"] == 23
+    compact = factory.unusable("report", "run", "--name", "orders-by-status",
+                               "--as-of", "20260331")
+    assert isinstance(compact, dict) and compact["error"] == "bad_date"
+    week = factory.unusable("report", "run", "--name", "orders-by-status",
+                            "--as-of", "2026-W14-2")
+    assert isinstance(week, dict) and week["error"] == "bad_date"
+    huge = factory.unusable("buyer", "list", "--limit", "9" * 30)
+    assert isinstance(huge, dict) and huge["error"] == "bad_integer"

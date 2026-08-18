@@ -12,14 +12,13 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.calc_expr import ceil, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import planning as C
+from stitchledger.errors import out_of_range
 
-C = grouped("planning")
 
-
-@C(
-    "containers:i days:i free_days:i tier1_days:i "
+@C( "containers:i days:i free_days:i tier1_days:i "
     "tier1_rate_cents_per_day:i tier2_rate_cents_per_day:i"
 )
 def port_storage_tariff(values: Values) -> CalcResult:
@@ -41,40 +40,13 @@ def port_storage_tariff(values: Values) -> CalcResult:
     tier2_used = chargeable_days - tier1_used
     tier1_charge = containers * tier1_used * values.positive_int("tier1_rate_cents_per_day")
     tier2_charge = containers * tier2_used * values.positive_int("tier2_rate_cents_per_day")
-    return "storage_penalty" if tier2_used else "storage_normal", {
-        "containers": containers,
+    return "storage_penalty" if tier2_used else "storage_normal", { "containers": containers,
         "chargeable_days": chargeable_days,
         "tier1_days_used": tier1_used,
         "tier2_days_used": tier2_used,
         "tier1_charge_cents": tier1_charge,
         "tier2_charge_cents": tier2_charge,
         "total_charge_cents": tier1_charge + tier2_charge,
-    }
-
-
-@C("bond_cents:i entry_values_cents:t duty_bp:bp released_bp:bp=0")
-def customs_bond_utilisation(values: Values) -> CalcResult:
-    """Customs bond exposure from open entries at the duty rate.
-
-    Bond liability follows duty on entered value, not the value
-    itself; releases as entries liquidate free headroom for the next
-    vessel. Utilisation near the bond limit blocks entries however
-    much warehouse space is waiting.
-    """
-    bond = Decimal(values.positive_int("bond_cents"))
-    entry_values = values.decimal_list("entry_values_cents")
-    duty_rate = values.bp_frac("duty_bp")
-    released_share = values.bp_frac("released_bp")
-    gross_exposure = sum(entry_values, Decimal(0)) * duty_rate
-    open_exposure = gross_exposure * (1 - released_share)
-    return "bond_exceeded" if open_exposure > bond else "bond_adequate", {
-        "entries": len(entry_values),
-        "entered_value_cents": ceil(sum(entry_values, Decimal(0))),
-        "gross_exposure_cents": ceil(gross_exposure),
-        "open_exposure_cents": ceil(open_exposure),
-        "bond_cents": ceil(bond),
-        "utilisation_pct": pct(open_exposure, bond),
-        "headroom_cents": ceil(bond - open_exposure),
     }
 
 
@@ -88,10 +60,8 @@ def warehouse_slotting_velocity(values: Values) -> CalcResult:
     slots prices the layout before racks move.
     """
     sku_picks = values.decimal_list("picks")
-    sku_cubes = values.decimal_list("cube_m3")
+    sku_cubes = values.positive_list("cube_m3")
     skus = paired_lengths(sku_picks, sku_cubes, "picks/cube_m3")
-    if any(cube <= 0 for cube in sku_cubes):
-        raise out_of_range("cube_m3 entries must be positive")
     golden_slots = values.positive_int("golden_zone_slots")
     if golden_slots > skus:
         raise out_of_range("golden_zone_slots cannot exceed SKU count")
@@ -105,8 +75,7 @@ def warehouse_slotting_velocity(values: Values) -> CalcResult:
     golden_cube = sum((sku_cubes[slot] for slot in ranked_slots[:golden_slots]), Decimal(0))
     return (
         "slotting_effective" if golden_picks / total_picks >= Decimal("0.7") else "slotting_diffuse"
-    ), {
-        "skus": skus,
+    ), { "skus": skus,
         "golden_zone_slots": golden_slots,
         "golden_picks": ceil(golden_picks),
         "golden_pick_share_pct": pct(golden_picks, total_picks),
@@ -128,10 +97,8 @@ def crossdock_door_schedule(values: Values) -> CalcResult:
     makespan that decides whether the shift clears.
     """
     arrivals = values.decimal_list("arrivals_minutes")
-    service_times = values.decimal_list("service_minutes")
+    service_times = values.positive_list("service_minutes")
     trucks = paired_lengths(arrivals, service_times, "arrivals_minutes/service_minutes")
-    if any(service <= 0 for service in service_times):
-        raise out_of_range("service_minutes entries must be positive")
     doors = values.positive_int("doors")
     door_free_at = [Decimal(0)] * doors
     waits: list[Decimal] = []
@@ -182,12 +149,10 @@ def pallet_load_plan(values: Values) -> CalcResult:
         if not placed:
             pallet_loads.append(weight)
     gross_weights = [pallet_load_value + tare for pallet_load_value in pallet_loads]
-    return (
-        "pallets_balanced"
+    return ( "pallets_balanced"
         if max(gross_weights) - min(gross_weights) <= limit / 4
         else "pallets_unbalanced"
-    ), {
-        "cartons": len(carton_weights),
+    ), { "cartons": len(carton_weights),
         "pallets": len(pallet_loads),
         "total_carton_kg": v.quantize(sum(carton_weights, Decimal(0))),
         "heaviest_pallet_kg": v.quantize(max(gross_weights)),
@@ -196,91 +161,62 @@ def pallet_load_plan(values: Values) -> CalcResult:
     }
 
 
-@C("direct_distances_km:t loop_distance_km cost_cents_per_km:i stops:i")
-def milk_run_savings(values: Values) -> CalcResult:
-    """Saving from one loop route against separate direct trips per stop.
+_LOGISTICS_ROWS_1 = model_rows("planning",
+    "air-freight-chargeable-weight|pieces:i length_cm width_cm height_cm actual_kg_per_piece "
+    "rate_cents_per_kg:i divisor=6000|air_freight_pieces:positive_int:pieces,"
+    "divisor:positive:divisor,actual_per_piece:positive:actual_kg_per_piece,"
+    "length_cm:positive:length_cm,width_cm:positive:width_cm,height_cm:positive:height_cm,"
+    "rate_cents_per_kg:positive_int:rate_cents_per_kg|volume_cm3=length_cm * width_cm * "
+    "height_cm;volumetric_per_piece=volume_cm3 / divisor;"
+    "chargeable_per_piece=max(volumetric_per_piece, actual_per_piece);"
+    "chargeable_total=chargeable_per_piece * air_freight_pieces;"
+    "rate=Decimal(rate_cents_per_kg)|repack_worthwhile packing_density_ok volumetric_per_piece "
+    "> actual_per_piece * Decimal('1.25')|air_freight_pieces;"
+    "volumetric_kg_per_piece=v.quantize(volumetric_per_piece, '0.0001');"
+    "actual_per_piece=v.quantize(actual_per_piece, '0.0001');"
+    "chargeable_kg_per_piece=v.quantize(chargeable_per_piece, '0.0001');"
+    "chargeable_total_kg=v.quantize(chargeable_total, '0.0001');"
+    "freight_charge_cents=ceil(chargeable_total * rate);basis='volumetric' if "
+    "volumetric_per_piece > actual_per_piece else 'actual'|Air freight charge on the greater "
+    "of actual and volumetric weight.",
+    "customs-bond-utilisation|bond_cents:i entry_values_cents:t duty_bp:bp released_bp:bp=0|"
+    "bond:positive_int+dec:bond_cents,entry_values:decimal_list:entry_values_cents,"
+    "duty_rate:bp_frac:duty_bp,released_share:bp_frac:released_bp|"
+    "gross_exposure=sum(entry_values, Decimal(0)) * duty_rate;open_exposure=gross_exposure * "
+    "(1 - released_share)|bond_exceeded bond_adequate open_exposure > bond|"
+    "entries=len(entry_values);entered_value_cents=ceil(sum(entry_values, Decimal(0)));"
+    "gross_exposure_cents=ceil(gross_exposure);open_exposure_cents=ceil(open_exposure);"
+    "bond_cents=ceil(bond);utilisation_pct=pct(open_exposure, bond);headroom_cents=ceil(bond - "
+    "open_exposure)|Customs bond exposure from open entries at the duty rate.~Bond liability "
+    "follows duty on entered value, not the value itself, releases as entries liquidate free "
+    "headroom for the next vessel. Utilisation near the bond limit blocks entries however much "
+    "warehouse space is waiting.",
+    "milk-run-savings|direct_distances_km:t loop_distance_km cost_cents_per_km:i stops:i|"
+    "direct_distances:decimal_list:direct_distances_km,loop_distance:positive:loop_distance_km,"
+    "cost_per_km:positive_int+dec:cost_cents_per_km,stops:positive_int:stops|"
+    "!2:length_mismatch:stops must match direct_distances_km entries::stops != "
+    "len(direct_distances);direct_total_km=sum(direct_distances, Decimal(0)) * 2;"
+    "saved_km=direct_total_km - loop_distance|milk_run_saves direct_trips_better saved_km > 0|"
+    "stops;direct_total_km=v.quantize(direct_total_km);"
+    "loop_distance_km=v.quantize(loop_distance);saved_km=v.quantize(saved_km);"
+    "saved_pct=pct(saved_km, direct_total_km) if direct_total_km else None;"
+    "direct_cost_cents=ceil(direct_total_km * cost_per_km);loop_cost_cents=ceil(loop_distance "
+    "* cost_per_km);saving_cents=ceil(saved_km * cost_per_km)|Saving from one loop route "
+    "against separate direct trips per stop.~Direct trips pay the depot leg for every supplier,"
+    " a milk run pays it once and chains stops. Stop handling time is charged per stop at a "
+    "stated minute rate so a long chain of small pickups cannot look free.",
+    "cold-chain-excursion|readings_c:t threshold_c interval_minutes=60|"
+    "readings:decimal_list:readings_c,threshold:decimal:threshold_c,"
+    "interval:positive:interval_minutes|excesses=[max(reading - threshold, Decimal(0)) for "
+    "reading in readings];degree_hours=sum(excesses, Decimal(0)) * interval / 60;"
+    "excursion_readings=sum((1 for excess in excesses if excess > 0))|cold_chain_breached "
+    "cold_chain_intact excursion_readings|readings=len(readings);excursion_readings;"
+    "excursion_hours=v.quantize(Decimal(excursion_readings) * interval / 60);"
+    "peak_c=v.quantize(max(readings));degree_hours=v.quantize(degree_hours, '0.0001')|"
+    "Degree-hours above threshold from temperature logger readings.~A brief spike and a long "
+    "mild excursion damage differently, degree-hours integrate excess over time so both are "
+    "comparable. Readings at or below threshold contribute nothing, and the peak reading is "
+    "reported beside the integral for the quality call.",
+)
 
-    Direct trips pay the depot leg for every supplier; a milk run
-    pays it once and chains stops. Stop handling time is charged
-    per stop at a stated minute rate so a long chain of small
-    pickups cannot look free.
-    """
-    direct_distances = values.decimal_list("direct_distances_km")
-    loop_distance = values.positive("loop_distance_km")
-    cost_per_km = Decimal(values.positive_int("cost_cents_per_km"))
-    stops = values.positive_int("stops")
-    if stops != len(direct_distances):
-        raise unusable("length_mismatch", "stops must match direct_distances_km entries")
-    direct_total_km = sum(direct_distances, Decimal(0)) * 2
-    saved_km = direct_total_km - loop_distance
-    return "milk_run_saves" if saved_km > 0 else "direct_trips_better", {
-        "stops": stops,
-        "direct_total_km": v.quantize(direct_total_km),
-        "loop_distance_km": v.quantize(loop_distance),
-        "saved_km": v.quantize(saved_km),
-        "saved_pct": pct(saved_km, direct_total_km) if direct_total_km else None,
-        "direct_cost_cents": ceil(direct_total_km * cost_per_km),
-        "loop_cost_cents": ceil(loop_distance * cost_per_km),
-        "saving_cents": ceil(saved_km * cost_per_km),
-    }
-
-
-@C("readings_c:t threshold_c interval_minutes=60")
-def cold_chain_excursion(values: Values) -> CalcResult:
-    """Degree-hours above threshold from temperature logger readings.
-
-    A brief spike and a long mild excursion damage differently;
-    degree-hours integrate excess over time so both are comparable.
-    Readings at or below threshold contribute nothing, and the peak
-    reading is reported beside the integral for the quality call.
-    """
-    readings = values.decimal_list("readings_c")
-    threshold = values.decimal("threshold_c")
-    interval = values.positive("interval_minutes")
-    excesses = [max(reading - threshold, Decimal(0)) for reading in readings]
-    degree_hours = sum(excesses, Decimal(0)) * interval / 60
-    excursion_readings = sum(1 for excess in excesses if excess > 0)
-    return "cold_chain_breached" if excursion_readings else "cold_chain_intact", {
-        "readings": len(readings),
-        "excursion_readings": excursion_readings,
-        "excursion_hours": v.quantize(Decimal(excursion_readings) * interval / 60),
-        "peak_c": v.quantize(max(readings)),
-        "degree_hours": v.quantize(degree_hours, "0.0001"),
-    }
-
-
-@C("pieces:i length_cm width_cm height_cm actual_kg_per_piece rate_cents_per_kg:i divisor=6000")
-def air_freight_chargeable_weight(values: Values) -> CalcResult:
-    """Air freight charge on the greater of actual and volumetric weight.
-
-    Airlines price the space a carton denies other cargo: volumetric
-    weight divides cubic centimetres by the stated divisor, and the
-    chargeable weight is whichever basis is heavier. The basis is
-    named because repacking only pays when volume is the basis.
-    """
-    air_freight_pieces = values.positive_int("pieces")
-    volume_cm3 = (
-        values.positive("length_cm") * values.positive("width_cm") * values.positive("height_cm")
-    )
-    divisor = values.positive("divisor")
-    volumetric_per_piece = volume_cm3 / divisor
-    actual_per_piece = values.positive("actual_kg_per_piece")
-    chargeable_per_piece = max(volumetric_per_piece, actual_per_piece)
-    chargeable_total = chargeable_per_piece * air_freight_pieces
-    rate = Decimal(values.positive_int("rate_cents_per_kg"))
-    return (
-        "repack_worthwhile"
-        if volumetric_per_piece > actual_per_piece * Decimal("1.25")
-        else "packing_density_ok"
-    ), {
-        "pieces": air_freight_pieces,
-        "volumetric_kg_per_piece": v.quantize(volumetric_per_piece, "0.0001"),
-        "actual_kg_per_piece": v.quantize(actual_per_piece, "0.0001"),
-        "chargeable_kg_per_piece": v.quantize(chargeable_per_piece, "0.0001"),
-        "chargeable_total_kg": v.quantize(chargeable_total, "0.0001"),
-        "freight_charge_cents": ceil(chargeable_total * rate),
-        "basis": "volumetric" if volumetric_per_piece > actual_per_piece else "actual",
-    }
-
-
-LOGISTICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+LOGISTICS_MODEL_CALCS = calcs_from(__name__) + _LOGISTICS_ROWS_1

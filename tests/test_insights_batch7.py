@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import Cli, assert_reports, report
 
-NEW_REPORTS = [
-    "amendments-by-kind",
+NEW_REPORTS = [ "amendments-by-kind",
     "bookings-by-status",
     "fit-comments-by-area",
     "machines-by-kind",
@@ -28,15 +27,14 @@ def test_new_reports_run_and_list(factory: Cli) -> None:
 
 
 def test_seeded_service_reports(factory: Cli) -> None:
-    factory.order_amendment(code="AMD-1", new_quantity=1100)
+    factory.order_amendment(new_quantity=1100)
     rows = report(factory, "amendments-by-kind")["rows"]
     assert rows == [{"kind": "quantity", "status": "proposed", "amendments": 1}]
-    factory.machine(code="M-1")
+    factory.machine()
     rows = report(factory, "machines-by-kind")["rows"]
     assert rows == [{"kind": "sewing", "line": "L-1", "machines": 1}]
-    factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
-    factory.ok(
-        "maintenance-job complete",
+    factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
+    factory.ok("maintenance-job complete",
         key="JOB-1",
         completed_date="2026-03-01",
         downtime_minutes=90,
@@ -46,16 +44,14 @@ def test_seeded_service_reports(factory: Cli) -> None:
     assert rows[0]["kind"] == "breakdown"
     assert rows[0]["downtime_minutes"] == 90
     assert rows[0]["cost_cents"] == 2500
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-31", value="15000")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
+    factory.meter_reading("RD-2", reading_date="2026-03-31", value="15000")
     rows = report(factory, "energy-by-month")["rows"]
     march = next(row for row in rows if row["month"] == "2026-03")
     assert march["consumption"] == "5000"
     assert march["cost_cents"] == 60000
-    factory.operator_certification(
-        code="CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01"
-    )
+    factory.operator_certification("CERT-1", issued_date="2025-04-01", expiry_date="2026-04-01")
     rows = report(factory, "certifications-by-level")["rows"]
     assert rows[0]["level"] == "advanced"
     assert rows[0]["expiring_soon"] == 1
@@ -63,13 +59,11 @@ def test_seeded_service_reports(factory: Cli) -> None:
 
 
 def test_open_amendment_and_overdue_reports(factory: Cli) -> None:
-    factory.order_amendment(code="AMD-9", kind="price", new_price_cents="6.50")
+    factory.order_amendment("AMD-9", kind="price", new_price_cents="6.50")
     rows = report(factory, "amendments-open")["rows"]
     assert rows[0]["code"] == "AMD-9"
     assert rows[0]["new_price_cents"] == 650
-    factory.ok(
-        "machine create", code="M-9", name="Press", kind="pressing", installed_date="2026-01-01"
-    )
+    factory.machine("M-9", name="Press", kind="pressing")
     factory.maintenance_job(
         "JOB-9", machine_id="M-9", kind="inspection", scheduled_date="2026-03-01"
     )

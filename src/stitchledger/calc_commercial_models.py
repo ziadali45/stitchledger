@@ -8,231 +8,118 @@ merchandiser can defend the number to the buyer across the table.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from stitchledger.engine import calcs_from, model_rows
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, paired_lengths, pct
-from stitchledger.errors import out_of_range, unusable
+_COMMERCIAL_ROWS_1 = model_rows("finance",
+    "discount-ladder-margin|tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i|"
+    "tiers:int_list:tiers,discounts:int_list:discounts_bp,"
+    "quantity:positive_int:quantity,price:positive_int+dec:price_cents,"
+    "cost:positive_int+dec:cost_cents|"
+    "paired=paired_lengths(tiers, discounts, 'tiers/discounts_bp');"
+    "!2:out_of_range:tiers must be positive and ascending::"
+    "tiers != sorted(tiers) or min(tiers) <= 0;"
+    "reached=[slot for slot, tier in enumerate(tiers) if quantity >= tier];"
+    "discount_bp=discounts[reached[len(reached) - 1]] if reached else 0;"
+    "!2:out_of_range:discounts_bp entries must be inside 0..9999::"
+    "not 0 <= discount_bp < 10000;"
+    "realised=price * (1 - Decimal(discount_bp) / 10000);"
+    "margin_each=realised - cost;"
+    "next_tiers=[tier for tier in tiers if tier > quantity]|"
+    "below_cost margin_ok margin_each < 0|quantity=quantity;"
+    "tier_reached=tiers[reached[len(reached) - 1]] if reached else 0;"
+    "discount_bp=discount_bp;realised_price_cents=v.quantize(realised);"
+    "margin_per_piece_cents=v.quantize(margin_each);"
+    "total_margin_cents=ceil(margin_each * quantity);"
+    "pieces_to_next_tier=next_tiers[0] - quantity if next_tiers else 0|"
+    "Margin at the discount tier a stated quantity actually reaches.~Buyers "
+    "negotiate ladders by volume; the tier reached decides the realised price, "
+    "and the next tier's quantity gap prices what one more increment of volume "
+    "would cost in discount on every piece.",
+    "price-elasticity-margin|price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i|"
+    "elasticity:decimal:elasticity,price_cut_bp:bp_frac:price_cut_bp,"
+    "price_cents:positive_int:price_cents,cost_cents:positive_int:cost_cents,"
+    "quantity:positive_int:quantity|change=-price_cut_bp;!2:out_of_range:elasticity is stated "
+    "as a positive magnitude::elasticity < 0;price=Decimal(price_cents);"
+    "cost=Decimal(cost_cents);price_elasticity_quantity=Decimal(quantity);new_price=price * (1 "
+    "+ change);!2:out_of_range:price change drives price to zero or below::new_price <= 0;"
+    "new_quantity=price_elasticity_quantity * (1 - elasticity * change);"
+    "!2:out_of_range:elasticity response drives quantity below zero::new_quantity < 0;"
+    "margin_before=(price - cost) * price_elasticity_quantity;margin_after=(new_price - cost) "
+    "* new_quantity|cut_pays cut_loses margin_after > margin_before|"
+    "new_price_cents=v.quantize(new_price);new_quantity=v.quantize(new_quantity);"
+    "margin_before_cents=ceil(margin_before);margin_after_cents=ceil(margin_after);"
+    "margin_change_cents=ceil(margin_after - margin_before)|Margin effect of a price cut under "
+    "stated demand elasticity.",
+    "currency-exposure-netting|receivables_cents:t payables_cents:t hedge_bp:bp=0|"
+    "receivables:decimal_list:receivables_cents,payables:decimal_list:payables_cents,"
+    "hedge:bp_frac:hedge_bp|!2:length_mismatch:receivables_cents and payables_cents must name "
+    "the same currencies::len(receivables) != len(payables);nets=[receivables[slot] - "
+    "payables[slot] for slot in range(len(receivables))];gross=sum((abs(net) for net in nets), "
+    "Decimal(0));residual=gross * (1 - hedge);long_total=sum((net for net in nets if net > 0), "
+    "Decimal(0));short_total=sum((-net for net in nets if net < 0), Decimal(0))|exposed "
+    "covered residual > 0 and hedge < 1|currencies=len(nets);net_by_currency_cents=',"
+    "'.join((str(ceil(net)) for net in nets));long_exposure_cents=ceil(long_total);"
+    "short_exposure_cents=ceil(short_total);gross_net_exposure_cents=ceil(gross);"
+    "residual_after_hedge_cents=ceil(residual)|Net currency exposure after offsetting "
+    "receivables and payables.",
+    "lc-utilisation-cost|lc_value_cents:i utilised_cents:i fee_bp:bp days:i|"
+    "face:positive_int+dec:lc_value_cents,utilised:positive_int+dec:utilised_cents,"
+    "fee_rate:bp_frac:fee_bp,lc_utilisation_days:positive_int:days|"
+    "!2:out_of_range:utilised_cents cannot exceed the LC face value::utilised > face;fee=face "
+    "* fee_rate * Decimal(lc_utilisation_days) / Decimal(360);effective_bp=fee / utilised * "
+    "10000|lc_underused lc_well_used utilised * 5 < face * 4|utilisation_pct=pct(utilised, "
+    "face);fee_cents=ceil(fee);effective_fee_bp=v.quantize(effective_bp);"
+    "unutilised_cents=ceil(face - utilised)|Letter-of-credit fee cost against the share "
+    "actually utilised.",
+    "minimum-order-economics|setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i|"
+    "setup:positive_int+dec:setup_cost_cents,price:positive_int+dec:price_cents,"
+    "variable:positive_int+dec:variable_cost_cents,"
+    "minimum_order_quantity:positive_int:quantity|margin_each=price - variable;"
+    "!2:below_variable_cost:price does not cover variable cost per piece::margin_each <= 0;"
+    "break_even=setup / margin_each;profit=margin_each * minimum_order_quantity - setup|"
+    "below_minimum economic minimum_order_quantity < break_even|"
+    "margin_per_piece_cents=v.quantize(margin_each);break_even_pieces=ceil(break_even);"
+    "setup_per_piece_cents=v.quantize(setup / minimum_order_quantity);"
+    "profit_at_quantity_cents=ceil(profit)|Break-even quantity once style setup cost is spread "
+    "over the order.~Sampling, pattern, marker and line setup are fixed per style, the minimum "
+    "economic quantity divides that setup by unit margin, and a stated quantity below it loses "
+    "money however efficient sewing is.",
+    "order-book-cover|open_order_pieces:i monthly_capacity_pieces:i|"
+    "open_pieces:positive_int:open_order_pieces,"
+    "order_book_capacity:positive_int:monthly_capacity_pieces|"
+    "cover_months=Decimal(open_pieces) / order_book_capacity|='book_thin' if cover_months < 2 "
+    "else 'book_overfull' if cover_months > 6 else 'book_healthy'|"
+    "cover_months=v.quantize(cover_months);cover_weeks=v.quantize(cover_months * "
+    "Decimal('4.345'));pieces_for_three_months=order_book_capacity * 3;"
+    "gap_to_three_months=order_book_capacity * 3 - open_pieces|Months of line capacity already "
+    "sold in the open order book.~Cover under two months means selling must accelerate before "
+    "lines idle, over six means new orders promise dates the floor cannot honour. The band is "
+    "stated so both risks are visible.",
+    "fabric-commitment-ratio|committed_fabric_cents:i open_order_value_cents:i deposit_bp:bp=0|"
+    "committed:positive_int+dec:committed_fabric_cents,"
+    "order_value:positive_int+dec:open_order_value_cents,deposit:bp_frac:deposit_bp|"
+    "deposit_cash=order_value * deposit;uncovered=max(committed - deposit_cash, Decimal(0))|"
+    "commitment_exposed commitment_covered uncovered > order_value / 4|"
+    "commitment_pct_of_order_value=pct(committed, order_value);"
+    "deposit_cash_cents=ceil(deposit_cash);uncovered_commitment_cents=ceil(uncovered);"
+    "uncovered_pct=pct(uncovered, order_value)|Fabric cash committed ahead of buyer deposits, "
+    "against order value.~Greige and dyed fabric are paid for months before shipment while "
+    "buyer deposits cover part, the uncovered commitment ratio is the working-capital risk if "
+    "a buyer cancels after dyeing.",
+    "buyer-payment-behaviour|invoice_days_late:t invoice_cents:t terms_days:i|"
+    "days_late:decimal_list:invoice_days_late,amounts:decimal_list:invoice_cents,"
+    "terms:positive_int:terms_days|invoices=paired_lengths(days_late, amounts, "
+    "'invoice_days_late/invoice_cents');total_value=sum(amounts, Decimal(0));"
+    "!2:out_of_range:invoice_cents must total a positive value::total_value <= 0;"
+    "weighted_late=sum((days_late[slot] * amounts[slot] for slot in range(invoices)), "
+    "Decimal(0)) / total_value;late_value=sum((amounts[slot] for slot in range(invoices) if "
+    "days_late[slot] > 0), Decimal(0));worst=max(days_late)|slow_payer pays_to_terms "
+    "weighted_late > 15|invoices;weighted_days_late=v.quantize(weighted_late);"
+    "late_value_pct=pct(late_value, total_value);worst_days_late=v.quantize(worst);"
+    "effective_terms_days=v.quantize(Decimal(terms) + weighted_late)|Value-weighted days late "
+    "across a buyer's settled invoices.~A small invoice paid on time must not hide a large one "
+    "paid two months late, so lateness weights by invoice value. The score compares weighted "
+    "lateness with contracted terms and names the share of value that arrived late at all.",
+)
 
-C = grouped("finance")
-
-
-@C("invoice_days_late:t invoice_cents:t terms_days:i")
-def buyer_payment_behaviour(values: Values) -> CalcResult:
-    """Value-weighted days late across a buyer's settled invoices.
-
-    A small invoice paid on time must not hide a large one paid two
-    months late, so lateness weights by invoice value. The score
-    compares weighted lateness with contracted terms and names the
-    share of value that arrived late at all.
-    """
-    days_late = values.decimal_list("invoice_days_late")
-    amounts = values.decimal_list("invoice_cents")
-    invoices = paired_lengths(days_late, amounts, "invoice_days_late/invoice_cents")
-    terms = values.positive_int("terms_days")
-    total_value = sum(amounts, Decimal(0))
-    if total_value <= 0:
-        raise out_of_range("invoice_cents must total a positive value")
-    weighted_late = (
-        sum((days_late[slot] * amounts[slot] for slot in range(invoices)), Decimal(0)) / total_value
-    )
-    late_value = sum((amounts[slot] for slot in range(invoices) if days_late[slot] > 0), Decimal(0))
-    worst = max(days_late)
-    return "slow_payer" if weighted_late > 15 else "pays_to_terms", {
-        "invoices": invoices,
-        "weighted_days_late": v.quantize(weighted_late),
-        "late_value_pct": pct(late_value, total_value),
-        "worst_days_late": v.quantize(worst),
-        "effective_terms_days": v.quantize(Decimal(terms) + weighted_late),
-    }
-
-
-@C("tiers:t discounts_bp:t quantity:i price_cents:i cost_cents:i")
-def discount_ladder_margin(values: Values) -> CalcResult:
-    """Margin at the discount tier a stated quantity actually reaches.
-
-    Buyers negotiate ladders by volume; the tier reached decides the
-    realised price, and the next tier's quantity gap prices what one
-    more increment of volume would cost in discount on every piece.
-    """
-    tiers = values.int_list("tiers")
-    discounts = values.int_list("discounts_bp")
-    paired_lengths(tiers, discounts, "tiers/discounts_bp")
-    discount_ladder_quantity = values.positive_int("quantity")
-    price = Decimal(values.positive_int("price_cents"))
-    cost = Decimal(values.positive_int("cost_cents"))
-    if tiers != sorted(tiers) or any(tier <= 0 for tier in tiers):
-        raise out_of_range("tiers must be positive and ascending")
-    reached = [slot for slot, tier in enumerate(tiers) if discount_ladder_quantity >= tier]
-    discount_bp = discounts[reached[-1]] if reached else 0
-    if not 0 <= discount_bp < 10000:
-        raise out_of_range("discounts_bp entries must be inside 0..9999")
-    realised = price * (1 - Decimal(discount_bp) / 10000)
-    margin_each = realised - cost
-    next_tier = next((tier for tier in tiers if tier > discount_ladder_quantity), None)
-    return "below_cost" if margin_each < 0 else "margin_ok", {
-        "quantity": discount_ladder_quantity,
-        "tier_reached": tiers[reached[-1]] if reached else 0,
-        "discount_bp": discount_bp,
-        "realised_price_cents": v.quantize(realised),
-        "margin_per_piece_cents": v.quantize(margin_each),
-        "total_margin_cents": ceil(margin_each * discount_ladder_quantity),
-        "pieces_to_next_tier": next_tier - discount_ladder_quantity if next_tier else 0,
-    }
-
-
-@C("setup_cost_cents:i price_cents:i variable_cost_cents:i quantity:i")
-def minimum_order_economics(values: Values) -> CalcResult:
-    """Break-even quantity once style setup cost is spread over the order.
-
-    Sampling, pattern, marker and line setup are fixed per style; the
-    minimum economic quantity divides that setup by unit margin, and
-    a stated quantity below it loses money however efficient sewing is.
-    """
-    setup = Decimal(values.positive_int("setup_cost_cents"))
-    price = Decimal(values.positive_int("price_cents"))
-    variable = Decimal(values.positive_int("variable_cost_cents"))
-    minimum_order_quantity = values.positive_int("quantity")
-    margin_each = price - variable
-    if margin_each <= 0:
-        raise unusable("below_variable_cost", "price does not cover variable cost per piece")
-    break_even = setup / margin_each
-    profit = margin_each * minimum_order_quantity - setup
-    return "below_minimum" if minimum_order_quantity < break_even else "economic", {
-        "margin_per_piece_cents": v.quantize(margin_each),
-        "break_even_pieces": ceil(break_even),
-        "setup_per_piece_cents": v.quantize(setup / minimum_order_quantity),
-        "profit_at_quantity_cents": ceil(profit),
-    }
-
-
-@C("price_cut_bp:bp elasticity price_cents:i cost_cents:i quantity:i")
-def price_elasticity_margin(values: Values) -> CalcResult:
-    """Margin effect of a price cut under stated demand elasticity.
-
-    Quantity responds by elasticity times the price change; total
-    margin after the move is compared with before, because a price
-    cut that wins volume can still lose money on every extra piece
-    the line must sew at the thinner margin.
-    """
-    change = -values.bp_frac("price_cut_bp")
-    elasticity = values.decimal("elasticity")
-    if elasticity < 0:
-        raise out_of_range("elasticity is stated as a positive magnitude")
-    price = Decimal(values.positive_int("price_cents"))
-    cost = Decimal(values.positive_int("cost_cents"))
-    price_elasticity_quantity = Decimal(values.positive_int("quantity"))
-    new_price = price * (1 + change)
-    if new_price <= 0:
-        raise out_of_range("price change drives price to zero or below")
-    new_quantity = price_elasticity_quantity * (1 - elasticity * change)
-    if new_quantity < 0:
-        raise out_of_range("elasticity response drives quantity below zero")
-    margin_before = (price - cost) * price_elasticity_quantity
-    margin_after = (new_price - cost) * new_quantity
-    return "cut_pays" if margin_after > margin_before else "cut_loses", {
-        "new_price_cents": v.quantize(new_price),
-        "new_quantity": v.quantize(new_quantity),
-        "margin_before_cents": ceil(margin_before),
-        "margin_after_cents": ceil(margin_after),
-        "margin_change_cents": ceil(margin_after - margin_before),
-    }
-
-
-@C("receivables_cents:t payables_cents:t hedge_bp:bp=0")
-def currency_exposure_netting(values: Values) -> CalcResult:
-    """Net currency exposure after offsetting receivables and payables.
-
-    Export receivables and import payables in one currency partly
-    cancel; only the net needs hedging, and the hedge share stated
-    leaves a named residual instead of pretending cover is total.
-    """
-    receivables = values.decimal_list("receivables_cents")
-    payables = values.decimal_list("payables_cents")
-    if len(receivables) != len(payables):
-        raise unusable(
-            "length_mismatch", "receivables_cents and payables_cents must name the same currencies"
-        )
-    hedge = values.bp_frac("hedge_bp")
-    nets = [receivables[slot] - payables[slot] for slot in range(len(receivables))]
-    gross = sum((abs(net) for net in nets), Decimal(0))
-    residual = gross * (1 - hedge)
-    long_total = sum((net for net in nets if net > 0), Decimal(0))
-    short_total = sum((-net for net in nets if net < 0), Decimal(0))
-    return "exposed" if residual > 0 and hedge < 1 else "covered", {
-        "currencies": len(nets),
-        "net_by_currency_cents": ",".join(str(ceil(net)) for net in nets),
-        "long_exposure_cents": ceil(long_total),
-        "short_exposure_cents": ceil(short_total),
-        "gross_net_exposure_cents": ceil(gross),
-        "residual_after_hedge_cents": ceil(residual),
-    }
-
-
-@C("lc_value_cents:i utilised_cents:i fee_bp:bp days:i")
-def lc_utilisation_cost(values: Values) -> CalcResult:
-    """Letter-of-credit fee cost against the share actually utilised.
-
-    Banks charge on the LC face value; shipping under part of it
-    raises the effective fee rate on goods actually moved. The
-    effective basis points on utilised value is the comparable cost.
-    """
-    face = Decimal(values.positive_int("lc_value_cents"))
-    utilised = Decimal(values.positive_int("utilised_cents"))
-    if utilised > face:
-        raise out_of_range("utilised_cents cannot exceed the LC face value")
-    fee_rate = values.bp_frac("fee_bp")
-    lc_utilisation_days = values.positive_int("days")
-    fee = face * fee_rate * Decimal(lc_utilisation_days) / Decimal(360)
-    effective_bp = fee / utilised * 10000
-    return "lc_underused" if utilised * 5 < face * 4 else "lc_well_used", {
-        "utilisation_pct": pct(utilised, face),
-        "fee_cents": ceil(fee),
-        "effective_fee_bp": v.quantize(effective_bp),
-        "unutilised_cents": ceil(face - utilised),
-    }
-
-
-@C("open_order_pieces:i monthly_capacity_pieces:i")
-def order_book_cover(values: Values) -> CalcResult:
-    """Months of line capacity already sold in the open order book.
-
-    Cover under two months means selling must accelerate before
-    lines idle; over six means new orders promise dates the floor
-    cannot honour. The band is stated so both risks are visible.
-    """
-    open_pieces = values.positive_int("open_order_pieces")
-    order_book_capacity = values.positive_int("monthly_capacity_pieces")
-    cover_months = Decimal(open_pieces) / order_book_capacity
-    return (
-        "book_thin" if cover_months < 2 else "book_overfull" if cover_months > 6 else "book_healthy"
-    ), {
-        "cover_months": v.quantize(cover_months),
-        "cover_weeks": v.quantize(cover_months * Decimal("4.345")),
-        "pieces_for_three_months": order_book_capacity * 3,
-        "gap_to_three_months": order_book_capacity * 3 - open_pieces,
-    }
-
-
-@C("committed_fabric_cents:i open_order_value_cents:i deposit_bp:bp=0")
-def fabric_commitment_ratio(values: Values) -> CalcResult:
-    """Fabric cash committed ahead of buyer deposits, against order value.
-
-    Greige and dyed fabric are paid for months before shipment while
-    buyer deposits cover part; the uncovered commitment ratio is the
-    working-capital risk if a buyer cancels after dyeing.
-    """
-    committed = Decimal(values.positive_int("committed_fabric_cents"))
-    order_value = Decimal(values.positive_int("open_order_value_cents"))
-    deposit = values.bp_frac("deposit_bp")
-    deposit_cash = order_value * deposit
-    uncovered = max(committed - deposit_cash, Decimal(0))
-    return "commitment_exposed" if uncovered > order_value / 4 else "commitment_covered", {
-        "commitment_pct_of_order_value": pct(committed, order_value),
-        "deposit_cash_cents": ceil(deposit_cash),
-        "uncovered_commitment_cents": ceil(uncovered),
-        "uncovered_pct": pct(uncovered, order_value),
-    }
-
-
-COMMERCIAL_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+COMMERCIAL_MODEL_CALCS = calcs_from(__name__) + _COMMERCIAL_ROWS_1

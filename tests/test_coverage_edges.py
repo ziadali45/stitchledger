@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 from tests.conftest import (
     Cli,
     accept_final,
@@ -17,16 +16,13 @@ from tests.conftest import (
     pack,
     refused_call,
 )
-from tests.test_compliance import finding_with_capa
 
 from stitchledger.engine import run_calc
-from stitchledger.errors import StitchError
 from stitchledger.observability import get_logger, init_sentry
 
 
 def test_composition_label_problems_named(factory: Cli) -> None:
-    composition_label_result = factory.refused(
-        "style composition-label",
+    composition_label_result = factory.refused( "style composition-label",
         key="ST-100",
         components="cotton:60,cotton:10,polyester:abc,elastane:0,:5",
         origin="EG",
@@ -39,8 +35,7 @@ def test_composition_label_problems_named(factory: Cli) -> None:
     assert "shares sum to 60, not 100" in problems
 
 
-def test_verify_capa_requires_done_status(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_verify_capa_requires_done_status(factory: Cli, capa_finding: Cli) -> None:
     verify_capa_refused = factory.refused(
         "capa-action verify", key="CAPA-1", error="bad_transition"
     )
@@ -48,7 +43,7 @@ def test_verify_capa_requires_done_status(factory: Cli) -> None:
 
 
 def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
-    factory.style(code="ST-200")
+    factory.style("ST-200")
     factory.refused("style line-balance", key="ST-200", operators=5, error="no_operations")
     balance = factory.ok("style line-balance", key="ST-100", operators=1)
     rows = {row["operation"]: row for row in balance["rows"]}
@@ -59,10 +54,9 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
     assert balance["hourly_output"] == "6.00"
 
 
-def test_shipment_documents_tracking_lc_and_final_gaps(factory: Cli) -> None:
-    pack(factory)
-    accept_final(factory)
-    factory.shipment(code="SHP-1")
+def test_shipment_documents_tracking_lc_and_final_gaps(
+    factory: Cli, packed: Cli, final_accepted: Cli) -> None:
+    factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
     lc_milestone(factory)
@@ -92,12 +86,12 @@ def test_buyer_concentration_no_open_orders(factory: Cli) -> None:
 def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
     fabric_roll(factory, "R-X1", supplier="Beta Mills", fabric_code="FAB-X", length_m="100")
     inspect_roll_ok(factory, code="R-X1", metres="100")
-    factory.reservation(code="RES-X", roll_id="R-X1", metres="100")
+    factory.reservation("RES-X", roll_id="R-X1", metres="100")
     committed = factory.refused("purchase-order committed-value", key="PO-1")
     assert committed["verdict"] == "unpriced_present"
     assert committed["unpriced_metres"] == "100.00"
     assert committed["committed_value_cents"] == 0
-    factory.remnant(code="REM-X", roll_id="R-X1", metres="50")
+    factory.remnant("REM-X", roll_id="R-X1", metres="50")
     inventory = factory.refused("fabric inventory-value")
     assert inventory["unpriced_metres"] == "150.00"
     assert inventory["unpriced_fabric_codes"] == ["FAB-X"]
@@ -105,31 +99,30 @@ def test_unpriced_remnant_and_committed_fabric(factory: Cli) -> None:
 
 
 def test_engine_and_observability_edges() -> None:
-    with pytest.raises(StitchError) as caught:
-        run_calc("margin", {"price_cents": "10.00", "cost_cents": "7.50", "bogus": 1})
-    assert caught.value.code == "unknown_param"
+    caught = refused_call(
+        run_calc, "margin", {"price_cents": "10.00", "cost_cents": "7.50", "bogus": 1}
+    )
+    assert caught.code == "unknown_param"
     error = refused_call(run_calc, "no-such-calc", {})
     assert error.code == "unknown_calc"
     assert init_sentry("") is False
     assert get_logger("stitchledger.test") is not None
 
 
-def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
-    inspect_roll_ok(factory)
+def test_shade_risk_continuity_and_ageing(factory: Cli, roll_inspected: Cli) -> None:
     ok = factory.ok("fabric shade-risk", as_of="2026-03-20")
     assert ok["verdict"] == "no_shade_risk"
     assert ok["lots"] == 1
     assert ok["rows"][0]["free_m"] == "1500.00"
     assert ok["rows"][0]["age_days"] == 69
     assert ok["rows"][0]["flags"] == []
-    factory.reservation(code="RES-1", metres="1236")
+    factory.reservation("RES-1", metres="1236")
     risk = factory.refused("fabric shade-risk", as_of="2026-03-20")
     assert risk["verdict"] == "risk_present"
     assert risk["risk_lots"] == 1
     assert risk["rows"][0]["free_m"] == "264.00"
     assert risk["rows"][0]["flags"] == ["continuity_risk"]
-    fabric_roll(
-        factory,
+    fabric_roll( factory,
         "R-OLD",
         fabric_code="FAB-1",
         length_m="2000",
@@ -146,9 +139,9 @@ def test_shade_risk_continuity_and_ageing(factory: Cli) -> None:
 
 
 def test_records_coerce_and_reference_edges(factory: Cli) -> None:
-    from stitchledger.records import coerce_field, decimal_of, resolve_ref
+    from stitchledger.records import coerce_field, resolve_ref
     from stitchledger.spec_types import Field
-    from stitchledger.store import Session
+    from stitchledger.store import Session, row_decimal
 
     session = Session.connect(factory.db_path)
     try:
@@ -168,7 +161,15 @@ def test_records_coerce_and_reference_edges(factory: Cli) -> None:
         assert error.code == "missing_reference"
         error = refused_call(resolve_ref, session, "po_lines", "not-a-number", "po_line_id")
         assert error.code == "bad_reference"
-        assert str(decimal_of({"metres": "12.50"}, "metres")) == "12.50"
+        assert str(row_decimal({"metres": "12.50"}, "metres")) == "12.50"
+        from stitchledger.records import get_record
+        from stitchledger.specs import entity
+
+        bool_error = refused_call(get_record, session, entity("buyer"), True)
+        assert bool_error.code == "bad_key"
+        assert bool_error.exit_code == 2
+        ref_error = refused_call(resolve_ref, session, "buyers", True, "buyer_id")
+        assert ref_error.code == "bad_reference"
     finally:
         session.close()
 
@@ -201,14 +202,12 @@ def test_records_update_and_transition_guards(factory: Cli) -> None:
 def test_bundle_load_refusals(tmp_path: Path) -> None:
     from stitchledger.bundle import load_bundle
 
-    with pytest.raises(StitchError) as caught:
-        load_bundle(tmp_path / "missing.json")
-    assert caught.value.code == "bundle_missing"
+    caught = refused_call(load_bundle, tmp_path / "missing.json")
+    assert caught.code == "bundle_missing"
     bad = tmp_path / "bad.json"
     bad.write_text("{not json", encoding="utf-8")
-    with pytest.raises(StitchError) as caught:
-        load_bundle(bad)
-    assert caught.value.code == "bundle_unreadable"
+    caught = refused_call(load_bundle, bad)
+    assert caught.code == "bundle_unreadable"
     root = tmp_path / "root.json"
     root.write_text("[1, 2]", encoding="utf-8")
     error = refused_call(load_bundle, root)
@@ -218,7 +217,7 @@ def test_bundle_load_refusals(tmp_path: Path) -> None:
 def test_close_partial_shipment_and_bad_inputs(factory: Cli) -> None:
     pack(factory, quantity=500)
     accept_final(factory)
-    factory.shipment(code="SHP-1", quantity=500, tracking_ref="MSKU-9")
+    factory.shipment(quantity=500, tracking_ref="MSKU-9")
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
     short = factory.refused("purchase-order close", key="PO-1", allow_uninvoiced=True)

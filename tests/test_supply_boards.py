@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, lc_milestone
+from tests.conftest import Cli, lc_milestone, maersk_quote, washco_order
 
 
 def _machine(factory: Cli, code: str, kind: str = "sewing") -> None:
-    factory.machine(code=code, name=f"Machine {code}", kind=kind)
+    factory.machine(code, name=f"Machine {code}", kind=kind)
 
 
 def _job(factory: Cli, code: str, machine_code: str, kind: str, scheduled: str) -> None:
-    factory.maintenance_job(code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
+    factory.maintenance_job(code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
 
 
 def _complete(factory: Cli, code: str, day: str, downtime: int) -> None:
-    factory.ok(
-        "maintenance-job complete",
+    factory.ok("maintenance-job complete",
         key=code,
         completed_date=day,
         downtime_minutes=downtime,
@@ -58,9 +57,9 @@ def test_maintenance_overdue_board_ageing(factory: Cli) -> None:
 def test_utility_cost_board_window(factory: Cli) -> None:
     empty_board = factory.negative("planning utility-cost", as_of="2026-03-25", days=30)
     assert empty_board["verdict"] == "no_meter_readings"
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="12100")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
+    factory.meter_reading("RD-2", reading_date="2026-03-25", value="12100")
     utility_board = factory.ok("planning utility-cost", as_of="2026-03-25", days=30)
     assert utility_board["verdict"] == "utility_cost_recorded"
     assert utility_board["total_cost_cents"] == 25200
@@ -72,15 +71,7 @@ def test_utility_cost_board_window(factory: Cli) -> None:
 
 
 def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
-    factory.subcontract_order(
-        code="SUB-1",
-        vendor="WashCo",
-        process="washing",
-        quantity=1000,
-        rate_cents_per_piece="0.40",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
-    )
+    washco_order(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=800, rejected=40)
     vendor_board = factory.negative("planning subcontractor-performance", as_of="2026-03-25")
     assert vendor_board["verdict"] == "subcontract_overdue"
@@ -93,17 +84,8 @@ def test_subcontractor_performance_overdue_open(factory: Cli) -> None:
 
 
 def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
-    factory.freight_quote(
-        code="FQ-1",
-        carrier="Maersk",
-        origin="Alexandria",
-        destination="Hamburg",
-        rate_cents_per_cbm="18.00",
-        transit_days=18,
-        valid_until="2026-04-30",
-    )
-    factory.freight_quote(
-        code="FQ-2",
+    maersk_quote(factory)
+    factory.freight_quote( "FQ-2",
         carrier="MSC",
         origin="Alexandria",
         destination="Hamburg",
@@ -124,7 +106,7 @@ def test_freight_quote_board_spread_and_stale(factory: Cli) -> None:
 
 
 def test_booking_cutoff_board_ahead_and_missed(factory: Cli) -> None:
-    factory.shipment_booking(code="BK-1")
+    factory.shipment_booking()
     cutoff_board = factory.ok("planning booking-cutoffs", as_of="2026-03-25", horizon_days=21)
     assert cutoff_board["verdict"] == "cutoffs_ahead"
     assert cutoff_board["cutoff_within_week"] == 1
@@ -134,9 +116,7 @@ def test_booking_cutoff_board_ahead_and_missed(factory: Cli) -> None:
 
 
 def test_booking_cutoff_board_missed_cutoff(factory: Cli) -> None:
-    factory.shipment_booking(
-        code="BK-2", etd="2026-03-22", eta="2026-04-10", cutoff_date="2026-03-20"
-    )
+    factory.shipment_booking("BK-2", etd="2026-03-22", eta="2026-04-10", cutoff_date="2026-03-20")
     missed_board = factory.negative("planning booking-cutoffs", as_of="2026-03-25")
     assert missed_board["verdict"] == "cutoff_missed"
     assert missed_board["cutoff_passed"] == 1
@@ -146,7 +126,7 @@ def test_lc_milestone_board_overdue_claim(factory: Cli) -> None:
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     milestone_board = factory.negative("finance lc-milestones", as_of="2026-03-25")
     assert milestone_board["verdict"] == "lc_claims_overdue"
-    assert milestone_board["overdue_cents"] == 187500
+    assert milestone_board["overdue_cents_by_currency"] == {"USD": 187500}
     (order_entry,) = milestone_board["rows"]
     assert order_entry["po"] == "PO-1"
     assert order_entry["milestones"] == 1
@@ -158,10 +138,10 @@ def test_penalty_exposure_board_outstanding(factory: Cli) -> None:
     clear_board = factory.ok("finance penalty-exposure", as_of="2026-03-25")
     assert clear_board["verdict"] == "penalty_exposure_clear"
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     exposure_board = factory.negative("finance penalty-exposure", as_of="2026-04-20")
     assert exposure_board["verdict"] == "penalty_exposure_open"
-    assert exposure_board["total_exposure_cents"] == 12500
+    assert exposure_board["total_exposure_cents_by_currency"] == {"USD": 12500}
     (exposure_entry,) = exposure_board["rows"]
     assert exposure_entry["po"] == "PO-1"
     assert exposure_entry["max_days_late"] == 14

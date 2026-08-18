@@ -2,19 +2,18 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, make_invoice, pack, ship
+from tests.conftest import Cli, accept_final, make_invoice, ship
 
 
-def shipped_order(factory: Cli) -> None:
-    pack(factory)
+def shipped_order(factory: Cli, packed: Cli) -> None:
     accept_final(factory)
     ship(factory)
     factory.ok("purchase-order transition", key="PO-1", to="in_production")
     factory.ok("purchase-order transition", key="PO-1", to="shipped")
 
 
-def test_close_refused_until_invoice_settled(factory: Cli) -> None:
-    shipped_order(factory)
+def test_close_refused_until_invoice_settled(factory: Cli, packed: Cli) -> None:
+    shipped_order(factory, packed)
     missing = factory.refused("purchase-order close", key="PO-1")
     assert missing["error"] == "invoice_missing"
     make_invoice(factory)
@@ -33,8 +32,8 @@ def test_close_refused_until_invoice_settled(factory: Cli) -> None:
     assert again["error"] == "bad_transition"
 
 
-def test_close_allow_uninvoiced_explicit(factory: Cli) -> None:
-    shipped_order(factory)
+def test_close_allow_uninvoiced_explicit(factory: Cli, packed: Cli) -> None:
+    shipped_order(factory, packed)
     closed = factory.ok("purchase-order close", key="PO-1", allow_uninvoiced=True)
     assert closed["status"] == "closed"
     assert closed["invoices"] == 0

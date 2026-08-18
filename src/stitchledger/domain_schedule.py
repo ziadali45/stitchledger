@@ -15,11 +15,14 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
+from stitchledger.boards import board_row
 from stitchledger.dates import business_days_between
-from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.specs import entity
+from stitchledger.records import fetch_record
+from stitchledger.render import BoardResult, Payload, dated_payload
+from stitchledger.report_types import OPEN_PO_WHERE
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal, row_int
 
 # Stage aggregates for one order, in physical sequence. Each query is a
@@ -38,13 +41,13 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
     ),
     (
         "cartoned",
-        "SELECT COALESCE(SUM(quantity), 0) AS n FROM cartons"
-        " WHERE po_id = ? AND status IN ('packed', 'labelled', 'shipped')",
+        rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled', 'shipped')",
     ),
     (
         "shipped",
-        "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
-        " WHERE po_id = ? AND status != 'cancelled'",
+        declared_sql(
+            "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments", rt.OPEN_PO_LINES_WHERE
+        ),
     ),
 )
 
@@ -52,15 +55,14 @@ _STAGE_SQL: tuple[tuple[str, str], ...] = (
 def _final_result(session: Session, po_id: int) -> str:
     final_result_row = session.fetchone(
         "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
-        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
-        (po_id,),
+        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1", (po_id,),
     )
     return str(final_result_row["result"]) if final_result_row else "none"
 
 
 def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Stage-by-stage shipment readiness with named blockers."""
-    order_readiness_order = get_record(session, entity("purchase-order"), po_id)
+    order_readiness_order = fetch_record(session, "purchase-order", po_id)
     order_readiness_quantity = row_int(order_readiness_order, "quantity")
     ship = v.parse_date(order_readiness_order["ship_date"], "ship_date")
     stages: list[Payload] = []
@@ -94,35 +96,32 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult
         order_readiness_verdict = "at_risk"
     else:
         order_readiness_verdict = "on_track"
-    return order_readiness_verdict, {
-        "purchase_order": order_readiness_order["code"],
-        "status": order_readiness_order["status"],
-        "quantity": order_readiness_quantity,
-        "ship_date": ship.isoformat(),
-        "as_of": as_of.isoformat(),
-        "business_days_to_ship": order_readiness_days,
-        "stages": stages,
-        "final_inspection": final,
-        "blockers": blockers,
-    }
+    return order_readiness_verdict, dated_payload( as_of,
+        purchase_order=order_readiness_order["code"],
+        status=order_readiness_order["status"],
+        quantity=order_readiness_quantity,
+        ship_date=ship.isoformat(),
+        business_days_to_ship=order_readiness_days,
+        stages=stages,
+        final_inspection=final,
+        blockers=blockers,
+    )
 
 
 def required_output(
-    session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000
-) -> BoardResult:
+    session: Session, po_id: int, *, as_of: date, efficiency_bp: int = 8000) -> BoardResult:
     """Pieces per business day still needed versus demonstrated rate."""
-    required_output_order = get_record(session, entity("purchase-order"), po_id)
+    required_output_order = fetch_record(session, "purchase-order", po_id)
     required_output_quantity = row_int(required_output_order, "quantity")
     ship = v.parse_date(required_output_order["ship_date"], "ship_date")
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
-    produced_row = session.fetchone(
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
+    produced_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(produced), 0) AS produced,"
         " COUNT(DISTINCT entry_date) AS days"
-        " FROM production_entries WHERE po_id = ?",
-        (po_id,),
+        " FROM production_entries WHERE po_id = ?", (po_id,),
     )
-    produced = row_int(produced_row, "produced") if produced_row else 0
-    entry_days = row_int(produced_row, "days") if produced_row else 0
+    produced = row_int(produced_row, "produced")
+    entry_days = row_int(produced_row, "days")
     remaining = max(required_output_quantity - produced, 0)
     days_left = max(business_days_between(as_of, ship), 0)
     required_per_day = -(-remaining // days_left) if days_left else remaining
@@ -131,9 +130,7 @@ def required_output(
         "SELECT smv_minutes FROM styles WHERE id = ?", (row_int(required_output_order, "style_id"),)
     )
     smv = row_decimal(style, "smv_minutes") if style else Decimal(0)
-    lines = session.fetchall(
-        "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
-    )
+    lines = session.fetchall( rt.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
     if remaining == 0:
@@ -146,75 +143,50 @@ def required_output(
         required_output_verdict = "tight"
     else:
         required_output_verdict = "infeasible"
-    return required_output_verdict, {
-        "purchase_order": required_output_order["code"],
-        "quantity": required_output_quantity,
-        "produced": produced,
-        "remaining": remaining,
-        "ship_date": ship.isoformat(),
-        "as_of": as_of.isoformat(),
-        "business_days_left": days_left,
-        "required_per_day": required_per_day,
-        "demonstrated_per_day": str(v.quantize(demonstrated)),
-        "capacity_per_day": str(v.quantize(required_output_capacity)),
-        "efficiency_bp": int(efficiency * 10000),
-    }
+    return required_output_verdict, dated_payload( as_of,
+        purchase_order=required_output_order["code"],
+        quantity=required_output_quantity,
+        produced=produced,
+        remaining=remaining,
+        ship_date=ship.isoformat(),
+        business_days_left=days_left,
+        required_per_day=required_per_day,
+        demonstrated_per_day=str(v.quantize(demonstrated)),
+        capacity_per_day=str(v.quantize(required_output_capacity)),
+        efficiency_bp=int(efficiency * 10000),
+    )
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50) -> BoardResult:
-    """Every open order with stage percentages, soonest ship first."""
-    cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
-    order_rows = session.fetchall(
-        "SELECT po.code, po.quantity, po.ship_date, po.status,"
-        " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
-        " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned"
-        " FROM purchase_orders po"
-        " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
-        "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
-        "   ON cut.po_id = po.id"
-        " LEFT JOIN (SELECT po_id, SUM(produced) AS n FROM production_entries"
-        "   GROUP BY po_id) sewn ON sewn.po_id = po.id"
-        " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM finishing_entries"
-        "   WHERE process = 'pack' AND status = 'done' GROUP BY po_id) packed"
-        "   ON packed.po_id = po.id"
-        " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM cartons"
-        "   WHERE status IN ('packed', 'labelled', 'shipped') GROUP BY po_id) cartoned"
-        "   ON cartoned.po_id = po.id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " ORDER BY po.ship_date, po.code LIMIT ?",
-        (cap,),
-    )
-    board: list[Payload] = []
-    overdue = 0
-    for row in order_rows:
-        order_board_quantity = row_int(row, "quantity")
-        ship = v.parse_date(row["ship_date"], "ship_date")
-        order_board_days = business_days_between(as_of, ship)
-        if order_board_days < 0:
-            overdue += 1
-        board.append(
-            {
-                "purchase_order": row["code"],
-                "status": row["status"],
-                "quantity": order_board_quantity,
-                "ship_date": ship.isoformat(),
-                "business_days_to_ship": order_board_days,
-                "cut_pct": v.percent_text(row_int(row, "cut"), order_board_quantity, zero="100.00"),
-                "sewn_pct": v.percent_text(
-                    row_int(row, "sewn"), order_board_quantity, zero="100.00"
-                ),
-                "packed_pct": v.percent_text(
-                    row_int(row, "packed"), order_board_quantity, zero="100.00"
-                ),
-                "cartoned_pct": v.percent_text(
-                    row_int(row, "cartoned"), order_board_quantity, zero="100.00"
-                ),
-            }
-        )
-    return board_payload(
-        as_of,
-        board,
-        "overdue_orders" if overdue else "on_schedule",
-        open_orders=len(board),
-        overdue_orders=overdue,
-    )
+order_board = board_row(
+    "order_board",
+    declared_sql("SELECT po.code, po.quantity, po.ship_date, po.status,"
+    " COALESCE(cut.n, 0) AS cut, COALESCE(sewn.n, 0) AS sewn,"
+    " COALESCE(packed.n, 0) AS packed, COALESCE(cartoned.n, 0) AS cartoned", rt.ORDER_FROM,
+    " LEFT JOIN (SELECT cp.po_id AS po_id, SUM(b.quantity) AS n FROM bundles b"
+    "   JOIN cut_plans cp ON cp.id = b.cut_plan_id GROUP BY cp.po_id) cut"
+    "   ON cut.po_id = po.id"
+    " LEFT JOIN (SELECT po_id, SUM(produced) AS n FROM production_entries"
+    "   GROUP BY po_id) sewn ON sewn.po_id = po.id"
+    " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM finishing_entries"
+    "   WHERE process = 'pack' AND status = 'done' GROUP BY po_id) packed"
+    "   ON packed.po_id = po.id"
+    " LEFT JOIN (SELECT po_id, SUM(quantity) AS n FROM cartons"
+    "   WHERE status IN ('packed', 'labelled', 'shipped') GROUP BY po_id) cartoned"
+    "   ON cartoned.po_id = po.id", OPEN_PO_WHERE,
+    " ORDER BY po.ship_date, po.code LIMIT ?"),
+    "purchase_order=code; status; quantity; ship_date;"
+    " business_days_to_ship=business_days_to(ship_date);"
+    " cut_pct=pct_text(cut, quantity) if quantity else '100.00';"
+    " sewn_pct=pct_text(sewn, quantity) if quantity else '100.00';"
+    " packed_pct=pct_text(packed, quantity) if quantity else '100.00';"
+    " cartoned_pct=pct_text(cartoned, quantity) if quantity else '100.00'",
+    "'overdue_orders' if sum(1 for entry in entries"
+    "   if entry['business_days_to_ship'] < 0) else 'on_schedule'",
+    "open_orders=len(entries);"
+    " overdue_orders=int(sum(1 for entry in entries"
+    "   if entry['business_days_to_ship'] < 0))",
+    params=("cap",),
+    board_params="limit:int=50:1..500",
+    derive="cap=limit",
+    doc="Every open order with stage percentages, soonest ship first.",
+)

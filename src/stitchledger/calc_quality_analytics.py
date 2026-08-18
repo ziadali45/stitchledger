@@ -12,10 +12,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct, poisson_acceptance
-from stitchledger.errors import out_of_range, unusable
-
-C = grouped("quality")
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows, pct
+from stitchledger.engine import quality as C
+from stitchledger.errors import fail
 
 # X-bar/R constants by subgroup size: (A2, D3, D4).
 XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
@@ -31,36 +30,6 @@ XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
 }
 
 
-@C("mean sigma lambda_bp:bp limit_width=3")
-def ewma_control_limit(values: Values) -> CalcResult:
-    """Steady-state EWMA control limits at a stated smoothing constant.
-
-    Small lambda weights history heavily and detects small sustained
-    shifts; lambda of one is the Shewhart chart. The EWMA standard
-    deviation is sigma times sqrt(lambda / (2 - lambda)).
-    """
-    mean = values.decimal("mean")
-    sigma = values.positive("sigma")
-    smoothing = values.bp_frac("lambda_bp")
-    width = values.decimal("limit_width")
-    if smoothing == 0:
-        raise unusable("bad_lambda", "lambda_bp must be above zero")
-    if width == 0:
-        raise out_of_range("limit_width must be positive", field="limit_width")
-    sigma_ewma = sigma * (smoothing / (2 - smoothing)).sqrt()
-    half_width = width * sigma_ewma
-    if smoothing <= Decimal("0.2"):
-        ewma_control_verdict = "sensitive_chart"
-    elif smoothing >= Decimal("0.5"):
-        ewma_control_verdict = "responsive_chart"
-    else:
-        ewma_control_verdict = "balanced_chart"
-    return ewma_control_verdict, {
-        "sigma_ewma": v.quantize(sigma_ewma, "0.0001"),
-        "half_width": v.quantize(half_width),
-        "upper_control_limit": v.quantize(mean + half_width),
-        "lower_control_limit": v.quantize(mean - half_width),
-    }
 
 
 @C("subgroup_size:i grand_mean mean_range")
@@ -71,7 +40,7 @@ def xbar_r_limits(values: Values) -> CalcResult:
     mean_range = values.positive("mean_range")
     constants = XBAR_R_CONSTANTS.get(size)
     if constants is None:
-        raise unusable("unsupported_subgroup", "subgroup_size must be between 2 and 10")
+        fail("unsupported_subgroup", "subgroup_size must be between 2 and 10")
     a2, d3, d4 = constants
     xbar_r_margin = a2 * mean_range
     return "limits_stated", {
@@ -86,99 +55,72 @@ def xbar_r_limits(values: Values) -> CalcResult:
     }
 
 
-@C("lot_size:i sample_size:i defect_bp:bp accept_no:i")
-def defect_escape_probability(values: Values) -> CalcResult:
-    """Expected defects escaping in the unsampled part of an accepted lot.
-
-    Acceptance probability is Poisson at the stated true defect
-    rate. Escapes are the expected defects among unsampled pieces,
-    weighted by the chance the lot is accepted at all.
-    """
-    lot = values.positive_int("lot_size")
-    sample = values.positive_int("sample_size")
-    defect_escape_rate = values.bp_frac("defect_bp")
-    accept = values.integer("accept_no")
-    if sample > lot:
-        raise unusable("bad_sample", "sample_size cannot exceed lot_size")
-    if accept >= sample:
-        raise unusable("bad_accept", "accept_no must be below sample_size")
-    acceptance = poisson_acceptance(sample, accept, defect_escape_rate)
-    unsampled = lot - sample
-    expected_escaped = Decimal(unsampled) * defect_escape_rate * acceptance
-    if expected_escaped >= 10:
-        defect_escape_verdict = "high_escape_risk"
-    elif expected_escaped >= 1:
-        defect_escape_verdict = "escape_expected"
-    else:
-        defect_escape_verdict = "contained"
-    return defect_escape_verdict, {
-        "lambda": v.quantize(Decimal(sample) * defect_escape_rate, "0.0001"),
-        "acceptance_probability_pct": v.quantize(acceptance * 100),
-        "unsampled_pieces": unsampled,
-        "expected_defects_in_lot": v.quantize(Decimal(lot) * defect_escape_rate),
-        "expected_escaped_defects": v.quantize(expected_escaped),
-    }
 
 
-@C(
-    "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480"
-    " efficiency_bp:bp=8000 target_days:i"
+_QUALITY_ANALYTICS_ROWS_1 = model_rows("quality",
+    "ewma-control-limit|mean sigma lambda_bp:bp limit_width=3|"
+    "mean:decimal:mean,sigma:positive:sigma,smoothing:bp_frac:lambda_bp,"
+    "width:decimal:limit_width|!2:bad_lambda:lambda_bp must be above zero::smoothing == 0;"
+    "!2:out_of_range:limit_width must be positive:limit_width:width == 0;"
+    "sigma_ewma=sigma * (smoothing / (2 - smoothing)).sqrt();half_width=width * sigma_ewma|"
+    "='sensitive_chart' if smoothing <= Decimal('0.2') else 'responsive_chart' if "
+    "smoothing >= Decimal('0.5') else 'balanced_chart'|"
+    "sigma_ewma=v.quantize(sigma_ewma, '0.0001');half_width=v.quantize(half_width);"
+    "upper_control_limit=v.quantize(mean + half_width);"
+    "lower_control_limit=v.quantize(mean - half_width)|"
+    "Steady-state EWMA control limits at a stated smoothing constant.",
+    "defect-escape-probability|lot_size:i sample_size:i defect_bp:bp accept_no:i|"
+    "lot:positive_int:lot_size,sample:positive_int:sample_size,rate:bp_frac:defect_bp,"
+    "accept:integer:accept_no|!2:bad_sample:sample_size cannot exceed lot_size::sample > lot;"
+    "!2:bad_accept:accept_no must be below sample_size::accept >= sample;"
+    "acceptance=poisson_acceptance(sample, accept, rate);unsampled=lot - sample;"
+    "expected_escaped=Decimal(unsampled) * rate * acceptance|"
+    "='high_escape_risk' if expected_escaped >= 10 else 'escape_expected' if "
+    "expected_escaped >= 1 else 'contained'|"
+    "lambda=v.quantize(Decimal(sample) * rate, '0.0001');"
+    "acceptance_probability_pct=v.quantize(acceptance * 100);unsampled_pieces=unsampled;"
+    "expected_defects_in_lot=v.quantize(Decimal(lot) * rate);"
+    "expected_escaped_defects=v.quantize(expected_escaped)|"
+    "Expected defects escaping in the unsampled part of an accepted lot.",
+    "rework-capacity-plan|"
+    "open_pieces:i minutes_per_piece operators:i shift_minutes:i=480 efficiency_bp:bp=8000 "
+    "target_days:i|"
+    "rework_capacity_pieces:integer:open_pieces,minutes:positive:minutes_per_piece,"
+    "rework_capacity_operators:positive_int:operators,shift:positive_int:shift_minutes,"
+    "efficiency:bp_frac:efficiency_bp,target_days:positive_int:target_days|"
+    "!2:bad_efficiency:efficiency_bp must be above zero::efficiency == 0;"
+    "work_minutes=Decimal(rework_capacity_pieces) * minutes;"
+    "effective=Decimal(shift) * efficiency;"
+    "capacity_per_day=Decimal(rework_capacity_operators) * effective / minutes;"
+    "days_to_clear=work_minutes / (Decimal(rework_capacity_operators) * effective);"
+    "required=ceil(work_minutes / (Decimal(target_days) * effective))|"
+    "capacity_short capacity_ok rework_capacity_operators < required|"
+    "work_minutes=v.quantize(work_minutes, '1');"
+    "effective_minutes_per_operator_day=v.quantize(effective, '1');"
+    "capacity_pieces_per_day=v.quantize(capacity_per_day);"
+    "days_to_clear=v.quantize(days_to_clear);operators_required_for_target=required|"
+    "Operator-days and headcount to clear a rework queue by a target.",
+    "inspection-staffing|"
+    "lots_per_day:i sample_size:i minutes_per_piece shift_minutes:i=480 "
+    "utilisation_bp:bp=8000 available_inspectors:i|"
+    "lots:integer:lots_per_day,sample:positive_int:sample_size,"
+    "minutes:positive:minutes_per_piece,shift:positive_int:shift_minutes,"
+    "utilisation:bp_frac:utilisation_bp,available:integer:available_inspectors|"
+    "!2:bad_utilisation:utilisation_bp must be above zero::utilisation == 0;"
+    "inspection_staffing_pieces=lots * sample;"
+    "inspection_minutes=Decimal(inspection_staffing_pieces) * minutes;"
+    "effective=Decimal(shift) * utilisation;"
+    "required=ceil(inspection_minutes / effective) if inspection_minutes else 0|"
+    "staffing_short staffed available < required|pieces_per_day=inspection_staffing_pieces;"
+    "inspection_minutes_per_day=v.quantize(inspection_minutes, '1');"
+    "effective_minutes_per_inspector=v.quantize(effective, '1');inspectors_required=required;"
+    "minutes_per_available_inspector=v.quantize(inspection_minutes / available, '1') if "
+    "available else None|"
+    "Inspectors required for the daily lot and sample load.",
 )
-def rework_capacity_plan(values: Values) -> CalcResult:
-    """Operator-days and headcount to clear a rework queue by a target."""
-    rework_capacity_pieces = values.integer("open_pieces")
-    minutes = values.positive("minutes_per_piece")
-    rework_capacity_operators = values.positive_int("operators")
-    shift = values.positive_int("shift_minutes")
-    efficiency = values.bp_frac("efficiency_bp")
-    target_days = values.positive_int("target_days")
-    if efficiency == 0:
-        raise unusable("bad_efficiency", "efficiency_bp must be above zero")
-    work_minutes = Decimal(rework_capacity_pieces) * minutes
-    effective = Decimal(shift) * efficiency
-    capacity_per_day = Decimal(rework_capacity_operators) * effective / minutes
-    days_to_clear = work_minutes / (Decimal(rework_capacity_operators) * effective)
-    required = ceil(work_minutes / (Decimal(target_days) * effective))
-    return "capacity_short" if rework_capacity_operators < required else "capacity_ok", {
-        "work_minutes": v.quantize(work_minutes, "1"),
-        "effective_minutes_per_operator_day": v.quantize(effective, "1"),
-        "capacity_pieces_per_day": v.quantize(capacity_per_day),
-        "days_to_clear": v.quantize(days_to_clear),
-        "operators_required_for_target": required,
-    }
 
 
-@C(
-    "lots_per_day:i sample_size:i minutes_per_piece shift_minutes:i=480"
-    " utilisation_bp:bp=8000 available_inspectors:i"
-)
-def inspection_staffing(values: Values) -> CalcResult:
-    """Inspectors required for the daily lot and sample load."""
-    lots = values.integer("lots_per_day")
-    sample = values.positive_int("sample_size")
-    minutes = values.positive("minutes_per_piece")
-    shift = values.positive_int("shift_minutes")
-    utilisation = values.bp_frac("utilisation_bp")
-    available = values.integer("available_inspectors")
-    if utilisation == 0:
-        raise unusable("bad_utilisation", "utilisation_bp must be above zero")
-    inspection_staffing_pieces = lots * sample
-    inspection_minutes = Decimal(inspection_staffing_pieces) * minutes
-    effective = Decimal(shift) * utilisation
-    required = ceil(inspection_minutes / effective) if inspection_minutes else 0
-    return "staffing_short" if available < required else "staffed", {
-        "pieces_per_day": inspection_staffing_pieces,
-        "inspection_minutes_per_day": v.quantize(inspection_minutes, "1"),
-        "effective_minutes_per_inspector": v.quantize(effective, "1"),
-        "inspectors_required": required,
-        "minutes_per_available_inspector": v.quantize(inspection_minutes / available, "1")
-        if available
-        else None,
-    }
-
-
-@C(
-    "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
+@C( "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
     " external_failure_cents:i revenue_cents:i"
 )
 def quality_cost_ratio(values: Values) -> CalcResult:
@@ -192,7 +134,7 @@ def quality_cost_ratio(values: Values) -> CalcResult:
     failure = internal + external
     quality_cost_total = conformance + failure
     if quality_cost_total == 0:
-        raise unusable("no_quality_cost", "at least one quality cost must be stated")
+        fail("no_quality_cost", "at least one quality cost must be stated")
     failure_share = pct(Decimal(failure), Decimal(quality_cost_total))
     prevention_share = pct(Decimal(prevention), Decimal(quality_cost_total))
     if failure_share > 50:
@@ -212,4 +154,4 @@ def quality_cost_ratio(values: Values) -> CalcResult:
     }
 
 
-QUALITY_ANALYTICS_CALCS: tuple[Calc, ...] = C.calcs
+QUALITY_ANALYTICS_CALCS = calcs_from(__name__) + _QUALITY_ANALYTICS_ROWS_1

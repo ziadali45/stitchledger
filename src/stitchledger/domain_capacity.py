@@ -13,33 +13,27 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_HALF_EVEN, Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
-from stitchledger.errors import refused
-from stitchledger.records import get_record
+from stitchledger.errors import refuse
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def capacity_by_week(
-    session: Session,
-    *,
-    from_date: object,
+def capacity_by_week(session: Session, *, from_date: object,
     weeks: object = 8,
     efficiency_bp: object = 8000,
-    working_days: object = 5,
-) -> BoardResult:
+    working_days: object = 5) -> BoardResult:
     """Booked SMV load per ISO ship week versus active line capacity."""
     start = v.parse_date(from_date, "from_date")
     week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
-    efficiency = Decimal(v.bp_range(efficiency_bp, "efficiency_bp")) / Decimal(10000)
+    efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     capacity_by_days = v.require_range(
         v.parse_int(working_days, "working_days"), "working_days", 1, 7
     )
-    lines = session.fetchall(
-        "SELECT operators, shift_minutes FROM sewing_lines WHERE status = 'active'"
-    )
+    lines = session.fetchall( rt.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     weekly_capacity = Decimal(daily_minutes * capacity_by_days) * efficiency
     monday = start - timedelta(days=start.weekday())
@@ -94,8 +88,7 @@ def capacity_by_week(
                 "verdict": capacity_by_verdict,
             }
         )
-    return ("overloaded" if overloaded else "within_capacity"), {
-        "from_date": start.isoformat(),
+    return ("overloaded" if overloaded else "within_capacity"), { "from_date": start.isoformat(),
         "weeks": week_count,
         "active_lines": len(lines),
         "weekly_capacity_minutes": str(v.quantize(weekly_capacity, "0.01")),
@@ -107,15 +100,14 @@ def capacity_by_week(
 
 def tna_slack(session: Session, po_id: int, *, as_of: date) -> BoardResult:
     """Critical-path slack: pending TNA work versus business days to ship."""
-    tna_slack_order = get_record(session, entity("purchase-order"), po_id)
+    tna_slack_order = fetch_record(session, "purchase-order", po_id)
     ship = v.parse_date(tna_slack_order["ship_date"], "ship_date")
     tasks = session.fetchall(
         "SELECT name, planned_date, status, owner FROM tna_tasks WHERE po_id = ?"
-        " ORDER BY planned_date, id",
-        (po_id,),
+        " ORDER BY planned_date, id", (po_id,),
     )
     if not tasks:
-        raise refused(
+        refuse(
             "no_tna", f"purchase order {tna_slack_order['code']} has no TNA calendar; generate one"
         )
     pending = [t for t in tasks if t["status"] in {"pending", "blocked"}]
@@ -153,7 +145,7 @@ def _sum_by(session: Session, sql: str, params: tuple[str | int | None, ...]) ->
 
 def material_requirements(session: Session, po_id: int) -> BoardResult:
     """Explode the BOM for one order and net against committed stock."""
-    material_requirements_order = get_record(session, entity("purchase-order"), po_id)
+    material_requirements_order = fetch_record(session, "purchase-order", po_id)
     style_id = row_int(material_requirements_order, "style_id")
     material_requirements_quantity = row_int(material_requirements_order, "quantity")
     bom = session.fetchall(
@@ -162,24 +154,20 @@ def material_requirements(session: Session, po_id: int) -> BoardResult:
         (style_id,),
     )
     if not bom:
-        raise refused("no_bom", "style has no bill of material to explode")
+        refuse("no_bom", "style has no bill of material to explode")
     # Prefetch committed/available totals for every BOM item in three
     # queries total; the loop below is arithmetic only, no per-line SQL.
-    committed_fabric = _sum_by(
-        session,
+    committed_fabric = _sum_by(session,
         "SELECT f.fabric_code AS code, r.metres AS amount FROM reservations r"
         " JOIN fabric_rolls f ON f.id = r.roll_id"
-        " WHERE r.po_id = ? AND r.status IN ('held', 'issued')",
-        (po_id,),
+        " WHERE r.po_id = ? AND r.status IN ('held', 'issued')", (po_id,),
     )
-    available_fabric = _sum_by(
-        session,
+    available_fabric = _sum_by(session,
         "SELECT fabric_code AS code, inspected_m AS amount FROM fabric_rolls"
         " WHERE status IN ('inspected', 'reserved')",
         (),
     )
-    available_trim = _sum_by(
-        session,
+    available_trim = _sum_by(session,
         "SELECT item_code AS code, quantity AS amount FROM trim_stock WHERE status != 'exhausted'",
         (),
     )

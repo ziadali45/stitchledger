@@ -10,10 +10,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol, TypedDict
+
+if TYPE_CHECKING:
+    from typing_extensions import Unpack
 
 from stitchledger.config import Settings
-from stitchledger.errors import unusable
+from stitchledger.errors import fail
 from stitchledger.render import Payload
 from stitchledger.store import Session
 
@@ -70,28 +73,20 @@ class Command:
         return " ".join(self.path)
 
 
-def cmd(
-    path: str,
-    handler: Handler,
-    args: tuple[Arg, ...] = (),
-    *,
-    permission: str = "read",
-    mutation: bool = False,
-    needs_db: bool = True,
-    needs_actor: bool = True,
-    help: str = "",
+class CommandOptions(TypedDict, total=False):
+    """Optional command-row fields, declared once for cmd and bound."""
+
+    permission: str
+    mutation: bool
+    needs_db: bool
+    needs_actor: bool
+    help: str
+
+
+def cmd( path: str, handler: Handler, args: tuple[Arg, ...] = (), **options: Unpack[CommandOptions]
 ) -> Command:
     """Declared command row: space-separated path, handler, arguments."""
-    return Command(
-        path=tuple(path.split()),
-        handler=handler,
-        args=args,
-        permission=permission,
-        mutation=mutation,
-        needs_db=needs_db,
-        needs_actor=needs_actor,
-        help=help,
-    )
+    return Command(path=tuple(path.split()), handler=handler, args=args, **options)
 
 
 class CommandRow(Protocol):
@@ -102,11 +97,7 @@ class CommandRow(Protocol):
         path: str,
         handler: Handler,
         args: tuple[Arg, ...] = (),
-        *,
-        help: str = "",
-        mutation: bool | None = None,
-        needs_db: bool = True,
-        needs_actor: bool = True,
+        **options: Unpack[CommandOptions],
     ) -> Command: ...
 
 
@@ -115,25 +106,12 @@ def bound(permission: str, *, mutation: bool = False) -> CommandRow:
     default_mutation = mutation
 
     def make(
-        path: str,
-        handler: Handler,
-        args: tuple[Arg, ...] = (),
-        *,
-        help: str = "",
-        mutation: bool | None = None,
-        needs_db: bool = True,
-        needs_actor: bool = True,
+        path: str, handler: Handler, args: tuple[Arg, ...] = (), **options: Unpack[CommandOptions]
     ) -> Command:
-        return cmd(
-            path,
-            handler,
-            args,
-            permission=permission,
-            mutation=default_mutation if mutation is None else mutation,
-            needs_db=needs_db,
-            needs_actor=needs_actor,
-            help=help,
-        )
+        options.setdefault("permission", permission)
+        if "mutation" not in options:
+            options["mutation"] = default_mutation
+        return cmd(path, handler, args, **options)
 
     return make
 
@@ -146,7 +124,7 @@ class Context:
 
     def db(self) -> Session:
         if self.session is None:
-            raise unusable("db_missing", "command requires a database")
+            fail("db_missing", "command requires a database")
         return self.session
 
 

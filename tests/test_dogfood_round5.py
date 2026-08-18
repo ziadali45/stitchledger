@@ -8,57 +8,45 @@ and the new calculator families price the same story in isolation.
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate, lc_milestone, produce
+from tests.conftest import (
+    PORT_STORAGE_CASE,
+    Cli,
+    certificate,
+    lc_milestone,
+    maersk_quote,
+    produce,
+    washco_order,
+)
 
 from stitchledger.engine import run_calc
 
 
 def _seed_workshop(factory: Cli) -> None:
-    factory.machine(code="M-1", kind="sewing")
-    factory.maintenance_job(code="JOB-1", kind="breakdown", scheduled_date="2026-03-01")
-    factory.ok(
-        "maintenance-job complete",
-        key="JOB-1",
+    factory.machine()
+    factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
+    factory.ok("maintenance-job complete", key="JOB-1",
         completed_date="2026-03-02",
         downtime_minutes=180,
         cost="40.00",
     )
-    factory.maintenance_job(code="JOB-2", kind="preventive", scheduled_date="2026-02-01")
-    factory.utility_meter(code="ELEC-1")
-    factory.meter_reading(code="RD-1", value="10000")
-    factory.meter_reading(code="RD-2", reading_date="2026-03-25", value="11200")
-    factory.subcontract_order(
-        code="SUB-1",
-        vendor="WashCo",
-        process="washing",
-        quantity=1000,
-        rate_cents_per_piece="0.40",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
-    )
+    factory.maintenance_job("JOB-2", scheduled_date="2026-02-01")
+    factory.utility_meter()
+    factory.meter_reading(value="10000")
+    factory.meter_reading("RD-2", reading_date="2026-03-25", value="11200")
+    washco_order(factory)
     factory.ok("subcontract-order receive", key="SUB-1", received=900, rejected=20)
-    factory.shipment_booking(code="BK-1")
-    factory.freight_quote(
-        code="FQ-1",
-        carrier="Maersk",
-        origin="Alexandria",
-        destination="Hamburg",
-        rate_cents_per_cbm="18.00",
-        transit_days=18,
-        valid_until="2026-04-30",
-    )
+    factory.shipment_booking()
+    maersk_quote(factory)
     lc_milestone(factory, "LC-1", pct_bp=3000, due_date="2026-03-01")
     certificate(factory, "CERT-1", "organic", "2026-05-01")
-    factory.operator_certification(code="CERT-OP1", skill="sewing", expiry_date="2026-04-15")
-    factory.wash_recipe(code="WR-1")
-    factory.wash_batch(code="WB-1", quantity=500)
+    factory.operator_certification("CERT-OP1", expiry_date="2026-04-15")
+    factory.wash_recipe()
+    factory.wash_batch(quantity=500)
     factory.ok("wash-batch transition", key="WB-1", to="running")
     factory.ok("wash-batch complete", key="WB-1", shrinkage_bp=310, completed_date="2026-03-10")
-    factory.label_batch(code="LB-1", label_count=100)
-    factory.sample(code="SMP-FIT")
-    factory.fit_comment(
-        code="FC-1", area="sleeve", comment="sleeve pitch twisted", severity="critical"
-    )
+    factory.label_batch(label_count=100)
+    factory.sample()
+    factory.fit_comment("FC-1", comment="sleeve pitch twisted")
 
 
 def test_supply_boards_agree_on_seeded_story(factory: Cli) -> None:
@@ -80,7 +68,7 @@ def test_supply_boards_agree_on_seeded_story(factory: Cli) -> None:
     cutoffs = factory.ok("planning booking-cutoffs", as_of="2026-03-25")
     assert cutoffs["cutoff_within_week"] == 1
     milestones = factory.negative("finance lc-milestones", as_of="2026-03-25")
-    assert milestones["overdue_cents"] == 187500
+    assert milestones["overdue_cents_by_currency"] == {"USD": 187500}
 
 
 def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
@@ -92,7 +80,7 @@ def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
     assert gap["verdict"] == "certification_cliff"
     wash = factory.ok("planning wash-batches", as_of="2026-03-25", days=90)
     assert wash["verdict"] == "wash_clean"
-    assert wash["rows"][0]["avg_shrinkage_bp"] == 310.0
+    assert wash["rows"][0]["avg_shrinkage_bp"] == "310.00"
     labels = factory.ok("planning label-batches", as_of="2026-03-25")
     assert labels["verdict"] == "labels_clean"
     comments = factory.negative("quality fit-comments", as_of="2026-03-25")
@@ -100,10 +88,9 @@ def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
 
 
 def test_incentive_board_after_calculation(factory: Cli) -> None:
-    factory.incentive_scheme(code="INC-STD")
-    factory.line_operator(name="Operator OP-1", skill_grade="A", efficiency_bp=9000)
-    factory.line_operator(
-        operator_code="OP-2", name="Operator OP-2", skill_grade="A", efficiency_bp=7000
+    factory.incentive_scheme()
+    factory.line_operator(name="Operator OP-1")
+    factory.line_operator( operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000
     )
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     calculated = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
@@ -114,8 +101,7 @@ def test_incentive_board_after_calculation(factory: Cli) -> None:
 
 
 def test_new_calculator_families_price_the_story() -> None:
-    load_profile = run_calc(
-        "utility-load-profile",
+    load_profile = run_calc( "utility-load-profile",
         {
             "hourly_kw": "100,200,300,200",
             "demand_rate_cents_per_kw": "500",
@@ -138,17 +124,7 @@ def test_new_calculator_families_price_the_story() -> None:
         },
     )
     assert needle["verdict"] == "needle_control_passed"
-    storage = run_calc(
-        "port-storage-tariff",
-        {
-            "containers": "6",
-            "days": "18",
-            "free_days": "7",
-            "tier1_days": "7",
-            "tier1_rate_cents_per_day": "4500",
-            "tier2_rate_cents_per_day": "9000",
-        },
-    )
+    storage = run_calc("port-storage-tariff", dict(PORT_STORAGE_CASE))
     assert storage["total_charge_cents"] == 405000
     reserve = run_calc(
         "chargeback-reserve",

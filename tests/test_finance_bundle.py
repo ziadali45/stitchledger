@@ -15,7 +15,7 @@ def test_invoice_partial_then_full_payment(factory: Cli) -> None:
     invoice = make_invoice(factory)
     assert invoice["status"] == "issued"
     assert invoice["amount_cents"] == 625000
-    assert invoice["amount_usd"] == "6250.00"
+    assert invoice["amount_amount"] == "6250.00" and invoice["currency"] == "USD"
     part = factory.ok("invoice pay", key="INV-1", amount="2000.00")
     assert part["status"] == "part_paid"
     assert part["paid_cents"] == 200000
@@ -37,8 +37,7 @@ def test_invoice_overpayment_refused_with_outstanding(factory: Cli) -> None:
     assert shown["status"] == "issued"
 
 
-def test_void_invoice_cannot_be_paid(factory: Cli) -> None:
-    make_invoice(factory)
+def test_void_invoice_cannot_be_paid(factory: Cli, invoice_made: Cli) -> None:
     factory.ok("invoice transition", key="INV-1", to="void")
     factory.refused("invoice pay", key="INV-1", amount="1.00", error="bad_transition")
 
@@ -51,10 +50,10 @@ def test_invoice_ageing_buckets(factory: Cli) -> None:
     factory.ok("invoice pay", key="INV-OLD", amount="50.00")
     ageing = factory.ok("invoice ageing", as_of="2026-05-01")
     buckets = {row["bucket"]: row for row in ageing["rows"]}
-    assert buckets["current"]["outstanding_cents"] == 10000
-    assert buckets["61_90"]["outstanding_cents"] == 15000
+    assert buckets["current"]["outstanding_cents_by_currency"] == {"USD": 10000}
+    assert buckets["61_90"]["outstanding_cents_by_currency"] == {"USD": 15000}
     assert buckets["over_90"]["invoices"] == 0
-    assert ageing["total_outstanding_cents"] == 25000
+    assert ageing["total_outstanding_cents_by_currency"] == {"USD": 25000}
 
 
 def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
@@ -65,20 +64,17 @@ def test_buyer_exposure_open_orders_plus_invoices(factory: Cli) -> None:
     assert exposure["open_order_value_cents"] == 625000
     assert exposure["outstanding_invoice_cents"] == 75000
     assert exposure["total_exposure_cents"] == 700000
-    assert exposure["total_exposure_usd"] == "7000.00"
+    assert exposure["total_exposure_amount"] == "7000.00"
 
 
-def test_shipment_blocked_without_accepted_final_audit(factory: Cli) -> None:
-    pack(factory)
+def test_shipment_blocked_without_accepted_final_audit(factory: Cli, packed: Cli) -> None:
     factory.refused_create("shipment", code="SHP-1", error="aql_reject")
     assert factory.ok("shipment list")["total"] == 0
 
 
-def test_shipment_blocked_by_rejected_final_audit(factory: Cli) -> None:
-    pack(factory)
-    factory.inspection(code="INS-F")
-    factory.ok(
-        "inspection result",
+def test_shipment_blocked_by_rejected_final_audit(factory: Cli, packed: Cli) -> None:
+    factory.inspection("INS-F")
+    factory.ok("inspection result",
         key="INS-F",
         defects_found=30,
         inspector="Nadia",
@@ -123,11 +119,15 @@ def restamp(data: dict) -> None:
 def test_bundle_export_check_and_schema(factory: Cli, tmp_path: Path) -> None:
     path = export(factory, tmp_path)
     bundle_export_code, bundle_export_payload, _ = factory.run("bundle check", path=str(path))
-    # The seeded admin actor is privileged, so check predicts its refusal.
+    # Simulation against the source database predicts the privileged
+    # actor refusal plus a duplicate refusal for every seeded row.
     assert bundle_export_code == 1
     assert bundle_export_payload["valid"] is False
+    assert bundle_export_payload["simulated"] is True
+    assert bundle_export_payload["predicted_applied"] == 0
     codes = [row["code"] for row in bundle_export_payload["predicted_refusals"]]
-    assert codes == ["bundle_privileged_actor"]
+    assert codes[0] == "bundle_privileged_actor"
+    assert set(codes[1:]) == {"integrity_error"}
     assert bundle_export_payload["tables"]["styles"] == 1
     schema = factory.ok("bundle schema")
     assert schema["format"] == "stitchledger.bundle"
@@ -253,8 +253,8 @@ def test_invoice_dunning_stages_oldest_first(factory: Cli) -> None:
     payload = factory.negative("invoice dunning", as_of="2026-05-01")
     assert payload["verdict"] == "shipment_hold_recommended"
     assert payload["open_invoices"] == 2
-    assert payload["total_outstanding_cents"] == 25000
-    assert payload["overdue_outstanding_cents"] == 15000
+    assert payload["total_outstanding_cents_by_currency"] == {"USD": 25000}
+    assert payload["overdue_outstanding_cents_by_currency"] == {"USD": 15000}
     assert payload["stage_counts"] == {
         "current": 1,
         "reminder": 0,
@@ -266,7 +266,7 @@ def test_invoice_dunning_stages_oldest_first(factory: Cli) -> None:
     assert oldest["invoice"] == "INV-OLD"
     assert oldest["days_overdue"] == 89
     assert oldest["outstanding_cents"] == 15000
-    assert oldest["outstanding_usd"] == "150.00"
+    assert oldest["outstanding_amount"] == "150.00"
     assert oldest["stage"] == "hold_shipment"
     assert current["invoice"] == "INV-CUR"
     assert current["stage"] == "current"
@@ -293,11 +293,43 @@ def test_invoice_dunning_current_and_threshold_refusal(factory: Cli) -> None:
     make_invoice(factory, "INV-CUR", "100.00")
     payload = factory.ok("invoice dunning", as_of="2026-05-01")
     assert payload["verdict"] == "collections_current"
-    assert payload["overdue_outstanding_cents"] == 0
-    factory.refused(
-        "invoice dunning",
+    assert payload["overdue_outstanding_cents_by_currency"] == {"USD": 0}
+    factory.refused( "invoice dunning",
         as_of="2026-05-01",
         escalation_days=60,
         hold_days=30,
         error="bad_thresholds",
     )
+
+
+def test_buyer_currency_labels_and_groups(factory: Cli) -> None:
+    """EUR buyer money is labelled EUR and never summed into USD.
+
+    Present emits currency + *_amount for buyer-linked cents (order
+    price, invoice) while factory money (style target cost) stays
+    *_usd; cross-buyer invoice/order reports group by currency.
+    """
+    factory.buyer("B-EUR", name="Euro Buyer", currency="EUR")
+    euro_po = factory.purchase_order(
+        "PO-EUR", buyer_id="B-EUR", quantity=100, unit_price_cents="10.00"
+    )
+    assert euro_po["currency"] == "EUR"
+    assert euro_po["unit_price_amount"] == "10.00"
+    assert "unit_price_usd" not in euro_po
+    euro_invoice = factory.invoice(
+        "INV-EUR", buyer_id="B-EUR", po_id="PO-EUR", amount_cents="1000.00"
+    )
+    assert euro_invoice["currency"] == "EUR"
+    assert euro_invoice["amount_amount"] == "1000.00"
+    assert "amount_usd" not in euro_invoice
+    style = factory.ok("style show", key="ST-100")
+    assert style["target_cost_usd"] == "4.50" and "currency" not in style
+    make_invoice(factory)
+    by_status = factory.ok("report run", name="invoice-status-flow", as_of="2026-04-01")
+    assert {(row["currency"], row["billed_cents"]) for row in by_status["rows"]} == {
+        ("USD", 625000), ("EUR", 100000),
+    }
+    orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-01")
+    assert {(row["currency"], row["value_cents"]) for row in orders["rows"]} == {
+        ("USD", 625000), ("EUR", 100000),
+    }

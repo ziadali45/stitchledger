@@ -13,10 +13,10 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import StitchError, bad_transition, refused
-from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload, board_payload
-from stitchledger.specs import entity
+from stitchledger.boards import board_row
+from stitchledger.errors import StitchError, bad_transition, refuse
+from stitchledger.records import fetch_record
+from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 CARE_SYMBOLS = frozenset(
@@ -38,8 +38,7 @@ CARE_SYMBOLS = frozenset(
 
 
 def chemical_check(
-    session: Session, *, substance: str, result: object, unit: str = "mg/kg"
-) -> BoardResult:
+    session: Session, *, substance: str, result: object, unit: str = "mg/kg") -> BoardResult:
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
     chemical_check_value = v.decimal_range(result, "result", "0", "1000000")
@@ -85,7 +84,7 @@ def composition_label(
     Problems are listed, not raised, so a merchandiser sees all fixes
     in one pass; the verdict drives the exit code.
     """
-    style = get_record(session, entity("style"), style_id)
+    label_style = fetch_record(session, "style", style_id)
     problems: list[str] = []
     fibres: list[tuple[str, Decimal]] = []
     seen: set[str] = set()
@@ -122,8 +121,7 @@ def composition_label(
     label = ", ".join(
         f"{composition_label_share}% {name}" for name, composition_label_share in fibres
     )
-    return ("printable" if not problems else "fix_label"), {
-        "style": style["code"],
+    return ("printable" if not problems else "fix_label"), { "style": label_style["code"],
         "label": label,
         "origin": origin,
         "care": care_symbols,
@@ -134,14 +132,13 @@ def composition_label(
 
 def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResult:
     """CAPA actions for one finding: progress, overdue, closability."""
-    finding = get_record(session, entity("audit-finding"), finding_id)
+    finding = fetch_record(session, "audit-finding", finding_id)
     capa_status_rows = session.fetchall(
         "SELECT code, action, owner, due_date, status, evidence FROM capa_actions"
         " WHERE finding_id = ? ORDER BY due_date, id",
         (finding_id,),
     )
-    overdue = [
-        row["code"]
+    overdue = [ row["code"]
         for row in capa_status_rows
         if row["status"] not in {"done", "verified"}
         and v.parse_date(row["due_date"], "due_date") < as_of
@@ -159,28 +156,26 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
     }
 
 
-def capa_overdue(session: Session, *, as_of: date) -> BoardResult:
-    """Every overdue CAPA action across findings, worst severity first."""
-    capa_overdue_rows = session.fetchall(
-        "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
-        " f.code AS finding, f.severity FROM capa_actions c"
-        " JOIN audit_findings f ON f.id = c.finding_id"
-        " WHERE c.status NOT IN ('done', 'verified') AND c.due_date < ?"
-        " ORDER BY CASE f.severity WHEN 'critical' THEN 0 WHEN 'major' THEN 1 ELSE 2 END,"
-        " c.due_date",
-        (as_of.isoformat(),),
-    )
-    enriched = [
-        {**row, "days_overdue": (as_of - v.parse_date(row["due_date"], "due_date")).days}
-        for row in capa_overdue_rows
-    ]
-    return board_payload(as_of, enriched, "overdue" if enriched else "clear", overdue=len(enriched))
+capa_overdue = board_row(
+    "capa_overdue",
+    "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
+    " f.code AS finding, f.severity FROM capa_actions c"
+    " JOIN audit_findings f ON f.id = c.finding_id"
+    " WHERE c.status NOT IN ('done', 'verified') AND c.due_date < ?"
+    " ORDER BY CASE f.severity WHEN 'critical' THEN 0"
+    "   WHEN 'major' THEN 1 ELSE 2 END, c.due_date",
+    "code; action; owner; due_date; status; finding; severity;"
+    " days_overdue=days_since(due_date)",
+    "'overdue' if entries else 'clear'",
+    "overdue=len(entries)",
+    doc="Every overdue CAPA action across findings, worst severity first.",
+)
 
 
 def close_finding(session: Session, key: object, *, actor: str) -> Payload:
     """Close an audit finding only when all CAPA actions are verified."""
     with session.transaction():
-        finding = get_record(session, entity("audit-finding"), key)
+        finding = fetch_record(session, "audit-finding", key)
         if finding["status"] == "closed":
             raise bad_transition("audit-finding is already closed")
         close_finding_rows = session.fetchall(
@@ -188,19 +183,14 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
         )
         if close_finding_rows and any(row["status"] != "verified" for row in close_finding_rows):
             open_actions = sum(1 for row in close_finding_rows if row["status"] != "verified")
-            raise refused(
-                "capa_incomplete",
+            refuse("capa_incomplete",
                 f"{open_actions} CAPA action(s) are not verified; finding stays open",
                 open_actions=open_actions,
             )
-        session.update(
-            "audit_findings",
-            row_int(finding, "id"),
-            {"status": "closed"},
-            action="audit-finding.close",
-            expect={"status": str(finding["status"])},
+        session.transition("audit_findings", row_int(finding, "id"), "closed",
+            action="audit-finding.close", expect_status=str(finding["status"]),
         )
-        result = get_record(session, entity("audit-finding"), row_int(finding, "id"))
+        result = fetch_record(session, "audit-finding", row_int(finding, "id"))
         result["capa_actions"] = len(close_finding_rows)
         return result
 
@@ -208,23 +198,17 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
 def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
     """Verify a CAPA action only from done with recorded evidence."""
     with session.transaction():
-        action = get_record(session, entity("capa-action"), key)
+        action = fetch_record(session, "capa-action", key)
         if action["status"] != "done":
-            raise bad_transition(
-                f"capa-action cannot move {action['status']} -> verified",
+            raise bad_transition(f"capa-action cannot move {action['status']} -> verified",
                 **{"from": str(action["status"]), "to": "verified"},
             )
         if not str(action["evidence"] or "").strip():
-            raise refused(
-                "evidence_required",
+            refuse("evidence_required",
                 "CAPA verification needs recorded evidence; update evidence first",
                 capa_action=str(action["code"]),
             )
-        session.update(
-            "capa_actions",
-            row_int(action, "id"),
-            {"status": "verified"},
-            action="capa-action.verify",
-            expect={"status": "done"},
+        session.transition("capa_actions", row_int(action, "id"), "verified",
+            action="capa-action.verify", expect_status="done",
         )
-        return get_record(session, entity("capa-action"), row_int(action, "id"))
+        return fetch_record(session, "capa-action", row_int(action, "id"))

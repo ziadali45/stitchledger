@@ -10,13 +10,12 @@ from __future__ import annotations
 import pytest
 from tests.conftest import Cli
 
-from stitchledger.domain_capa_analytics import _bucket, severity_exposure
+from stitchledger.board_helpers import ageing_bucket
+from stitchledger.domain_capa_analytics import severity_exposure
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:
-    factory.audit_finding(
-        code,
-        category=category,
+    factory.audit_finding( code, category=category,
         severity=severity,
         description=f"{category} finding {code}",
         due_date=due,
@@ -29,8 +28,7 @@ def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> 
     )
 
 
-@pytest.mark.parametrize(
-    ("days", "bucket"),
+@pytest.mark.parametrize( ("days", "bucket"),
     [
         (-30, "not_due"),
         (0, "not_due"),
@@ -44,11 +42,10 @@ def action(factory: Cli, code: str, finding_code: str, due: str, owner: str) -> 
     ],
 )
 def test_ageing_bucket_boundaries(days: int, bucket: str) -> None:
-    assert _bucket(days) == bucket
+    assert ageing_bucket(days) == bucket
 
 
-@pytest.mark.parametrize(
-    ("severity", "days", "expected"),
+@pytest.mark.parametrize( ("severity", "days", "expected"),
     [
         ("critical", 0, "10.00"),
         ("critical", 30, "20.00"),
@@ -241,9 +238,7 @@ def test_capa_reports(factory: Cli) -> None:
     # in the by-buyer report's open_critical.
     action(factory, "CAPA-5", "FND-1", "2026-05-01", "amina")
     by_category = factory.ok("report run", name="findings-by-category-severity", as_of="2026-03-31")
-    assert [
-        (
-            capa_reports_row["category"],
+    assert [ ( capa_reports_row["category"],
             capa_reports_row["severity"],
             capa_reports_row["findings"],
             capa_reports_row["open_findings"],

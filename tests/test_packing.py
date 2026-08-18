@@ -9,7 +9,7 @@ leaving S22 M44 L22 for 1+2+1 solid cartons.
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, pack, refused_call
+from tests.conftest import Cli, refused_call
 
 from stitchledger.calc_packing import pack_sizes, ratio_contents
 
@@ -90,8 +90,7 @@ def test_mixed_carton_plan_derived_ratio(factory: Cli) -> None:
 
 
 def test_mixed_carton_plan_stated_ratio(factory: Cli) -> None:
-    mixed_carton_payload = factory.ok(
-        "purchase-order mixed-carton-plan",
+    mixed_carton_payload = factory.ok( "purchase-order mixed-carton-plan",
         key="PO-1",
         pieces_per_carton=24,
         ratio_spec="S:1,M:1,L:1",
@@ -146,8 +145,7 @@ def test_carton_weight_plan_ok(factory: Cli) -> None:
     assert row["state"] == "ok"
 
 
-def test_carton_weight_plan_overweight(factory: Cli) -> None:
-    pack(factory)  # CTN-1: 1000 pieces declared 420kg
+def test_carton_weight_plan_overweight(factory: Cli, packed: Cli) -> None:
     carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
@@ -160,7 +158,7 @@ def test_carton_weight_plan_overweight(factory: Cli) -> None:
 
 def test_carton_weight_plan_variance_and_undeclared(factory: Cli) -> None:
     make_cartons(factory, 1, gross="20")
-    factory.carton(code="CTN-9", size_mix="M", quantity=24)
+    factory.carton("CTN-9", size_mix="M", quantity=24)
     carton_weight_payload = factory.negative(
         "purchase-order carton-weight-plan", key="PO-1", garment_weight_kg="0.4"
     )
@@ -212,7 +210,7 @@ def test_container_load_weight_bound(factory: Cli) -> None:
 
 
 def test_container_load_unweighed_negative(factory: Cli) -> None:
-    factory.carton(code="CTN-1", size_mix="M", quantity=24)
+    factory.carton(size_mix="M", quantity=24)
     container_load_payload = factory.negative(
         "purchase-order container-load-plan", key="PO-1", carton_cbm="0.06"
     )
@@ -239,14 +237,14 @@ def test_mixed_carton_plan_bad_capacity(factory: Cli, pieces_per_carton: int) ->
 
 def test_packing_reports(factory: Cli) -> None:
     make_cartons(factory, 10)
-    factory.carton(code="CTN-99", size_mix="M", quantity=24)
+    factory.carton("CTN-99", size_mix="M", quantity=24)
     progress = factory.ok("report run", name="packing-progress-by-order", as_of="2026-04-01")
     (packing_reports_row,) = progress["rows"]
     assert packing_reports_row["po"] == "PO-1"
     assert packing_reports_row["ordered"] == 1000
     assert packing_reports_row["packed"] == 264
     assert packing_reports_row["cartons"] == 11
-    assert packing_reports_row["packed_pct"] == 26.4
+    assert packing_reports_row["packed_pct"] == "26.40"
     outliers = factory.ok("report run", name="carton-weight-outliers", as_of="2026-04-01")
     assert [item["code"] for item in outliers["rows"]] == ["CTN-99"]
     fill = factory.ok("report run", name="carton-fill-by-colour", as_of="2026-04-01")
@@ -254,12 +252,12 @@ def test_packing_reports(factory: Cli) -> None:
     assert colour["colour"] == "navy"
     assert colour["cartons"] == 11
     assert colour["pieces"] == 264
-    assert colour["pieces_per_carton"] == 24.0
+    assert colour["pieces_per_carton"] == "24.00"
     assert colour["gross_kg"] == "100.000"
 
 
 def test_packing_integrity_complete(factory: Cli) -> None:
-    factory.carton("CTN-1", quantity=500, gross_weight_kg="20")
+    factory.carton(quantity=500, gross_weight_kg="20")
     factory.carton("CTN-2", quantity=500, gross_weight_kg="20")
     payload = factory.ok("planning packing-integrity", as_of="2026-03-20")
     assert payload["verdict"] == "packing_complete"
@@ -278,7 +276,7 @@ def test_packing_integrity_complete(factory: Cli) -> None:
 
 
 def test_packing_integrity_incomplete_is_not_an_error(factory: Cli) -> None:
-    factory.carton("CTN-1", quantity=100, gross_weight_kg="5")
+    factory.carton(quantity=100, gross_weight_kg="5")
     payload = factory.ok("planning packing-integrity", as_of="2026-03-20")
     assert payload["verdict"] == "packing_incomplete"
     assert payload["orders_incomplete"] == 1
@@ -287,7 +285,7 @@ def test_packing_integrity_incomplete_is_not_an_error(factory: Cli) -> None:
 
 
 def test_packing_integrity_overweight_and_overpacked(factory: Cli) -> None:
-    factory.carton("CTN-1", quantity=1100, gross_weight_kg="30")
+    factory.carton(quantity=1100, gross_weight_kg="30")
     payload = factory.negative("planning packing-integrity", as_of="2026-03-20")
     assert payload["verdict"] == "integrity_issues"
     assert payload["orders_with_issues"] == 1
@@ -298,14 +296,14 @@ def test_packing_integrity_overweight_and_overpacked(factory: Cli) -> None:
 
 
 def test_packing_integrity_missing_colour(factory: Cli) -> None:
-    factory.carton("CTN-1", colour="red", quantity=1000, gross_weight_kg="20")
+    factory.carton(colour="red", quantity=1000, gross_weight_kg="20")
     payload = factory.negative("planning packing-integrity", as_of="2026-03-20")
     assert payload["verdict"] == "integrity_issues"
     assert payload["rows"][0]["missing_colours"] == ["navy"]
 
 
 def test_packing_integrity_held_cartons_counted(factory: Cli) -> None:
-    factory.carton("CTN-1", quantity=500, gross_weight_kg="20")
+    factory.carton(quantity=500, gross_weight_kg="20")
     factory.ok("carton transition", key="CTN-1", to="held")
     payload = factory.ok("planning packing-integrity", as_of="2026-03-20")
     assert payload["rows"][0]["held_cartons"] == 1
@@ -313,7 +311,7 @@ def test_packing_integrity_held_cartons_counted(factory: Cli) -> None:
 
 
 def test_packing_integrity_weight_cap_parameter(factory: Cli) -> None:
-    factory.carton("CTN-1", quantity=1000, gross_weight_kg="20")
+    factory.carton(quantity=1000, gross_weight_kg="20")
     payload = factory.negative("planning packing-integrity", as_of="2026-03-20", max_carton_kg="15")
     assert payload["verdict"] == "integrity_issues"
     assert payload["max_carton_kg"] == "15"

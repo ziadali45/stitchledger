@@ -9,17 +9,15 @@ Every threshold is declared in the verdict, not buried in a score.
 from __future__ import annotations
 
 from decimal import Decimal
-from statistics import NormalDist
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.calc_expr import normal_quantile
+from stitchledger.engine import CalcResult, Values, calcs_from, ceil, pct
+from stitchledger.engine import planning as C
+from stitchledger.errors import fail
 
-C = grouped("planning")
 
-
-@C(
-    "normal_duration_days:i crash_duration_days:i normal_cost_cents:i"
+@C( "normal_duration_days:i crash_duration_days:i normal_cost_cents:i"
     " crash_cost_cents:i late_penalty_cents_per_day:i=0"
 )
 def schedule_crashing_cost(values: Values) -> CalcResult:
@@ -30,7 +28,7 @@ def schedule_crashing_cost(values: Values) -> CalcResult:
     crash_cost = values.integer("crash_cost_cents")
     penalty = values.integer("late_penalty_cents_per_day")
     if crash_days >= normal_days:
-        raise unusable("bad_duration", "crash_duration_days must be below normal_duration_days")
+        fail("bad_duration", "crash_duration_days must be below normal_duration_days")
     days_saved = normal_days - crash_days
     premium = crash_cost - normal_cost
     benefit = days_saved * penalty
@@ -64,7 +62,7 @@ def buffer_consumption(values: Values) -> CalcResult:
     consumed = values.decimal("buffer_consumed_days")
     complete = values.bp_frac("chain_complete_bp")
     if consumed > buffer_consumption_total:
-        raise unusable("buffer_exhausted", "buffer_consumed_days exceeds total buffer")
+        fail("buffer_exhausted", "buffer_consumed_days exceeds total buffer")
     consumption_pct = pct(consumed, buffer_consumption_total)
     completion_pct = complete * 100
     ratio = (consumed / buffer_consumption_total) / complete if complete else Decimal(0)
@@ -102,9 +100,8 @@ def milestone_risk_score(values: Values) -> CalcResult:
     blocked = values.integer("blocked_tasks")
     packed = values.bp_frac("packed_bp")
     if overdue > open_tasks or blocked > open_tasks:
-        raise unusable("bad_task_counts", "overdue and blocked tasks cannot exceed open tasks")
-    components = {
-        "overdue_deduction": Decimal(min(overdue * 10, 40)),
+        fail("bad_task_counts", "overdue and blocked tasks cannot exceed open tasks")
+    components = { "overdue_deduction": Decimal(min(overdue * 10, 40)),
         "blocked_deduction": Decimal(min(blocked * 15, 30)),
         "packing_deduction": v.quantize((1 - packed) * 20),
         "time_deduction": Decimal(10 if days_to_ship <= 7 and open_tasks else 0),
@@ -127,8 +124,7 @@ def milestone_risk_score(values: Values) -> CalcResult:
     }
 
 
-@C(
-    "old_quantity:i new_quantity:i unit_price_cents:i produced_pieces:i=0"
+@C( "old_quantity:i new_quantity:i unit_price_cents:i produced_pieces:i=0"
     " stranded_cost_cents_per_piece:i=0"
 )
 def amendment_impact_cost(values: Values) -> CalcResult:
@@ -201,8 +197,8 @@ def lead_time_variability(values: Values) -> CalcResult:
     sigma = values.decimal("sigma_lead_days")
     service = values.bp_frac("service_bp")
     if service <= Decimal("0.5") or service >= 1:
-        raise unusable("bad_service_level", "service_bp must be between 5000 and 10000")
-    z = Decimal(str(NormalDist().inv_cdf(float(service))))
+        fail("bad_service_level", "service_bp must be between 5000 and 10000")
+    z = normal_quantile(service)
     safety = z * sigma
     variability = sigma / mean
     if variability > Decimal("0.3"):
@@ -220,4 +216,4 @@ def lead_time_variability(values: Values) -> CalcResult:
     }
 
 
-SCHEDULE_RISK_CALCS: tuple[Calc, ...] = C.calcs
+SCHEDULE_RISK_CALCS = calcs_from(__name__)

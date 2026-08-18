@@ -11,36 +11,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, floor, grouped, paired_lengths, pct
+from stitchledger.calc_expr import ceil, floor, paired_lengths, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import finance as C
 from stitchledger.errors import out_of_range
-
-C = grouped("finance")
-
-
-@C("shipments:i claim_rate_bp:bp avg_chargeback_cents:i dispute_success_bp:bp=0")
-def chargeback_reserve(values: Values) -> CalcResult:
-    """Expected chargeback reserve from claim rate and dispute recovery.
-
-    Buyers deduct chargebacks for late or defective shipments;
-    disputing recovers a share. The reserve is expected claims
-    times average deduction, net of dispute success, stated per
-    shipment so it can accrue as each vessel sails.
-    """
-    shipments = values.positive_int("shipments")
-    claim_rate = values.bp_frac("claim_rate_bp")
-    average_chargeback = Decimal(values.positive_int("avg_chargeback_cents"))
-    dispute_success = values.bp_frac("dispute_success_bp")
-    expected_claims = Decimal(shipments) * claim_rate
-    gross_reserve = expected_claims * average_chargeback
-    net_reserve = gross_reserve * (1 - dispute_success)
-    return "reserve_material" if claim_rate > Decimal("0.05") else "reserve_routine", {
-        "shipments": shipments,
-        "expected_claims": v.quantize(expected_claims, "0.0001"),
-        "gross_reserve_cents": ceil(gross_reserve),
-        "dispute_recovery_cents": ceil(gross_reserve - net_reserve),
-        "net_reserve_cents": ceil(net_reserve),
-        "reserve_per_shipment_cents": v.quantize(net_reserve / shipments, "0.0001"),
-    }
 
 
 @C("purchases_cents:i thresholds_cents:t rates_bp:t")
@@ -149,29 +123,29 @@ def capex_depreciation_schedule(values: Values) -> CalcResult:
     }
 
 
-@C("payments_cents:t discount_bp:bp")
-def lease_liability_present_value(values: Values) -> CalcResult:
-    """Lease liability as present value of annual payments in arrears.
-
-    Rent for factory buildings is debt in substance: discounting
-    each annual payment at the incremental borrowing rate states
-    the liability, and the gap to undiscounted payments is the
-    finance charge still to unwind over the lease term.
-    """
-    payments = values.decimal_list("payments_cents")
-    discount_rate = values.bp_frac("discount_bp")
-    present_value = sum(
-        (payment / (1 + discount_rate) ** (slot + 1) for slot, payment in enumerate(payments)),
-        Decimal(0),
-    )
-    total_payments = sum(payments, Decimal(0))
-    return "lease_liability_recognised", {
-        "years": len(payments),
-        "total_payments_cents": ceil(total_payments),
-        "present_value_cents": ceil(present_value),
-        "finance_charge_cents": ceil(total_payments - present_value),
-        "first_year_interest_cents": ceil(present_value * discount_rate),
-    }
+_FINANCE_ROWS_1 = model_rows("finance",
+    "duty-deferral-benefit|duty_cents:i deferral_days:i cost_of_capital_bp:bp fee_cents:i=0|"
+    "duty:positive_int+dec:duty_cents,deferral_days:positive_int:deferral_days,"
+    "capital_rate:bp_frac:cost_of_capital_bp,fee:integer+dec:fee_cents|"
+    "!2:out_of_range:deferral_days cannot exceed a year::deferral_days > 366;"
+    "gross_benefit=duty * capital_rate * deferral_days / 360;"
+    "net_benefit=gross_benefit - fee|='deferral_pays' if net_benefit > 0 else 'deferral_costly'|"
+    "duty_cents=ceil(duty);deferral_days=deferral_days;"
+    "gross_benefit_cents=ceil(gross_benefit);fee_cents=ceil(fee);"
+    "net_benefit_cents=ceil(net_benefit);"
+    "benefit_bp_of_duty=v.quantize(net_benefit / duty * 10000)|"
+    "Working-capital benefit of deferring duty payment, net of fees.",
+    "lease-liability-present-value|payments_cents:t discount_bp:bp|"
+    "payments:decimal_list:payments_cents,discount_rate:bp_frac:discount_bp|"
+    "present_value=sum((payment / (1 + discount_rate) ** (slot + 1) for slot, payment in "
+    "enumerate(payments)), Decimal(0));"
+    "total_payments=sum(payments, Decimal(0))|='lease_liability_recognised'|"
+    "years=len(payments);total_payments_cents=ceil(total_payments);"
+    "present_value_cents=ceil(present_value);"
+    "finance_charge_cents=ceil(total_payments - present_value);"
+    "first_year_interest_cents=ceil(present_value * discount_rate)|"
+    "Lease liability as present value of annual payments in arrears.",
+)
 
 
 @C("premium_cents:i insured_values_cents:t")
@@ -184,9 +158,7 @@ def insurance_premium_allocation(values: Values) -> CalcResult:
     back to the premium invoiced.
     """
     premium = values.positive_int("premium_cents")
-    insured_values = values.decimal_list("insured_values_cents")
-    if any(value <= 0 for value in insured_values):
-        raise out_of_range("insured_values_cents entries must be positive")
+    insured_values = values.positive_list("insured_values_cents")
     total_value = sum(insured_values, Decimal(0))
     exact_shares = [Decimal(premium) * value / total_value for value in insured_values]
     allocations = [floor(share) for share in exact_shares]
@@ -207,54 +179,35 @@ def insurance_premium_allocation(values: Values) -> CalcResult:
     }
 
 
-@C("duty_cents:i deferral_days:i cost_of_capital_bp:bp fee_cents:i=0")
-def duty_deferral_benefit(values: Values) -> CalcResult:
-    """Working-capital benefit of deferring duty payment, net of fees.
-
-    Deferred duty is an interest-free loan from customs for the
-    deferral window; valued at the factory's cost of capital it
-    often exceeds the guarantee fee. Benefit is stated per entry so
-    it can be compared with broker charges directly.
-    """
-    duty = Decimal(values.positive_int("duty_cents"))
-    deferral_days = values.positive_int("deferral_days")
-    if deferral_days > 366:
-        raise out_of_range("deferral_days cannot exceed a year")
-    capital_rate = values.bp_frac("cost_of_capital_bp")
-    fee = Decimal(values["fee_cents"]) if isinstance(values["fee_cents"], int) else Decimal(0)
-    gross_benefit = duty * capital_rate * deferral_days / 360
-    net_benefit = gross_benefit - fee
-    return "deferral_pays" if net_benefit > 0 else "deferral_costly", {
-        "duty_cents": ceil(duty),
-        "deferral_days": deferral_days,
-        "gross_benefit_cents": ceil(gross_benefit),
-        "fee_cents": ceil(fee),
-        "net_benefit_cents": ceil(net_benefit),
-        "benefit_bp_of_duty": v.quantize(net_benefit / duty * 10000),
-    }
 
 
-@C("net_cents:i withholding_bp:bp")
-def withholding_gross_up(values: Values) -> CalcResult:
-    """Gross contract value when the factory bears withholding tax.
+_FINANCE_ROWS_2 = model_rows("finance",
+    "chargeback-reserve|shipments:i claim_rate_bp:bp avg_chargeback_cents:i "
+    "dispute_success_bp:bp=0|shipments:positive_int:shipments,claim_rate:bp_frac:claim_rate_bp,"
+    "average_chargeback:positive_int+dec:avg_chargeback_cents,"
+    "dispute_success:bp_frac:dispute_success_bp|expected_claims=Decimal(shipments) * "
+    "claim_rate;gross_reserve=expected_claims * average_chargeback;net_reserve=gross_reserve * "
+    "(1 - dispute_success)|reserve_material reserve_routine claim_rate > Decimal('0.05')|"
+    "shipments;expected_claims=v.quantize(expected_claims, '0.0001');"
+    "gross_reserve_cents=ceil(gross_reserve);dispute_recovery_cents=ceil(gross_reserve - "
+    "net_reserve);net_reserve_cents=ceil(net_reserve);"
+    "reserve_per_shipment_cents=v.quantize(net_reserve / shipments, '0.0001')|Expected "
+    "chargeback reserve from claim rate and dispute recovery.~Buyers deduct chargebacks for "
+    "late or defective shipments, disputing recovers a share. The reserve is expected claims "
+    "times average deduction, net of dispute success, stated per shipment so it can accrue as "
+    "each vessel sails.",
+    "withholding-gross-up|net_cents:i withholding_bp:bp|net:positive_int+dec:net_cents,"
+    "withholding_rate:bp_frac:withholding_bp|!2:out_of_range:withholding_bp must be below "
+    "10000::withholding_rate >= 1;gross=net / (1 - withholding_rate);tax=gross - net|"
+    "gross_up_material gross_up_routine withholding_rate > Decimal('0.1')|net_cents=ceil(net);"
+    "gross_cents=ceil(gross);withholding_tax_cents=ceil(tax);uplift_pct=pct(tax, net)|Gross "
+    "contract value when the factory bears withholding tax.~A consultant quoting net of "
+    "withholding costs more than the quoted fee: gross divides by one minus the tax rate, and "
+    "the uplift grows faster than the rate. Both tax and uplift share are stated for contract "
+    "approval.",
+)
 
-    A consultant quoting net of withholding costs more than the
-    quoted fee: gross divides by one minus the tax rate, and the
-    uplift grows faster than the rate. Both tax and uplift share
-    are stated for contract approval.
-    """
-    net = Decimal(values.positive_int("net_cents"))
-    withholding_rate = values.bp_frac("withholding_bp")
-    if withholding_rate >= 1:
-        raise out_of_range("withholding_bp must be below 10000")
-    gross = net / (1 - withholding_rate)
-    tax = gross - net
-    return "gross_up_material" if withholding_rate > Decimal("0.1") else "gross_up_routine", {
-        "net_cents": ceil(net),
-        "gross_cents": ceil(gross),
-        "withholding_tax_cents": ceil(tax),
-        "uplift_pct": pct(tax, net),
-    }
-
-
-FINANCE_MODEL_CALCS: tuple[Calc, ...] = C.calcs
+FINANCE_MODEL_CALCS = (
+    calcs_from(__name__) + _FINANCE_ROWS_1 +
+    _FINANCE_ROWS_2
+)

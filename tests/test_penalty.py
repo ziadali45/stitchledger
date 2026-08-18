@@ -37,9 +37,7 @@ def test_accrual_before_ship_date_nothing_due(factory: Cli) -> None:
 
 
 def test_manual_accrual_exact_amount_and_guards(factory: Cli) -> None:
-    record = factory.penalty_accrual(
-        code="PEN-M1", week_no=1, days_late=5, accrued_date="2026-04-06"
-    )
+    record = factory.penalty_accrual("PEN-M1", week_no=1, days_late=5, accrued_date="2026-04-06")
     assert record["amount_cents"] == 6250
     assert record["cumulative_cents"] == 6250
     duplicate = factory.refused_create(
@@ -67,13 +65,9 @@ def test_accrual_without_penalty_clause_refused(factory: Cli) -> None:
 
 def test_cap_setting_bounds_incremental_weeks(factory: Cli) -> None:
     factory.ok("settings set", key="penalty_cap_bp", value="150")
-    week1 = factory.penalty_accrual(
-        code="PEN-C1", week_no=1, days_late=7, accrued_date="2026-04-08"
-    )
+    week1 = factory.penalty_accrual("PEN-C1", week_no=1, days_late=7, accrued_date="2026-04-08")
     assert week1["amount_cents"] == 6250
-    week2 = factory.penalty_accrual(
-        code="PEN-C2", week_no=2, days_late=14, accrued_date="2026-04-15"
-    )
+    week2 = factory.penalty_accrual("PEN-C2", week_no=2, days_late=14, accrued_date="2026-04-15")
     # Cap is 1.5% of 625000 = 9375 cumulative; week 2 adds only 3125.
     assert week2["amount_cents"] == 3125
     assert week2["cumulative_cents"] == 9375
@@ -90,7 +84,7 @@ def test_generic_paths_cannot_waive_or_reprice(factory: Cli) -> None:
 
 def test_waive_needs_approver_and_reason(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
-    factory.create("actor", code="merch", name="Merch", role="merchandiser")
+    factory.create("actor", "merch", name="Merch", role="merchandiser")
     waive_needs_payload = factory.negative(
         "penalty-accrual",
         "waive",
@@ -111,7 +105,7 @@ def test_waive_needs_approver_and_reason(factory: Cli) -> None:
 def test_debit_note_lifecycle_settles_accruals(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
     factory.ok("penalty-accrual waive", key="PEN-PO-1-W1", reason="extension agreed")
-    note = factory.debit_note(code="DN-1")
+    note = factory.debit_note()
     assert note["amount_cents"] == 6250  # only week 2 remained accrued
     assert note["accruals_invoiced"] == 1
     accrual = factory.ok("penalty-accrual show", key="PEN-PO-1-W2")
@@ -148,12 +142,14 @@ def test_exposure_projection(factory: Cli) -> None:
     assert exposure_projection_row["accrued_cents"] == 12500
     assert exposure_projection_row["next_week_cents"] == 6250
     assert exposure_projection_row["cap_cents"] == 62500
-    assert exposure_projection_payload["total_open_usd"] == "125.00"
+    assert exposure_projection_payload["total_open_by_currency"] == {"USD": 12500}
+    assert exposure_projection_row["open_amount"] == "125.00"
+    assert exposure_projection_row["currency"] == "USD"
 
 
 def test_penalty_reports(factory: Cli) -> None:
     accrue(factory, "2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     by_buyer = factory.ok("report run", name="penalty-exposure-by-buyer", as_of="2026-04-16")
     assert by_buyer["rows"][0]["buyer"] == "B-01"
     assert by_buyer["rows"][0]["invoiced_cents"] == 12500
@@ -207,3 +203,33 @@ def test_penalty_calculators() -> None:
         "late-week-projection",
         {"order_value_cents": 625000, "penalty_bp_per_week": 100, "weeks": 60},
     )
+
+
+def test_settle_scopes_to_the_notes_own_accruals(factory: Cli) -> None:
+    accrue(factory, "2026-04-15")  # weeks 1-2
+    first = factory.debit_note()
+    assert first["amount_cents"] == 12500
+    accrue(factory, "2026-04-29")  # weeks 3-4 accrue after DN-1 issued
+    second = factory.debit_note("DN-2", issued_date="2026-04-30")
+    assert second["amount_cents"] == 12500
+    factory.ok("debit-note transition", key="DN-1", to="accepted")
+    factory.ok("debit-note transition", key="DN-2", to="accepted")
+    done = factory.ok("debit-note settle", key="DN-1", amount="125.00")
+    assert done["accruals_settled"] == 2
+    statuses = {
+        code: factory.ok("penalty-accrual show", key=code)["status"]
+        for code in ("PEN-PO-1-W1", "PEN-PO-1-W2", "PEN-PO-1-W3", "PEN-PO-1-W4")
+    }
+    assert statuses == {
+        "PEN-PO-1-W1": "settled",
+        "PEN-PO-1-W2": "settled",
+        "PEN-PO-1-W3": "invoiced",
+        "PEN-PO-1-W4": "invoiced",
+    }
+    audit = factory.ok("audit list", entity="penalty_accruals", limit=50)
+    settled_rows = [row for row in audit["rows"] if row["action"] == "penalty-accrual.settle"]
+    assert len(settled_rows) == 2  # one audit row per settled accrual
+    assert all("debit-note id=" in row["detail"] for row in settled_rows)
+    done2 = factory.ok("debit-note settle", key="DN-2", amount="125.00")
+    assert done2["accruals_settled"] == 2
+    assert factory.ok("penalty-accrual show", key="PEN-PO-1-W4")["status"] == "settled"

@@ -61,6 +61,14 @@ def test_skill_matrix_counts(factory: Cli) -> None:
     assert matrix["grades"]["D"]["operators"] == 0
 
 
+def test_skill_matrix_average_rounds_half_up(factory: Cli) -> None:
+    add_operator(factory, "OP-1", "A", 8000)
+    add_operator(factory, "OP-2", "A", 8001)
+    matrix = factory.ok("sewing-line skill-matrix", key="L-1")
+    # Exact mean 8000.5 rounds half-up, never banked to 8000.
+    assert matrix["grades"]["A"]["avg_efficiency_bp"] == 8001
+
+
 def test_skill_gaps_staffed_and_gap(factory: Cli) -> None:
     # Seeded operations are both grade B.
     add_operator(factory, "OP-1", "A")
@@ -140,17 +148,13 @@ def test_line_rebalance_surplus_at_lower_target(factory: Cli) -> None:
 
 
 def test_line_rebalance_refusals(factory: Cli) -> None:
-    factory.refused(
-        "style line-rebalance",
-        key="ST-100",
+    factory.refused( "style line-rebalance", key="ST-100",
         line_id="L-1",
         target_hourly_output=0,
         expect=2,
         error="out_of_range",
     )
-    factory.refused(
-        "style line-rebalance",
-        key="ST-100",
+    factory.refused( "style line-rebalance", key="ST-100",
         line_id="L-1",
         target_hourly_output=96,
         efficiency_bp=0,

@@ -10,12 +10,49 @@ before the function runs; unknown or missing inputs fail loudly.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
+from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.errors import out_of_range, unusable
+from stitchledger.calc_expr import (
+    KJ_PER_KWH,
+    PER_METRE,
+    PI,
+    STEAM_MJ_PER_KG,
+    TEX_PER_NE,
+    WATER_KJ_PER_LITRE_DEGREE,
+    bath_litres,
+    ceil,
+    floor,
+    paired_lengths,
+    pct,
+    poisson_acceptance,
+    ratio,
+    tex_from_ne,
+)
+from stitchledger.calc_model_expr import model_assignments, model_expr, validate_model_expr
+from stitchledger.errors import fail, out_of_range, refuse
+
+# Declared calculator arithmetic lives in calc_expr and is
+# re-exported here: calculator modules import one engine home.
+__all__ = [
+    "KJ_PER_KWH",
+    "PER_METRE",
+    "PI",
+    "STEAM_MJ_PER_KG",
+    "TEX_PER_NE",
+    "WATER_KJ_PER_LITRE_DEGREE",
+    "bath_litres",
+    "ceil",
+    "floor",
+    "paired_lengths",
+    "pct",
+    "poisson_acceptance",
+    "ratio",
+    "tex_from_ne",
+]
 
 
 class Values(dict[str, Decimal | int | str]):
@@ -59,6 +96,13 @@ class Values(dict[str, Decimal | int | str]):
         """Basis-point parameter as an exact fraction of one."""
         return Decimal(self.integer(name)) / 10_000
 
+    def text(self, name: str) -> str:
+        return str(self[name])
+
+    def text_list(self, name: str) -> list[str]:
+        """Comma-separated text parameter, blanks dropped."""
+        return [part.strip() for part in str(self[name]).split(",") if part.strip()]
+
     def decimal_list(self, name: str) -> list[Decimal]:
         """Comma-separated decimal parameter, each entry exact.
 
@@ -71,10 +115,17 @@ class Values(dict[str, Decimal | int | str]):
         for piece in str(self[name]).split(","):
             text = piece.strip()
             if not text:
-                raise unusable("bad_list", f"{name} has a blank entry", field=name)
+                fail("bad_list", f"{name} has a blank entry", field=name)
             entries.append(v.decimal_range(text, name, "0", "100000000", allow_zero=True))
         if not entries:
-            raise unusable("bad_list", f"{name} must name at least one value", field=name)
+            fail("bad_list", f"{name} must name at least one value", field=name)
+        return entries
+
+    def positive_list(self, name: str) -> list[Decimal]:
+        """Decimal list whose every entry must be a real quantity."""
+        entries = self.decimal_list(name)
+        if any(entry <= 0 for entry in entries):
+            raise out_of_range(f"{name} entries must be positive", field=name)
         return entries
 
     def int_list(self, name: str) -> list[int]:
@@ -82,7 +133,7 @@ class Values(dict[str, Decimal | int | str]):
         counts: list[int] = []
         for entry in self.decimal_list(name):
             if entry != entry.to_integral_value():
-                raise unusable("bad_list", f"{name} entries must be whole numbers", field=name)
+                fail("bad_list", f"{name} entries must be whole numbers", field=name)
             counts.append(int(entry))
         return counts
 
@@ -110,6 +161,18 @@ class Calc:
     params: tuple[Param, ...]
     fn: CalcFn
     summary: str = ""
+    module: str = ""
+
+
+# Every function calculator registers here as its module loads, tagged
+# with that module, so a family export states calcs_from(__name__)
+# instead of each module binding its own registrar object.
+_REGISTERED: list[Calc] = []
+
+
+def calcs_from(module: str) -> tuple[Calc, ...]:
+    """Function calculators declared in one module, in order."""
+    return tuple(calc for calc in _REGISTERED if calc.module == module)
 
 
 # Declared parameter shorthand: one string of space-separated tokens,
@@ -125,8 +188,91 @@ def _param(spec: ParamSpec) -> Param:
     head, _, default = spec.partition("=")
     name, _, kind = head.partition(":")
     if not name or kind not in _KINDS:
-        raise unusable("bad_param_spec", f"cannot parse calculator parameter {spec!r}")
+        fail("bad_param_spec", f"cannot parse calculator parameter {spec!r}")
     return Param(name, _KINDS[kind], required=not default, default=default)
+
+
+_CALC_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+_IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# Values accessors a declared read may name, with optional +dec wrap.
+_READ_ACCESSORS = frozenset({
+    "decimal", "integer", "positive", "positive_int", "nonnegative_int",
+    "bp_frac", "text", "text_list", "decimal_list", "int_list",
+})
+
+
+def _declared_params(params: str, owner: str) -> tuple[Param, ...]:
+    declared = tuple(_param(spec) for spec in params.split())
+    names = [param.name for param in declared]
+    if len(set(names)) != len(names):
+        fail("bad_model_row", f"{owner} declares a parameter twice")
+    for param in declared:
+        if not _IDENT.match(param.name):
+            fail("bad_model_row", f"{owner} parameter {param.name!r} is not a name")
+    return declared
+
+
+def _validate_model_row(
+    name: str, params: str, reads: str, derived: str, verdict: str, fields: str, summary: str
+) -> tuple[Param, ...]:
+    """Refuse a declared row typo at registration, not first call.
+
+    Reads must name a declared parameter through a real accessor,
+    derived and field expressions may only use names bound before
+    them, guards carry a real exit/code, and the summary states what
+    the calculator answers. The grammar itself is validated by the
+    evaluator's registration mirror.
+    """
+    if not _CALC_NAME.match(name):
+        fail("bad_model_row", f"calculator name {name!r} is not kebab-case")
+    if not summary.strip():
+        fail("bad_model_row", f"{name} declares no summary")
+    declared = _declared_params(params, name)
+    param_names = {param.name for param in declared}
+    env: set[str] = set()
+    for token in reads.split(","):
+        parts = token.split(":")
+        if len(parts) != 3:
+            fail("bad_model_row", f"{name} read {token!r} is not var:accessor:param")
+        var, accessor, param = parts
+        if not _IDENT.match(var):
+            fail("bad_model_row", f"{name} read variable {var!r} is not a name")
+        if accessor.removesuffix("+dec") not in _READ_ACCESSORS:
+            fail("bad_model_row", f"{name} read accessor {accessor!r} does not exist")
+        if param not in param_names:
+            fail("bad_model_row", f"{name} reads undeclared parameter {param!r}")
+        env.add(var)
+    for chunk in [] if derived == "-" else derived.split(";"):
+        if chunk.startswith("!"):
+            parts = chunk[1:].split(":", 4)
+            if len(parts) == 4:
+                parts.insert(3, "")
+            if len(parts) != 5 or parts[0] not in ("1", "2") or not _IDENT.match(parts[1]):
+                fail("bad_model_row", f"{name} guard {chunk!r} is malformed")
+            validate_model_expr(parts[4], env)
+        else:
+            var, sep, expr = chunk.partition("=")
+            if not sep or not _IDENT.match(var.strip()):
+                fail("bad_model_row", f"{name} derived {chunk!r} is not name=expr")
+            validate_model_expr(expr.strip(), env)
+            env.add(var.strip())
+    if verdict.startswith("="):
+        validate_model_expr(verdict[1:], env)
+    elif verdict != "-":
+        verdict_parts = verdict.split(" ", 2)
+        if len(verdict_parts) != 3 or not all(
+            _IDENT.match(part) for part in verdict_parts[:2]
+        ):
+            fail("bad_model_row", f"{name} verdict {verdict!r} is malformed")
+        validate_model_expr(verdict_parts[2], env)
+    field_names: set[str] = set()
+    for field, expr in model_assignments(fields):
+        if not _IDENT.match(field) or field in field_names:
+            fail("bad_model_row", f"{name} field {field!r} is malformed or repeated")
+        field_names.add(field)
+        validate_model_expr(expr, env)
+        env.add(field)
+    return declared
 
 
 class CalcGroup:
@@ -136,114 +282,111 @@ class CalcGroup:
         self.group = group
         self._rows: list[Calc] = []
 
+    def _register(
+        self,
+        name: str,
+        params: str,
+        summary: str,
+        fn: CalcFn,
+        module: str = "",
+    ) -> Calc:
+        """The one registration path: function and model rows alike."""
+        calc = Calc(
+            name=name,
+            group=self.group,
+            params=_declared_params(params, name),
+            fn=fn,
+            summary=summary,
+            module=module,
+        )
+        self._rows.append(calc)
+        return calc
+
     def __call__(self, params: str, *, name: str = "") -> Callable[[CalcFn], CalcFn]:
         def register(fn: CalcFn) -> CalcFn:
-            declared = tuple(_param(spec) for spec in params.split())
             # Summary is the function docstring: one home per text.
             doc = (fn.__doc__ or "").strip()
             summary = doc.splitlines()[0] if doc else ""
-            self._rows.append(
-                Calc(
-                    name=name or fn.__name__.replace("_", "-"),
-                    group=self.group,
-                    params=declared,
-                    fn=fn,
-                    summary=summary,
-                )
+            calc = self._register(
+                name or fn.__name__.replace("_", "-"), params, summary, fn, fn.__module__
             )
+            _REGISTERED.append(calc)
             return fn
 
         return register
 
-    def _spec(self, name: str, params: str, summary: str, fn: CalcFn) -> None:
-        declared = tuple(_param(spec) for spec in params.split())
-        self._rows.append(
-            Calc(name=name, group=self.group, params=declared, fn=fn, summary=summary)
-        )
+    def models(self, *rows: str) -> None:
+        """Declare pure-arithmetic calculators from expression rows.
 
-    def shares(self, *rows: str) -> None:
-        """Declare part-of-whole percentage calculators from data rows."""
+        Row grammar: ``name|params|reads|derived|verdict|fields|
+        summary`` where reads are ``var:accessor:param`` entries,
+        derived and fields are ``name=expr`` entries separated by
+        semicolons (a derived entry ``!exit:code:message:field:test`` is a guard
+        refusing with that code when its test holds), and verdict is
+        ``held low test``, ``=expr`` for a computed verdict, or ``-``.
+        Expressions are evaluated by the safe Decimal evaluator
+        below, never ``eval``; the arithmetic shape lives here once
+        and each family states only its distinct model as data.
+        """
         for row in rows:
-            name, params, threshold, held, low, field, summary = row.split("|")
-            part, whole = params.split()
+            segments = row.split("|", 6)
+            if len(segments) != 7:
+                fail("bad_model_row", f"declared row {row[:60]!r} has no seven segments")
+            name, params, reads, derived, verdict, fields, summary = segments
+            _validate_model_row(name, params, reads, derived, verdict, fields, summary)
+            read_specs = []
+            for token in reads.split(","):
+                var, accessor, param = token.split(":")
+                read_specs.append((var, accessor, param))
+            derived_specs = [
+                ("guard", chunk[1:]) if chunk.startswith("!") else ("assign", chunk)
+                for chunk in ([] if derived == "-" else derived.split(";"))
+            ]
+            field_specs = model_assignments(fields)
+            if verdict == "-" or verdict.startswith("="):
+                held = low = test = ""
+            else:
+                held, low, test = verdict.split(" ", 2)
+            first_line = summary.split("~")[0].strip()
 
             def fn(
                 values: Values,
-                part: str = part,
-                whole: str = whole,
-                threshold: str = threshold,
+                read_specs: list[tuple[str, str, str]] = read_specs,
+                derived_specs: list[tuple[str, str]] = derived_specs,
+                field_specs: list[tuple[str, str]] = field_specs,
                 held: str = held,
                 low: str = low,
-                field: str = field,
+                test: str = test,
+                verdict: str = verdict,
             ) -> CalcResult:
-                part_value = values.positive(part)
-                whole_value = values.positive(whole)
-                verdict = held if part_value >= whole_value * Decimal(threshold) else low
-                return verdict, {field: pct(part_value, whole_value)}
+                env: dict[str, object] = {}
+                for var, accessor, param in read_specs:
+                    if accessor.endswith("+dec"):
+                        env[var] = Decimal(getattr(values, accessor[:-4])(param))
+                    else:
+                        env[var] = getattr(values, accessor)(param)
+                for kind, chunk in derived_specs:
+                    if kind == "guard":
+                        parts = chunk.split(":", 4)
+                        if len(parts) == 4:  # guard rows declared before the field segment
+                            parts.insert(3, "")
+                        exit_code, code, message, field, guard_test = parts
+                        if model_expr(guard_test, env):
+                            details = {"field": field} if field else {}
+                            if exit_code == "1":
+                                refuse(code, message, **details)
+                            fail(code, message, **details)
+                    else:
+                        var, _, expr = chunk.partition("=")
+                        env[var.strip()] = model_expr(expr.strip(), env)
+                result = {field: model_expr(expr, env) for field, expr in field_specs}
+                if verdict.startswith("="):
+                    return str(model_expr(verdict[1:], env)), result
+                if not held:
+                    return result
+                return (held if model_expr(test, env) else low), result
 
-            self._spec(name, params, summary, fn)
-
-    def margins(self, *rows: str) -> None:
-        """Declare value-against-requirement margin calculators from rows."""
-        for row in rows:
-            name, params, held, low, field, quantum, summary = row.split("|")
-            value, required = params.split()
-
-            def fn(
-                values: Values,
-                value: str = value,
-                required: str = required,
-                held: str = held,
-                low: str = low,
-                field: str = field,
-                quantum: str = quantum,
-            ) -> CalcResult:
-                amount = values.positive(value)
-                requirement = values.positive(required)
-                verdict = held if amount >= requirement else low
-                return verdict, {field: v.quantize(amount - requirement, quantum)}
-
-            self._spec(name, params, summary, fn)
-
-    def bps(self, *rows: str) -> None:
-        """Declare basis-point coverage calculators from data rows."""
-        for row in rows:
-            name, params, held, low, summary = row.split("|")
-            coverage, required = (spec.partition(":")[0] for spec in params.split())
-
-            def fn(
-                values: Values,
-                coverage: str = coverage,
-                required: str = required,
-                held: str = held,
-                low: str = low,
-            ) -> CalcResult:
-                covered = values.integer(coverage)
-                requirement = values.integer(required)
-                verdict = held if covered >= requirement else low
-                return verdict, {"margin_bp": covered - requirement}
-
-            self._spec(name, params, summary, fn)
-
-    def per_kgs(self, *rows: str) -> None:
-        """Declare grams-per-kilogram calculators from data rows."""
-        for row in rows:
-            name, params, limit, held, low, summary = row.split("|")
-            grams, body = params.split()
-
-            def fn(
-                values: Values,
-                grams: str = grams,
-                body: str = body,
-                limit: str = limit,
-                held: str = held,
-                low: str = low,
-            ) -> CalcResult:
-                rate = values.positive(grams) / values.positive(body)
-                verdict = held if rate <= Decimal(limit) else low
-                return verdict, {"g_per_kg": v.quantize(rate, "0.01")}
-
-            self._spec(name, params, summary, fn)
+            self._register(name, params, first_line, fn)
 
     @property
     def calcs(self) -> tuple[Calc, ...]:
@@ -256,78 +399,23 @@ def grouped(group: str) -> CalcGroup:
     return CalcGroup(group)
 
 
-def pct(part: Decimal, whole: Decimal) -> Decimal:
-    if whole == 0:
-        raise unusable("division_by_zero", "denominator must not be zero")
-    return v.quantize(part * 100 / whole)
+# The four group binders live here once; family modules import the
+# binder for their group instead of spelling the binding per module.
+production = grouped("production")
+quality = grouped("quality")
+finance = grouped("finance")
+planning = grouped("planning")
 
 
-def ratio(part: Decimal, whole: Decimal, places: str = "0.0001") -> Decimal:
-    if whole == 0:
-        raise unusable("division_by_zero", "denominator must not be zero")
-    return v.quantize(part / whole, places)
+def model_rows(group: str, *rows: str) -> tuple[Calc, ...]:
+    """Register one family's declared model rows under its group.
 
-
-def paired_lengths(
-    left: list[Decimal] | list[int], right: list[Decimal] | list[int], names: str
-) -> int:
-    """Refuse paired lists of different lengths; return the common length."""
-    if len(left) != len(right):
-        raise unusable(
-            "length_mismatch",
-            f"{names} must have the same number of entries ({len(left)} != {len(right)})",
-        )
-    return len(left)
-
-
-def ceil(value: Decimal) -> int:
-    """Smallest whole unit at or above ``value`` (pieces, cents, people)."""
-    return int(value.to_integral_value(rounding=ROUND_CEILING))
-
-
-def floor(value: Decimal) -> int:
-    """Largest whole unit at or below ``value``."""
-    return int(value.to_integral_value(rounding=ROUND_FLOOR))
-
-
-# Cotton-count conversion and inch/metre density factors, stated once
-# for every yarn and fabric-construction calculator.
-TEX_PER_NE = Decimal("590.54")
-# Specific heat of water and latent heat of steam: heating one litre
-# by one degree takes 4.186 kJ; condensing one kilogram of steam
-# releases about 2.257 MJ at atmospheric pressure.
-WATER_KJ_PER_LITRE_DEGREE = Decimal("4.186")
-STEAM_MJ_PER_KG = Decimal("2.257")
-KJ_PER_KWH = Decimal(3600)
-PER_METRE = Decimal("39.3701")
-PI = Decimal("3.141592653589793")
-
-
-def bath_litres(fabric_kg: Decimal, liquor_ratio: Decimal) -> Decimal:
-    """Bath volume for a fabric weight at a stated liquor ratio."""
-    return fabric_kg * liquor_ratio
-
-
-def tex_from_ne(ne: Decimal) -> Decimal:
-    """Direct count (grams per kilometre) for an English cotton count."""
-    return TEX_PER_NE / ne
-
-
-def poisson_acceptance(sample_size: int, accept_no: int, defect_rate: Decimal) -> Decimal:
-    """Poisson probability of accepting a lot at a true defect rate.
-
-    One home for the approximation the AQL, rectifying and switching
-    arithmetic share; ``defect_rate`` is a fraction, not a percent.
+    A pure model family states only its rows; the registrar binding
+    lives here once instead of being spelled in every family module.
     """
-    lam = Decimal(sample_size) * defect_rate
-    if lam == 0:
-        return Decimal(1)
-    term = (-lam).exp()
-    prob = term
-    for k in range(1, accept_no + 1):
-        term = term * lam / k
-        prob += term
-    return prob
+    registrar = CalcGroup(group)
+    registrar.models(*rows)
+    return registrar.calcs
 
 
 def _convert(param: Param, raw: object) -> Decimal | int | str:
@@ -343,7 +431,7 @@ def _convert(param: Param, raw: object) -> Decimal | int | str:
         return v.money_range(raw, param.name, allow_zero=True)
     if param.kind == "text":
         return v.require_text(raw, param.name, max_len=100)
-    raise unusable("bad_param_kind", f"unknown parameter kind {param.kind!r}")
+    fail("bad_param_kind", f"unknown parameter kind {param.kind!r}")
 
 
 def registry() -> dict[str, Calc]:
@@ -355,7 +443,7 @@ def registry() -> dict[str, Calc]:
     calcs = PRODUCTION_CALCS + QUALITY_CALCS + FINANCE_CALCS + PLANNING_CALCS
     by_name = {calc.name: calc for calc in calcs}
     if len(by_name) != len(calcs):
-        raise unusable("duplicate_calc", "calculator registry has duplicate names")
+        fail("duplicate_calc", "calculator registry has duplicate names")
     return by_name
 
 
@@ -383,7 +471,7 @@ def calc_payload(result: CalcResult, name: str = "calculator") -> dict[str, obje
     if isinstance(result, tuple):
         verdict, fields = result
         if not verdict:
-            raise unusable("empty_verdict", f"{name} returned an empty verdict", calc=name)
+            fail("empty_verdict", f"{name} returned an empty verdict", calc=name)
         return {**fields, "verdict": verdict}
     return result
 
@@ -391,13 +479,11 @@ def calc_payload(result: CalcResult, name: str = "calculator") -> dict[str, obje
 def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
     calc = registry().get(name)
     if calc is None:
-        raise unusable("unknown_calc", f"unknown calculator {name!r}", calc=name)
+        fail("unknown_calc", f"unknown calculator {name!r}", calc=name)
     declared = {param.name for param in calc.params}
     unknown = sorted(set(raw) - declared)
     if unknown:
-        raise unusable(
-            "unknown_param", f"{name} has no parameter(s): {', '.join(unknown)}", calc=name
-        )
+        fail("unknown_param", f"{name} has no parameter(s): {', '.join(unknown)}", calc=name)
     values = Values()
     for param in calc.params:
         if param.name in raw and raw[param.name] not in (None, ""):
@@ -405,5 +491,5 @@ def run_calc(name: str, raw: dict[str, object]) -> dict[str, object]:
         elif param.default:
             values[param.name] = _convert(param, param.default)
         elif param.required:
-            raise unusable("blank_field", f"{param.name} is required for {name}", field=param.name)
+            fail("blank_field", f"{param.name} is required for {name}", field=param.name)
     return {"calc": name, "group": calc.group, **calc_payload(calc.fn(values), name)}

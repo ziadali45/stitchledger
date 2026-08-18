@@ -11,17 +11,18 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
-from stitchledger.errors import bad_transition, refused
-from stitchledger.records import get_record
+from stitchledger.errors import bad_transition, refuse
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload, wrap_board_result
-from stitchledger.specs import entity
+from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal, row_int
 
 
 def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
     """Fabric demand of one lay against fabric committed to its order."""
-    plan = get_record(session, entity("cut-plan"), cut_plan_id)
+    plan = fetch_record(session, "cut-plan", cut_plan_id)
     po_id = row_int(plan, "po_id")
     marker = row_decimal(plan, "marker_length_m")
     plies = row_int(plan, "plies")
@@ -67,8 +68,7 @@ def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
 def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
     check = wrap_board_result(lay_check(session, cut_plan_id))
     if check["verdict"] != "covered":
-        raise refused(
-            "lay_fabric_short",
+        refuse("lay_fabric_short",
             f"lay needs {check['fabric_demand_m']} m but only {check['committed_m']} m "
             "is reserved or issued to the order",
             shortfall_m=check["shortfall_m"],
@@ -78,12 +78,11 @@ def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
 
 def bundle_tickets(session: Session, po_id: int) -> Payload:
     """Deterministic ticket list for every bundle cut for one order."""
-    bundle_tickets_order = get_record(session, entity("purchase-order"), po_id)
+    bundle_tickets_order = fetch_record(session, "purchase-order", po_id)
     bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
-        " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id",
-        (po_id,),
+        " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id", (po_id,),
     )
     tickets = []
     for index, row in enumerate(bundle_tickets_rows, start=1):
@@ -99,8 +98,7 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
                 "status": row["status"],
             }
         )
-    return {
-        "po": bundle_tickets_order["code"],
+    return {"po": bundle_tickets_order["code"],
         "tickets": len(tickets),
         "pieces": sum(row_int(row, "quantity") for row in bundle_tickets_rows),
         "rows": tickets,
@@ -109,18 +107,16 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
 
 def cut_shortage(session: Session, po_id: int) -> BoardResult:
     """Matrix quantity versus planned, bundled and short pieces by size."""
-    cut_shortage_order = get_record(session, entity("purchase-order"), po_id)
+    cut_shortage_order = fetch_record(session, "purchase-order", po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
-        " GROUP BY colour, size ORDER BY colour, size",
-        (po_id,),
+        " GROUP BY colour, size ORDER BY colour, size", (po_id,),
     )
     bundled = session.fetchall(
         "SELECT b.colour, b.size, SUM(b.quantity) AS qty,"
         " SUM(CASE WHEN b.status = 'short' THEN b.quantity ELSE 0 END) AS short_qty"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
-        " WHERE c.po_id = ? GROUP BY b.colour, b.size",
-        (po_id,),
+        " WHERE c.po_id = ? GROUP BY b.colour, b.size", (po_id,),
     )
     by_key = {(str(r["colour"]), str(r["size"])): r for r in bundled}
     cut_shortage_rows: list[Payload] = []
@@ -145,8 +141,9 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
             }
         )
     planned = session.scalar_int(
-        "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans"
-        " WHERE po_id = ? AND status != 'cancelled'",
+        declared_sql(
+            "SELECT COALESCE(SUM(planned_qty), 0) AS n FROM cut_plans", rt.OPEN_PO_LINES_WHERE
+        ),
         (po_id,),
     )
     return ("complete" if total_short == 0 else "short"), {
@@ -161,21 +158,16 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
 def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     """Start cutting only when reserved/issued fabric covers the lay."""
     with session.transaction():
-        plan = get_record(session, entity("cut-plan"), key)
+        plan = fetch_record(session, "cut-plan", key)
         if plan["status"] != "planned":
-            raise bad_transition(
-                f"cut-plan cannot move {plan['status']} -> cutting",
+            raise bad_transition(f"cut-plan cannot move {plan['status']} -> cutting",
                 **{"from": str(plan["status"]), "to": "cutting"},
             )
         check = require_lay_covered(session, row_int(plan, "id"))
-        session.update(
-            "cut_plans",
-            row_int(plan, "id"),
-            {"status": "cutting"},
-            action="cut-plan.start",
-            expect={"status": "planned"},
+        session.transition("cut_plans", row_int(plan, "id"), "cutting",
+            action="cut-plan.start", expect_status="planned",
         )
-        result = get_record(session, entity("cut-plan"), row_int(plan, "id"))
+        result = fetch_record(session, "cut-plan", row_int(plan, "id"))
         result["fabric_demand_m"] = check["fabric_demand_m"]
         result["committed_m"] = check["committed_m"]
         return result

@@ -8,25 +8,24 @@ and delay are stated from records, not recollection.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger import report_types as rt
+from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "line-output-by-week | Produced and defect pieces by line and ISO week | SELECT "
     "sl.code AS line, strftime('%Y-%W', pe.entry_date) AS week, "
-    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "SUM(pe.operators_present) AS operator_hours "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
-    "GROUP BY sl.code, week ORDER BY week DESC, produced DESC",
+    + rt.PRODUCED_DEFECTS_SUM + "SUM(pe.operators_present) AS operator_hours "
+    + PRODUCTION_LINE_FROM + "GROUP BY sl.code, week ORDER BY week DESC, produced DESC",
     "line-defect-rate | Defect rate per hundred produced by sewing line | SELECT "
     "sl.code AS line, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    "CASE WHEN SUM(pe.produced) > 0 THEN SUM(pe.defects) * 10000 / SUM(pe.produced) "
-    "ELSE 0 END AS defect_rate_bp "
-    "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
+    + rt.bp("SUM(pe.defects)", "SUM(pe.produced)", "defect_rate_bp", zero=True)
+    + PRODUCTION_LINE_FROM +
     "GROUP BY sl.code ORDER BY defect_rate_bp DESC, line",
     "bundle-stage-ageing | Open bundles by stage with oldest age in days | SELECT "
     "stage, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
-    "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
-    "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY oldest_days DESC, stage",
+    + rt.OLDEST_CREATED_DAYS + "FROM bundles WHERE status = 'open' "
+    "GROUP BY stage ORDER BY oldest_days DESC, stage",
     "cutplan-marker-efficiency | Marker efficiency and planned quantity by order | SELECT "
     "po.code AS po, COUNT(cp.id) AS cut_plans, SUM(cp.planned_qty) AS planned_qty, "
     "MIN(cp.efficiency_bp) AS worst_efficiency_bp, MAX(cp.efficiency_bp) AS best_efficiency_bp "
@@ -34,8 +33,8 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code ORDER BY worst_efficiency_bp, po",
     "finishing-throughput-by-process | Finishing quantity and defects by process | SELECT "
     "process, COUNT(*) AS entries, SUM(quantity) AS quantity, SUM(defects) AS defects, "
-    "CASE WHEN SUM(quantity) > 0 THEN SUM(defects) * 10000 / SUM(quantity) ELSE 0 END "
-    "AS defect_rate_bp FROM finishing_entries "
+    + rt.bp("SUM(defects)", "SUM(quantity)", "defect_rate_bp", zero=True)
+    + "FROM finishing_entries "
     "GROUP BY process ORDER BY quantity DESC, process",
     "carton-fill-by-order | Packed cartons and pieces by order and status | SELECT "
     "po.code AS po, c.status, COUNT(*) AS cartons, SUM(c.quantity) AS pieces "
@@ -48,28 +47,27 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "JOIN purchase_orders po ON po.id = s.po_id JOIN buyers b ON b.id = po.buyer_id "
     "WHERE s.status IN ('shipped', 'delivered') "
     "GROUP BY b.code ORDER BY on_time, buyer",
-    "buyer-lead-time-profile | Average order-to-ship lead days by buyer | SELECT "
-    "b.code AS buyer, COUNT(po.id) AS orders, "
-    "CAST(AVG(julianday(po.ship_date) - julianday(po.order_date)) AS INTEGER) AS avg_lead_days, "
-    "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) AS INTEGER)) AS shortest_days "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
+    "buyer-lead-time-profile | Average "
+    "order-to-ship lead days by buyer | SELECT " + rt.BUYER_ORDER_COUNT +
+    "dec_avg(julianday(po.ship_date) - julianday(po.order_date)) AS avg_lead_days, "
+    "MIN(CAST(julianday(po.ship_date) - julianday(po.order_date) "
+    "AS INTEGER)) AS shortest_days " + ORDER_BUYER_FROM +
     "GROUP BY b.code ORDER BY avg_lead_days DESC, buyer",
     "buyer-order-mix | Order count, pieces and value by buyer and status | SELECT "
     "b.code AS buyer, po.status, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
+    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + ORDER_BUYER_FROM +
     "GROUP BY b.code, po.status ORDER BY value_cents DESC, buyer",
-    "style-order-value-rank | Styles ranked by open order value | SELECT "
+    "style-order-value-rank | Styles ranked by open order value | SELECT b.currency, "
     "st.code AS style, st.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-    "FROM styles st JOIN purchase_orders po ON po.style_id = st.id "
+    "FROM styles st JOIN purchase_orders po ON po.style_id = st.id JOIN buyers b ON "
+    "b.id=po.buyer_id "
     "WHERE po.status IN ('confirmed', 'in_production') "
-    "GROUP BY st.code, st.category ORDER BY value_cents DESC, style",
+    "GROUP BY b.currency, st.code, st.category ORDER BY value_cents DESC, style",
     "invoice-collection-by-buyer | Invoiced, paid and outstanding by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, SUM(i.amount_cents) AS invoiced_cents, "
     "SUM(i.paid_cents) AS paid_cents, SUM(i.amount_cents - i.paid_cents) AS outstanding_cents "
-    "FROM invoices i JOIN buyers b ON b.id = i.buyer_id "
-    "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
+    + rt.INVOICE_BUYER_FROM + "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
     "penalty-exposure-by-order | Accrued late-delivery penalty by order | SELECT "
     "po.code AS po, COUNT(pa.id) AS weeks, MAX(pa.days_late) AS worst_days_late, "
     "SUM(pa.amount_cents) AS accrued_cents FROM penalty_accruals pa "
@@ -89,19 +87,17 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "MIN(rate_cents_per_cbm) AS cheapest_cents, MAX(rate_cents_per_cbm) AS dearest_cents "
     "FROM freight_quotes WHERE status = 'active' "
     "GROUP BY origin, destination, method ORDER BY dearest_cents DESC, origin",
-    "wash-outcome-by-recipe | Wash batches and shrinkage outcome by recipe | SELECT "
+    declared_sql("wash-outcome-by-recipe | Wash batches and shrinkage outcome by recipe | SELECT "
     "wr.code AS recipe, wr.process, COUNT(wb.id) AS batches, SUM(wb.quantity) AS garments, "
-    "AVG(wb.shrinkage_bp) AS avg_shrinkage_bp FROM wash_batches wb "
-    "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
-    "GROUP BY wr.code, wr.process ORDER BY batches DESC, recipe",
+    "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
+    "GROUP BY wr.code, wr.process ORDER BY batches DESC, recipe"),
     "label-issue-by-kind | Label batches issued and voided by kind | SELECT "
     "kind, status, COUNT(*) AS batches, SUM(label_count) AS labels "
     "FROM label_batches GROUP BY kind, status ORDER BY kind, status",
-    "maintenance-downtime-by-machine | Downtime minutes and job cost by machine | SELECT "
-    "m.code AS machine, m.kind, COUNT(mj.id) AS jobs, "
+    "maintenance-downtime-by-machine | Downtime "
+    "minutes and job cost by machine | SELECT " + rt.MACHINE_JOB_COUNT +
     "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents "
-    "FROM machines m JOIN maintenance_jobs mj ON mj.machine_id = m.id "
-    "GROUP BY m.code, m.kind ORDER BY downtime_minutes DESC, machine",
+    + rt.MACHINE_JOB_FROM + "GROUP BY m.code, m.kind ORDER BY downtime_minutes DESC, machine",
     "energy-cost-by-meter | Meter consumption cost by utility kind | SELECT "
     "um.kind, um.unit, COUNT(mr.id) AS readings, SUM(mr.cost_cents) AS cost_cents, "
     "MAX(mr.reading_date) AS last_reading FROM utility_meters um "

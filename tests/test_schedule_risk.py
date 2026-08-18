@@ -4,18 +4,16 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from tests.conftest import Cli, accept_final, pack, produce
+from tests.conftest import Cli, only_row, produce
 
 
 def tna_task(
     factory: Cli,
     name: str,
     owner: str,
-    planned: str,
-    *,
+    planned: str, *,
     status: str = "pending",
-    done_date: str | None = None,
-) -> None:
+    done_date: str | None = None) -> None:
     created = factory.tna_task(name=name, owner=owner, planned_date=planned)
     key = str(created["id"])
     if done_date is not None:
@@ -82,15 +80,15 @@ def test_amendment_queue_fresh_approved_and_stale(factory: Cli) -> None:
     empty = factory.ok("schedule amendment-queue", as_of="2026-03-31")
     assert empty["verdict"] == "no_open_amendments"
     assert empty["rows"] == []
-    factory.order_amendment(code="AMD-Q", kind="quantity", new_quantity=1200)
-    factory.order_amendment(code="AMD-P", kind="price", new_price_cents="6.50")
+    factory.order_amendment("AMD-Q", new_quantity=1200)
+    factory.order_amendment("AMD-P", kind="price", new_price_cents="6.50")
     probe = factory.ok("schedule amendment-queue", as_of="2026-03-31", stale_days=365)
     created_day = probe["rows"][0]["created_day"]
     fresh = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert fresh["verdict"] == "amendments_fresh"
     assert fresh["proposed"] == 2
     assert fresh["stale"] == 0
-    factory.order_amendment(code="AMD-S", kind="ship_date", new_ship_date="2026-04-15")
+    factory.order_amendment("AMD-S", kind="ship_date", new_ship_date="2026-04-15")
     factory.ok("order-amendment approve", key="AMD-S")
     approved = factory.ok("schedule amendment-queue", as_of=created_day, stale_days=7)
     assert approved["verdict"] == "approved_unapplied"
@@ -125,13 +123,13 @@ def test_booking_cutoff_states(factory: Cli) -> None:
     empty = factory.ok("schedule booking-cutoffs", as_of="2026-03-31")
     assert empty["verdict"] == "no_active_bookings"
     booking(factory, "BK-MISS", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
-    factory.purchase_order(code="PO-2", quantity=500, ship_date="2026-04-10")
+    factory.purchase_order("PO-2", quantity=500, ship_date="2026-04-10")
     booking(factory, "BK-LATE", "PO-2", "2026-04-05", "2026-04-12", "2026-05-01")
-    factory.purchase_order(code="PO-3", quantity=800, ship_date="2026-04-20")
-    factory.carton(code="CTN-3", po_id="PO-3", quantity=400)
+    factory.purchase_order("PO-3", quantity=800, ship_date="2026-04-20")
+    factory.carton("CTN-3", po_id="PO-3", quantity=400)
     booking(factory, "BK-SOON", "PO-3", "2026-04-02", "2026-04-05", "2026-04-30")
-    factory.purchase_order(code="PO-4", quantity=600, ship_date="2026-05-01")
-    factory.carton(code="CTN-4", po_id="PO-4", quantity=600)
+    factory.purchase_order("PO-4", quantity=600, ship_date="2026-05-01")
+    factory.carton("CTN-4", po_id="PO-4", quantity=600)
     booking(factory, "BK-OK", "PO-4", "2026-04-25", "2026-04-28", "2026-05-20")
     booking_cutoff_payload = factory.negative("schedule booking-cutoffs", as_of="2026-03-31")
     assert booking_cutoff_payload["verdict"] == "cutoff_missed_present"
@@ -160,9 +158,8 @@ def test_booking_cutoff_states(factory: Cli) -> None:
     assert ready["state"] == "booked_ok"
 
 
-def test_booking_cutoff_loaded_past_cutoff_is_ready(factory: Cli) -> None:
-    accept_final(factory)
-    pack(factory, 1000)
+def test_booking_cutoff_loaded_past_cutoff_is_ready(
+    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
     booking(factory, "BK-LOAD", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
     factory.ok("shipment-booking transition", key="BK-LOAD", to="confirmed")
     factory.ok("shipment-booking advance", key="BK-LOAD", to_status="loaded")
@@ -215,10 +212,11 @@ def test_capacity_profile_infeasible_prices_shortfall(factory: Cli) -> None:
     assert payload["first_infeasible_week"] == "2026-03-30"
     assert payload["max_shortfall_minutes"] == "6500.00"
     assert payload["extra_daily_minutes"] == "1300.00"
-    (row,) = payload["rows"]
-    assert row["cumulative_load_pct"] == "208.33"
-    assert row["cumulative_slack_minutes"] == "-6500.00"
-    assert row["state"] == "infeasible"
+    only_row( payload,
+        cumulative_load_pct="208.33",
+        cumulative_slack_minutes="-6500.00",
+        state="infeasible",
+    )
 
 
 def test_capacity_profile_tight_band(factory: Cli) -> None:
@@ -227,10 +225,11 @@ def test_capacity_profile_tight_band(factory: Cli) -> None:
         "schedule capacity-profile", as_of="2026-03-30", horizon_weeks=1, efficiency_bp=2200
     )
     assert payload["verdict"] == "tight_present"
-    (row,) = payload["rows"]
-    assert row["cumulative_capacity_minutes"] == "13200.00"
-    assert row["cumulative_load_pct"] == "94.70"
-    assert row["state"] == "tight"
+    only_row( payload,
+        cumulative_capacity_minutes="13200.00",
+        cumulative_load_pct="94.70",
+        state="tight",
+    )
 
 
 def test_capacity_profile_names_beyond_horizon(factory: Cli) -> None:
@@ -252,8 +251,7 @@ def test_capacity_profile_finished_order_needs_no_capacity(factory: Cli) -> None
 
 
 def test_capacity_profile_refusals(factory: Cli) -> None:
-    factory.refused(
-        "schedule capacity-profile",
+    factory.refused( "schedule capacity-profile",
         as_of="2026-03-30",
         horizon_weeks=0,
         expect=2,

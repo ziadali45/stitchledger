@@ -14,11 +14,12 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from stitchledger import report_types as rt
 from stitchledger import validate as v
-from stitchledger.records import get_record
-from stitchledger.render import BoardResult, Payload
-from stitchledger.specs import entity
-from stitchledger.store import Session, require_row, row_int
+from stitchledger.records import fetch_record
+from stitchledger.render import BoardResult, Payload, verdict_payload
+from stitchledger.sql_fragments import declared_sql
+from stitchledger.store import Session, row_int
 
 SEVERITY_WEIGHT = {"critical": 5, "major": 2, "minor": 1}
 
@@ -27,22 +28,18 @@ def _rate(value: int, name: str) -> int:
     return v.require_range(v.parse_int(value, name), name, 0, 10_000_000)
 
 
-def cost_of_quality(
-    session: Session,
-    *,
+def cost_of_quality(session: Session, *,
     as_of: date,
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
-    inspection_cents_per_lot: int,
-) -> Payload:
+    inspection_cents_per_lot: int) -> Payload:
     """Total quality cost at stated rates, per produced piece."""
     rates = (
         _rate(rework_cents_per_piece, "rework_cents_per_piece"),
         _rate(scrap_cents_per_piece, "scrap_cents_per_piece"),
         _rate(inspection_cents_per_lot, "inspection_cents_per_lot"),
     )
-    row = session.fetchone(
-        "SELECT"
+    row = session.fetch_aggregate( declared_sql("SELECT"
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
         "   WHERE status IN ('open', 'in_progress', 'done')), 0) AS rework_pieces,"
         " COALESCE((SELECT SUM(quantity) FROM rework_orders"
@@ -51,11 +48,10 @@ def cost_of_quality(
         "   AS inspection_lots,"
         " COALESCE((SELECT SUM(amount_cents) FROM penalty_accruals"
         "   WHERE status IN ('accrued', 'invoiced')), 0) AS penalty_cents,"
-        " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,"
-        " COALESCE((SELECT SUM(quantity * unit_price_cents) FROM purchase_orders"
-        "   WHERE status != 'cancelled'), 0) AS revenue_cents"
+        " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,",
+        rt.ORDER_VALUE_SUBQUERY,
+        "   WHERE status != 'cancelled'), 0) AS revenue_cents")
     )
-    row = require_row(row, "aggregate")
     parts = {
         "rework_cents": row_int(row, "rework_pieces") * rates[0],
         "scrap_cents": row_int(row, "scrap_pieces") * rates[1],
@@ -65,22 +61,22 @@ def cost_of_quality(
     cost_of_total = sum(parts.values())
     produced = row_int(row, "produced")
     revenue = row_int(row, "revenue_cents")
-    return {
-        "as_of": as_of.isoformat(),
-        "rework_pieces": row_int(row, "rework_pieces"),
-        "scrap_pieces": row_int(row, "scrap_pieces"),
-        "inspection_lots": row_int(row, "inspection_lots"),
-        "produced_pieces": produced,
+    return verdict_payload(
+        "over_budget" if revenue and cost_of_total * 20 > revenue else "within_budget",
+        as_of=as_of.isoformat(),
+        rework_pieces=row_int(row, "rework_pieces"),
+        scrap_pieces=row_int(row, "scrap_pieces"),
+        inspection_lots=row_int(row, "inspection_lots"),
+        produced_pieces=produced,
         **parts,
-        "total_cents": cost_of_total,
-        "total_usd": v.format_money(cost_of_total),
-        "per_produced_piece_cents": v.quantize(Decimal(cost_of_total) / produced, "0.01")
+        total_cents=cost_of_total,
+        total_usd=v.format_money(cost_of_total),
+        per_produced_piece_cents=v.quantize(Decimal(cost_of_total) / produced, "0.01")
         if produced
         else Decimal(0),
-        "share_of_revenue_pct": v.percent_text(cost_of_total, revenue),
-        "largest_part": max(parts, key=lambda key: parts[key]) if cost_of_total else None,
-        "verdict": "over_budget" if revenue and cost_of_total * 20 > revenue else "within_budget",
-    }
+        share_of_revenue_pct=v.percent_text(cost_of_total, revenue),
+        largest_part=max(parts, key=lambda key: parts[key]) if cost_of_total else None,
+    )
 
 
 def defect_cost(session: Session, *, cost_cents_per_defect: int) -> BoardResult:
@@ -126,9 +122,8 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
     under 1% of quantity 15. Every component is stated so the score
     can be argued with, not just quoted.
     """
-    audit_readiness_order = get_record(session, entity("purchase-order"), po_id)
-    row = session.fetchone(
-        "SELECT"
+    audit_readiness_order = fetch_record(session, "purchase-order", po_id)
+    row = session.fetch_aggregate( "SELECT"
         " (SELECT result FROM inspections WHERE po_id = ?"
         "   AND kind IN ('final', 'pre_shipment') AND status = 'closed'"
         "   ORDER BY inspected_date DESC, id DESC LIMIT 1) AS final_result,"
@@ -148,7 +143,6 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
         "   AS rework_open_pieces",
         (po_id, po_id, po_id, row_int(audit_readiness_order, "style_id"), po_id),
     )
-    row = require_row(row, "aggregate")
     audit_readiness_quantity = row_int(audit_readiness_order, "quantity")
     inline_lots = row_int(row, "inline_lots")
     inline_rate = (
@@ -164,14 +158,12 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
         else 0,
     }
     audit_readiness_score = sum(components.values())
-    return (
-        "ready"
+    return ( "ready"
         if audit_readiness_score >= 85
         else "at_risk"
         if audit_readiness_score >= 55
         else "not_ready"
-    ), {
-        "po_code": audit_readiness_order["code"],
+    ), { "po_code": audit_readiness_order["code"],
         "score": audit_readiness_score,
         "components": components,
         "final_result": row["final_result"] or "none",

@@ -4,19 +4,13 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, report
+from tests.conftest import Cli, machine, report
 
 from stitchledger.engine import run_calc
 
 
-def machine(cli: Cli, code: str = "M-1", installed: str = "2025-12-01") -> None:
-    cli.create("machine", code=code, name=f"Machine {code}", installed_date=installed)
-
-
 def job(cli: Cli, code: str, kind: str, scheduled: str, *, machine_code: str = "M-1") -> None:
-    cli.create(
-        "maintenance-job", code=code, machine_id=machine_code, kind=kind, scheduled_date=scheduled
-    )
+    cli.maintenance_job(code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
 
 
 def complete(cli: Cli, code: str, day: str, downtime: int, cost: str = "25.00") -> dict:
@@ -37,6 +31,8 @@ def test_complete_job_records_downtime_and_cost(factory: Cli) -> None:
     assert done["downtime_minutes"] == 90
     assert done["cost_cents"] == 2500
     assert done["machine_code"] == "M-1"
+    downtime = report(factory, "downtime-by-machine-month")["rows"]
+    assert downtime[0]["downtime_hours"] == "1.50"
     complete_job_refused = factory.refused(
         "maintenance-job complete",
         key="JOB-1",
@@ -68,7 +64,7 @@ def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
     board = factory.negative("machine", "board", "--as-of", "2026-03-20")
     assert board["verdict"] == "maintenance_due"
     assert board["preventive_due"] == ["M-1"]
-    first = board["machines"][0]
+    first = board["rows"][0]
     assert first["breakdowns"] == 2
     assert first["downtime_minutes"] == 180
     assert first["mttr_minutes"] == "90.00"
@@ -80,7 +76,7 @@ def test_machine_board_mtbf_mttr_and_due(factory: Cli) -> None:
     complete(factory, "JOB-3", "2026-03-20", 45, cost="15.00")
     board = factory.ok("machine board", as_of="2026-03-20")
     assert board["verdict"] == "covered"
-    assert board["machines"][0]["last_preventive"] == "2026-03-20"
+    assert board["rows"][0]["last_preventive"] == "2026-03-20"
 
 
 def test_machine_history_and_reports(factory: Cli) -> None:

@@ -13,8 +13,7 @@ import pytest
 from tests.conftest import Cli
 
 
-@pytest.mark.parametrize(
-    ("command", "fields"),
+@pytest.mark.parametrize( ("command", "fields"),
     [
         ("inspection update", {"key": "INS-1", "result": "accept"}),
         ("inspection update", {"key": "INS-1", "accept_no": 99}),
@@ -44,8 +43,7 @@ from tests.conftest import Cli
     ],
 )
 def test_guarded_surface_is_not_offered(
-    factory: Cli, command: str, fields: dict[str, object]
-) -> None:
+    factory: Cli, command: str, fields: dict[str, object]) -> None:
     # The argument/choice does not exist on the generic surface at all:
     # usage error (exit 2), never a silent write.
     guarded_surface_code, _, stderr = factory.text(command, **fields)
@@ -54,7 +52,7 @@ def test_guarded_surface_is_not_offered(
 
 
 def test_domain_paths_still_set_guarded_values(factory: Cli) -> None:
-    factory.inspection(code="INS-1")
+    factory.inspection()
     closed = factory.ok(
         "inspection result",
         key="INS-1",
@@ -64,7 +62,7 @@ def test_domain_paths_still_set_guarded_values(factory: Cli) -> None:
     )
     assert closed["result"] == "accept"
     assert closed["status"] == "closed"
-    factory.invoice("INV-1", amount_cents="100.00", issued_date="2026-04-01", due_date="2026-05-01")
+    factory.invoice(amount_cents="100.00", issued_date="2026-04-01", due_date="2026-05-01")
     paid = factory.ok("invoice pay", key="INV-1", amount="100.00")
     assert paid["status"] == "paid"
     assert paid["paid_cents"] == 10000

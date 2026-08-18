@@ -16,12 +16,20 @@ that takes rolls whose remnant after cutting is smallest first, and
 says so in the payload. Free metres are inspected metres minus held
 or issued reservations, the same basis as roll-end planning, so a
 reserved metre is never planned twice.
+
+Nothing here writes; every figure is derived from the candidate
+rolls and the stated lays. The analysis layer
+(domain_cutting_stock_analysis) states what a plan costs and
+what it leaves; pooled multi-order planning lives in
+domain_cutting_stock_pooled and
+domain_cutting_stock_pooled_simulation.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from fractions import Fraction
 
 from stitchledger.errors import out_of_range
 from stitchledger.render import Payload
@@ -46,8 +54,7 @@ class RollCut:
         return self.remnant_m
 
     def payload(self, effective_lay_m: Decimal) -> Payload:
-        return {
-            "roll": self.code,
+        return {"roll": self.code,
             "shade_lot": self.shade_lot,
             "free_m": str(self.free_m),
             "lays": self.lays,
@@ -83,8 +90,7 @@ class CuttingStockPlan:
 
     @property
     def stranded_m(self) -> Decimal:
-        return sum(
-            (
+        return sum( (
                 cut.remnant_m
                 for cut in self.cuts
                 if Decimal(0) < cut.remnant_m < self.effective_lay_m
@@ -94,14 +100,52 @@ class CuttingStockPlan:
 
     @property
     def reusable_m(self) -> Decimal:
-        return sum(
-            (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.effective_lay_m),
+        return sum( (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.effective_lay_m),
             Decimal(0),
         )
 
-    def objective(self) -> tuple[int, Decimal, int, Decimal, Decimal]:
-        """Lexicographic cost: shortfall, stranded, rolls, -reusable, used."""
-        return (self.shortfall_lays, self.stranded_m, len(self.cuts), -self.reusable_m, self.used_m)
+    @property
+    def opened_m(self) -> Decimal:
+        """Free metres of the rolls the plan opens; unopened rolls excluded."""
+        return sum((cut.free_m for cut in self.cuts), Decimal(0))
+
+    def _boundary(self, min_remnant_m: Decimal) -> Decimal:
+        # A stated minimum remnant replaces the lay length as the
+        # worth-keeping boundary; zero means no threshold was stated
+        # and the lay length itself is the boundary.
+        return min_remnant_m if min_remnant_m > 0 else self.effective_lay_m
+
+    def waste_now_m(self, min_remnant_m: Decimal = Decimal(0)) -> Decimal:
+        """Remnant metres below the worth-keeping boundary: waste now."""
+        boundary = self._boundary(min_remnant_m)
+        return sum(
+            (cut.remnant_m for cut in self.cuts if Decimal(0) < cut.remnant_m < boundary),
+            Decimal(0),
+        )
+
+    def keepable_m(self, min_remnant_m: Decimal = Decimal(0)) -> Decimal:
+        """Remnant metres at or above the worth-keeping boundary."""
+        boundary = self._boundary(min_remnant_m)
+        return sum((cut.remnant_m for cut in self.cuts if cut.remnant_m >= boundary), Decimal(0))
+
+    def objective(
+        self, min_remnant_m: Decimal = Decimal(0)
+    ) -> tuple[int, Decimal, int, Decimal, Decimal]:
+        """Lexicographic cost: shortfall, waste now, rolls, -keepable, used.
+
+        With no threshold waste now is stranded metres and keepable
+        is reusable metres, the original objective. A threshold
+        moves both legs to that boundary, so a remnant too small to
+        stock counts as waste even when a shorter marker could use
+        it, and one worth stocking counts even below a lay length.
+        """
+        return (
+            self.shortfall_lays,
+            self.waste_now_m(min_remnant_m),
+            len(self.cuts),
+            -self.keepable_m(min_remnant_m),
+            self.used_m,
+        )
 
 
 def _cut(
@@ -118,25 +162,64 @@ def _cut(
     )
 
 
-def _max_lays(free_m: Decimal, effective_lay_m: Decimal) -> int:
+def max_lays(free_m: Decimal, effective_lay_m: Decimal) -> int:
     return int(free_m // effective_lay_m)
 
 
+def _remnant_allowed(remnant_m: Decimal, min_remnant_m: Decimal) -> bool:
+    """A cut may exhaust a roll or leave a remnant worth stocking."""
+    return remnant_m == 0 or remnant_m >= min_remnant_m
+
+
+def _allowed_lays(
+    free_m: Decimal, effective_lay_m: Decimal, cap: int, min_remnant_m: Decimal
+) -> int:
+    """Largest lay count up to ``cap`` leaving an allowed remnant.
+
+    Taking fewer lays only grows the remnant, so when the capped
+    count strands a below-threshold remnant the fix is to step back
+    by the exact number of lays that lifts the remnant to the
+    threshold. The step count is a ceiling over exact fractions of
+    the Decimal inputs, never a rounded float or Decimal quotient.
+    Zero always qualifies: not opening the roll leaves no remnant.
+    """
+    lays = min(cap, max_lays(free_m, effective_lay_m))
+    remnant = free_m - effective_lay_m * lays
+    if lays <= 0 or _remnant_allowed(remnant, min_remnant_m):
+        return max(lays, 0)
+    shortfall = Fraction(min_remnant_m - remnant) / Fraction(effective_lay_m)
+    step_back = -(-shortfall.numerator // shortfall.denominator)
+    return max(lays - step_back, 0)
+
+
 def _exact_plan(
-    candidates: list[tuple[str, str, Decimal]], effective_lay_m: Decimal, lays_required: int
+    candidates: list[tuple[str, str, Decimal]],
+    effective_lay_m: Decimal,
+    lays_required: int,
+    min_remnant_m: Decimal = Decimal(0),
 ) -> CuttingStockPlan:
     """Branch over lays per roll; exact within the candidate limit.
 
     Rolls are visited in code order and lay counts from high to low,
     so the first plan reaching an objective is deterministic. A
     branch that cannot beat the incumbent shortfall even by taking
-    every remaining lay is pruned; stranded metres only grow as cuts
-    are added, which prunes branches already worse than incumbent
-    on the first two objective legs.
+    every remaining lay is pruned; waste-now metres only grow as
+    cuts are added, which prunes branches already worse than the
+    incumbent on the first two objective legs. With a minimum
+    remnant, lay counts leaving a below-threshold remnant are not
+    branches at all, so waste now is zero by construction and that
+    prune simply never fires.
+
+    The twenty-roll bound limits rolls, not lays per roll: the
+    assignment space is the product of (lays each roll could take
+    plus one), so a few very long rolls cut into very short lays
+    can still make the exact search slow. The comparison payload
+    states that bound rather than hiding it behind the roll limit.
     """
+    boundary = min_remnant_m if min_remnant_m > 0 else effective_lay_m
     suffix_capacity = [0] * (len(candidates) + 1)
     for index in range(len(candidates) - 1, -1, -1):
-        suffix_capacity[index] = suffix_capacity[index + 1] + _max_lays(
+        suffix_capacity[index] = suffix_capacity[index + 1] + max_lays(
             candidates[index][2], effective_lay_m
         )
     best: CuttingStockPlan | None = None
@@ -152,25 +235,25 @@ def _exact_plan(
                 effective_lay_m=effective_lay_m,
                 method="exact_search",
             )
-            if best is None or plan.objective() < best.objective():
+            if best is None or plan.objective(min_remnant_m) < best.objective(min_remnant_m):
                 best = plan
             return
         if best is not None:
             reachable = lays_done + suffix_capacity[index]
             if max(lays_required - reachable, 0) > best.shortfall_lays:
                 return
-            partial_stranded = sum(
-                (cut.remnant_m for cut in chosen if Decimal(0) < cut.remnant_m < effective_lay_m),
+            partial_waste = sum(
+                (cut.remnant_m for cut in chosen if Decimal(0) < cut.remnant_m < boundary),
                 Decimal(0),
             )
-            if (
-                max(lays_required - reachable, 0) == best.shortfall_lays
-                and partial_stranded > best.stranded_m
-            ):
+            if ( max(lays_required - reachable, 0) == best.shortfall_lays
+                and partial_waste > best.waste_now_m(min_remnant_m) ):
                 return
         code, shade_lot, free_m = candidates[index]
-        most = min(_max_lays(free_m, effective_lay_m), lays_required - lays_done)
+        most = min(max_lays(free_m, effective_lay_m), lays_required - lays_done)
         for lays in range(most, -1, -1):
+            if lays and not _remnant_allowed(free_m - effective_lay_m * lays, min_remnant_m):
+                continue
             if lays:
                 chosen.append(_cut(code, shade_lot, free_m, lays, effective_lay_m))
             search(index + 1, lays_done + lays)
@@ -183,30 +266,38 @@ def _exact_plan(
     return best
 
 
-def _greedy_plan(
-    candidates: list[tuple[str, str, Decimal]], effective_lay_m: Decimal, lays_required: int
+def greedy_plan(
+    candidates: list[tuple[str, str, Decimal]],
+    effective_lay_m: Decimal,
+    lays_required: int,
+    min_remnant_m: Decimal = Decimal(0),
 ) -> CuttingStockPlan:
     """Best-fit greedy for large candidate sets, named as such.
 
-    Rolls are ranked by the remnant a full cut would strand, then by
-    free metres, so near-exact rolls are opened before rolls that
-    would leave a short remnant. The last roll taken contributes
-    only the lays still required.
+    Rolls are ranked by the waste a full allowed cut would leave,
+    then by free metres, so near-exact rolls are opened before
+    rolls that would leave a short remnant. The last roll taken
+    contributes only the lays still required, stepped back further
+    when that partial cut would leave a below-threshold remnant.
+    Greedy never revisits a roll, so its gap against the exact
+    objective is real and, beyond the exact bound, uncertified.
     """
+    boundary = min_remnant_m if min_remnant_m > 0 else effective_lay_m
 
     def rank(candidate: tuple[str, str, Decimal]) -> tuple[Decimal, Decimal, str]:
         code, _shade, free_m = candidate
-        lays = _max_lays(free_m, effective_lay_m)
+        lays = _allowed_lays(free_m, effective_lay_m, max_lays(free_m, effective_lay_m),
+            min_remnant_m)
         remnant = free_m - effective_lay_m * lays
-        stranded = remnant if Decimal(0) < remnant < effective_lay_m else Decimal(0)
-        return (stranded, free_m, code)
+        waste = remnant if Decimal(0) < remnant < boundary else Decimal(0)
+        return (waste, free_m, code)
 
     cuts: list[RollCut] = []
     lays_done = 0
     for code, shade_lot, free_m in sorted(candidates, key=rank):
         if lays_done >= lays_required:
             break
-        lays = min(_max_lays(free_m, effective_lay_m), lays_required - lays_done)
+        lays = _allowed_lays(free_m, effective_lay_m, lays_required - lays_done, min_remnant_m)
         if lays <= 0:
             continue
         cuts.append(_cut(code, shade_lot, free_m, lays, effective_lay_m))
@@ -218,6 +309,53 @@ def _greedy_plan(
         effective_lay_m=effective_lay_m,
         method="best_fit_greedy",
     )
+
+
+def validate_cutting_inputs(
+    lay_length_m: Decimal,
+    lays_required: int,
+    end_loss_m: Decimal,
+    min_remnant_m: Decimal = Decimal(0),
+) -> None:
+    """Typed refusals before any comparison a NaN would poison."""
+    for field, value in (
+        ("lay_length_m", lay_length_m),
+        ("end_loss_m", end_loss_m),
+        ("min_remnant_m", min_remnant_m),
+    ):
+        if not value.is_finite():
+            raise out_of_range(f"{field} must be finite", field=field)
+    if lay_length_m <= 0:
+        raise out_of_range("lay_length_m must be positive", field="lay_length_m")
+    if lays_required <= 0:
+        raise out_of_range("lays_required must be positive", field="lays_required")
+    if end_loss_m < 0:
+        raise out_of_range("end_loss_m must not be negative", field="end_loss_m")
+    if min_remnant_m < 0:
+        raise out_of_range("min_remnant_m must not be negative", field="min_remnant_m")
+
+
+def usable_rolls(
+    candidates: list[tuple[str, str, Decimal]], effective_lay_m: Decimal
+) -> list[tuple[str, str, Decimal]]:
+    for code, _shade, free_m in candidates:
+        if not free_m.is_finite():
+            raise out_of_range(f"free metres for roll {code} must be finite", field="candidates")
+    return sorted(
+        (candidate for candidate in candidates if candidate[2] >= effective_lay_m),
+        key=lambda candidate: candidate[0],
+    )
+
+
+def solve_cutting_stock(
+    usable: list[tuple[str, str, Decimal]],
+    effective_lay_m: Decimal,
+    lays_required: int,
+    min_remnant_m: Decimal = Decimal(0),
+) -> CuttingStockPlan:
+    if len(usable) <= EXACT_ROLL_LIMIT:
+        return _exact_plan(usable, effective_lay_m, lays_required, min_remnant_m)
+    return greedy_plan(usable, effective_lay_m, lays_required, min_remnant_m)
 
 
 def plan_cutting_stock(
@@ -234,17 +372,6 @@ def plan_cutting_stock(
     Rolls too short for one effective lay are not candidates and
     never appear in the plan.
     """
-    if lay_length_m <= 0:
-        raise out_of_range("lay_length_m must be positive", field="lay_length_m")
-    if lays_required <= 0:
-        raise out_of_range("lays_required must be positive", field="lays_required")
-    if end_loss_m < 0:
-        raise out_of_range("end_loss_m must not be negative", field="end_loss_m")
+    validate_cutting_inputs(lay_length_m, lays_required, end_loss_m)
     effective = lay_length_m + end_loss_m
-    usable = sorted(
-        (candidate for candidate in candidates if candidate[2] >= effective),
-        key=lambda candidate: candidate[0],
-    )
-    if len(usable) <= EXACT_ROLL_LIMIT:
-        return _exact_plan(usable, effective, lays_required)
-    return _greedy_plan(usable, effective, lays_required)
+    return solve_cutting_stock(usable_rolls(candidates, effective), effective, lays_required)

@@ -43,7 +43,7 @@ def test_lay_check_efficiency_bands(factory: Cli) -> None:
 
 def test_bundle_tickets_deterministic(factory: Cli) -> None:
     make_bundle(factory, "BND-2", 250)
-    factory.bundle(code="BND-1", size="S", quantity=250)
+    factory.bundle(size="S", quantity=250)
     bundle_tickets_result = factory.ok("purchase-order bundle-tickets", key="PO-1")
     assert bundle_tickets_result["tickets"] == 2
     assert bundle_tickets_result["pieces"] == 500
@@ -63,15 +63,15 @@ def test_cut_shortage_by_size(factory: Cli) -> None:
     assert gaps == {"S": 250, "M": 500, "L": 250}
     make_bundle(factory, "BND-S", 250)
     factory.ok("bundle update", key="BND-S", size="S")
-    factory.bundle(code="BND-M", quantity=500)
-    factory.bundle(code="BND-L", size="L", quantity=200)
+    factory.bundle("BND-M", quantity=500)
+    factory.bundle("BND-L", size="L", quantity=200)
     cut_shortage_payload = factory.negative("purchase-order cut-shortage", key="PO-1")
     assert cut_shortage_payload["planned"] == 1000
     assert cut_shortage_payload["total_gap"] == 50
     rows = {row["size"]: row for row in cut_shortage_payload["rows"]}
     assert rows["S"]["verdict"] == "complete"
     assert rows["L"]["gap"] == 50
-    factory.bundle(code="BND-L2", size="L", quantity=50)
+    factory.bundle("BND-L2", size="L", quantity=50)
     complete = factory.ok("purchase-order cut-shortage", key="PO-1")
     assert complete["verdict"] == "complete"
     assert complete["total_gap"] == 0

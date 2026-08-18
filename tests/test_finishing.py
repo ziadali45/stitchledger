@@ -8,7 +8,7 @@ from tests.conftest import Cli, accept_final, finish, pack
 def test_finishing_progress_by_process(factory: Cli) -> None:
     finish(factory, "FIN-1", "wash", 1000, defects=12)
     finish(factory, "FIN-2", "iron", 600)
-    factory.finishing_entry(code="FIN-3", process="iron", quantity=400, entry_date="2026-03-26")
+    factory.finishing_entry("FIN-3", process="iron", quantity=400, entry_date="2026-03-26")
     progress = factory.ok("purchase-order finishing-progress", key="PO-1")
     rows = {row["process"]: row for row in progress["rows"]}
     assert rows["wash"]["verdict"] == "complete"
@@ -46,9 +46,9 @@ def test_carton_ratio_plan(factory: Cli) -> None:
 
 def ship_with_cartons(factory: Cli) -> None:
     pack(factory, 600)
-    factory.carton(code="CTN-2", size_mix="M", quantity=400)
+    factory.carton("CTN-2", size_mix="M", quantity=400)
     accept_final(factory)
-    factory.shipment(code="SHP-1")
+    factory.shipment()
 
 
 def test_link_cartons_packing_list(factory: Cli) -> None:
@@ -72,8 +72,8 @@ def test_link_cartons_packing_list(factory: Cli) -> None:
 
 def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
     ship_with_cartons(factory)
-    factory.purchase_order(code="PO-2", quantity=10, ship_date="2026-05-01")
-    factory.carton(code="CTN-9", po_id="PO-2", size_mix="M", quantity=10)
+    factory.purchase_order("PO-2", quantity=10, ship_date="2026-05-01")
+    factory.carton("CTN-9", po_id="PO-2", size_mix="M", quantity=10)
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-9"
     )
@@ -91,11 +91,27 @@ def test_link_cartons_refusals_are_atomic(factory: Cli) -> None:
 
 def test_link_cartons_cannot_exceed_shipment(factory: Cli) -> None:
     pack(factory, 600)
-    factory.carton(code="CTN-2", size_mix="M", quantity=500)
+    factory.carton("CTN-2", size_mix="M", quantity=500)
     accept_final(factory)
-    factory.shipment(code="SHP-1")
+    factory.shipment()
     link_cartons_refused = factory.refused(
         "shipment link-cartons", key="SHP-1", carton_codes="CTN-1,CTN-2"
     )
     assert link_cartons_refused["error"] == "cartons_exceed_shipment"
+    assert factory.ok("carton show", key="CTN-2")["status"] == "packed"
+
+
+def test_shipment_carton_link_is_domain_owned(factory: Cli) -> None:
+    ship_with_cartons(factory)
+    # Generic create/update cannot link or repoint cartons: the link
+    # command owns same-order, packed, quantity and shipped rules.
+    code, _payload, _stderr = factory.run(
+        "shipment-carton create", shipment_id="SHP-1", carton_id="CTN-1"
+    )
+    assert code == 2
+    factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+    for field, value in (("shipment_id", "SHP-1"), ("carton_id", "CTN-2")):
+        code, _payload, _stderr = factory.run("shipment-carton update", key=1, **{field: value})
+        assert code == 2
+    assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
     assert factory.ok("carton show", key="CTN-2")["status"] == "packed"

@@ -8,396 +8,159 @@ design carries numbers beside SMV.
 
 from __future__ import annotations
 
-from decimal import Decimal
+from stitchledger.engine import model_rows
 
-from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
-from stitchledger.errors import out_of_range
-
-C = grouped("quality")
-
-
-@C("repetitions_per_minute:i shift_minutes:i")
-def repetition_load_per_shift(values: Values) -> CalcResult:
-    """Repetitions per shift at a stated per-minute rate.
-
-    Rate times shift minutes states total repetition exposure;
-    against ten thousand, job rotation stops being a poster
-    and becomes a schedule requirement.
-    """
-    rate = values.positive_int("repetitions_per_minute")
-    shift_minutes = values.positive_int("shift_minutes")
-    total = rate * shift_minutes
-    return "repetition_high" if total > 10000 else "repetition_held", {
-        "repetitions_per_shift": total,
-        "repetitions_per_hour": rate * 60,
-        "shift_minutes": shift_minutes,
-    }
-
-
-@C("reach_cm comfortable_reach_cm")
-def reach_envelope_share(values: Values) -> CalcResult:
-    """Work reach as share of comfortable reach envelope.
-
-    Required over comfortable reach states stretch load;
-    beyond the envelope, every cycle borrows from shoulders,
-    which the verdict names before injury reports do.
-    """
-    reach = values.positive("reach_cm")
-    comfortable = values.positive("comfortable_reach_cm")
-    share = reach / comfortable
-    return "reach_stretched" if share > 1 else "reach_held", {
-        "reach_share_pct": v.quantize(share * 100),
-        "excess_cm": v.quantize(max(reach - comfortable, Decimal(0))),
-        "comfortable_reach_cm": v.quantize(comfortable),
-    }
-
-
-@C("lux_level target_lux")
-def lighting_adequacy_ratio(values: Values) -> CalcResult:
-    """Workstation lighting against a stated lux target.
-
-    Measured over target lux states visual-task adequacy;
-    inspection under dim light manufactures escapes, so the
-    ratio belongs beside defect data.
-    """
-    lux = values.positive("lux_level")
-    target = values.positive("target_lux")
-    share = lux / target
-    return "lighting_dim" if share < Decimal("0.8") else "lighting_held", {
-        "adequacy_pct": v.quantize(share * 100),
-        "shortfall_lux": v.quantize(max(target - lux, Decimal(0))),
-        "lux_level": v.quantize(lux),
-    }
-
-
-@C("break_minutes:i shift_minutes:i")
-def rest_break_ratio(values: Values) -> CalcResult:
-    """Rest-break share of shift minutes against a floor.
-
-    Break over shift minutes states recovery provision; below
-    a tenth, fatigue curves in hourly output have a cause
-    that supervision cannot shout away.
-    """
-    break_minutes = values.positive_int("break_minutes")
-    shift_minutes = values.positive_int("shift_minutes")
-    if break_minutes > shift_minutes:
-        raise out_of_range("break_minutes cannot exceed shift_minutes", field="break_minutes")
-    share = Decimal(break_minutes) / shift_minutes
-    return "breaks_thin" if share < Decimal("0.1") else "breaks_held", {
-        "break_share_pct": v.quantize(share * 100),
-        "work_minutes": shift_minutes - break_minutes,
-        "break_minutes": break_minutes,
-    }
-
-
-@C("seated_hours shift_hours")
-def seated_posture_share(values: Values) -> CalcResult:
-    """Seated share of shift hours for posture rotation planning.
-
-    Seated over shift hours states static-posture load; near
-    a full shift seated, standing rotation or sit-stand
-    benches are the intervention, not exhortation.
-    """
-    seated = values.positive("seated_hours")
-    shift = values.positive("shift_hours")
-    if seated > shift:
-        raise out_of_range("seated_hours cannot exceed shift_hours", field="seated_hours")
-    share = seated / shift
-    return "seated_long" if share > Decimal("0.85") else "seated_held", {
-        "seated_share_pct": v.quantize(share * 100),
-        "standing_hours": v.quantize(shift - seated),
-        "seated_hours": v.quantize(seated),
-    }
-
-
-@C("load_kg lifts_per_hour:i")
-def manual_handling_load(values: Values) -> CalcResult:
-    """Manual handling load per hour from lift weight and rate.
-
-    Kilograms times lifts per hour states cumulative load;
-    against a tonne an hour, trolleys and lift tables stop
-    being capital requests and become arithmetic.
-    """
-    load_kg = values.positive("load_kg")
-    lifts = values.positive_int("lifts_per_hour")
-    hourly_kg = load_kg * lifts
-    return "handling_heavy" if hourly_kg > 1000 else "handling_held", {
-        "kg_per_hour": v.quantize(hourly_kg),
-        "tonnes_per_shift": v.quantize(hourly_kg * 8 / 1000),
-        "lifts_per_hour": lifts,
-    }
-
-
-@C("noise_db exposure_hours")
-def noise_dose_share(values: Values) -> CalcResult:
-    """Noise dose share from level and exposure hours, 85 dB base.
-
-    Each 3 dB above 85 halves allowed time; dose share states
-    hearing-conservation need beside the meter reading, not
-    after audiometry finds the damage.
-    """
-    noise_db = values.positive("noise_db")
-    exposure_hours = values.positive("exposure_hours")
-    allowed_hours = Decimal(8) / (Decimal(2) ** ((noise_db - 85) / 3))
-    dose_share = exposure_hours / allowed_hours
-    return "noise_over" if dose_share > 1 else "noise_held", {
-        "dose_pct": v.quantize(dose_share * 100),
-        "allowed_hours": v.quantize(allowed_hours),
-        "exposure_hours": v.quantize(exposure_hours),
-    }
-
-
-@C("temperature_c humidity_bp:bp")
-def heat_stress_index(values: Values) -> CalcResult:
-    """Heat stress index from temperature and humidity share.
-
-    Temperature adjusted by humidity states effective heat
-    load; above thirty, work-rest cycles and water provision
-    are production planning, not welfare extras.
-    """
-    temperature = values.positive("temperature_c")
-    humidity_share = values.bp_frac("humidity_bp")
-    index = temperature + humidity_share * 5
-    return "heat_high" if index > 35 else "heat_held", {
-        "heat_index_c": v.quantize(index),
-        "temperature_c": v.quantize(temperature),
-        "humidity_pct": v.quantize(humidity_share * 100),
-    }
-
-
-@C("bench_height_cm elbow_height_cm")
-def bench_height_fit(values: Values) -> CalcResult:
-    """Bench height fit against operator elbow height.
-
-    Bench minus elbow height states posture offset; beyond
-    five centimetres either way, shoulder or back load is
-    built into every cycle at that station.
-    """
-    bench = values.positive("bench_height_cm")
-    elbow = values.positive("elbow_height_cm")
-    offset = bench - elbow
-    return "bench_misfit" if abs(offset) > 5 else "bench_fitted", {
-        "offset_cm": v.quantize(offset),
-        "bench_height_cm": v.quantize(bench),
-        "elbow_height_cm": v.quantize(elbow),
-    }
-
-
-@C("pedal_cycles_per_minute:i shift_minutes:i")
-def pedal_cycle_load(values: Values) -> CalcResult:
-    """Pedal cycles per shift at a stated per-minute rate.
-
-    Rate times shift minutes states lower-limb repetition;
-    beside hand repetition it completes the workstation load
-    picture SMV alone never shows.
-    """
-    rate = values.positive_int("pedal_cycles_per_minute")
-    shift_minutes = values.positive_int("shift_minutes")
-    total = rate * shift_minutes
-    return "pedal_heavy" if total > 8000 else "pedal_held", {
-        "cycles_per_shift": total,
-        "cycles_per_hour": rate * 60,
-        "shift_minutes": shift_minutes,
-    }
-
-
-@C("eye_distance_cm target_distance_cm")
-def visual_distance_fit(values: Values) -> CalcResult:
-    """Viewing distance fit against a stated target distance.
-
-    Actual over target distance states eye-strain load for
-    inspection tasks; too close for too long is a defect
-    escape cause with a simple physical fix.
-    """
-    distance = values.positive("eye_distance_cm")
-    target = values.positive("target_distance_cm")
-    share = distance / target
-    return "distance_close" if share < Decimal("0.8") else "distance_held", {
-        "distance_share_pct": v.quantize(share * 100),
-        "eye_distance_cm": v.quantize(distance),
-        "target_distance_cm": v.quantize(target),
-    }
-
-
-@C("rotation_stations:i operators:i shift_minutes:i")
-def job_rotation_coverage(values: Values) -> CalcResult:
-    """Job rotation minutes per station for an operator group.
-
-    Shift minutes over rotation stations states exposure per
-    task before rotation; operators beside it shows whether
-    rotation is staffed or merely scheduled.
-    """
-    station_count = values.positive_int("rotation_stations")
-    operator_count = values.positive_int("operators")
-    shift_minutes = values.positive_int("shift_minutes")
-    minutes_each = Decimal(shift_minutes) / station_count
-    return "rotation_thin" if operator_count < station_count else "rotation_held", {
-        "minutes_per_station": v.quantize(minutes_each),
-        "stations": station_count,
-        "operators": operator_count,
-    }
-
-
-@C("limb_circumference_cm garment_circumference_cm")
-def compression_garment_grade(values: Values) -> CalcResult:
-    """Compression from garment circumference below the limb measurement."""
-    limb = values.positive("limb_circumference_cm")
-    garment = values.positive("garment_circumference_cm")
-    reduction = pct(limb - garment, limb)
-    return "compression_firm" if reduction >= 20 else "compression_light", {
-        "reduction_pct": reduction,
-        "negative_ease_cm": v.quantize(limb - garment, "0.1"),
-    }
-
-
-@C("pressure_mmhg required_mmhg")
-def compression_pressure_margin(values: Values) -> CalcResult:
-    """Measured interface pressure against the prescribed grade."""
-    pressure = values.decimal("pressure_mmhg")
-    required = values.positive("required_mmhg")
-    return "pressure_held" if pressure >= required else "pressure_low", {
-        "margin_mmhg": v.quantize(pressure - required, "0.1")
-    }
-
-
-@C("sweat_rate_ml_hour duration_hours absorbency_ml")
-def sweat_management_capacity(values: Values) -> CalcResult:
-    """Sweat produced over the session against fabric absorbency."""
-    rate = values.positive("sweat_rate_ml_hour")
-    duration = values.positive("duration_hours")
-    absorbency = values.positive("absorbency_ml")
-    produced = rate * duration
-    return "sweat_managed" if absorbency >= produced else "sweat_saturated", {
-        "produced_ml": v.quantize(produced, "0.1"),
-        "headroom_ml": v.quantize(absorbency - produced, "0.1"),
-    }
-
-
-@C("stride_length_m cadence_spm:i")
-def running_gait_pace(values: Values) -> CalcResult:
-    """Running speed from stride length and cadence."""
-    stride = values.positive("stride_length_m")
-    cadence = values.positive_int("cadence_spm")
-    speed = stride * cadence * 60 / 1000
-    return "pace_fast" if speed >= 15 else "pace_steady", {
-        "speed_kmh": v.quantize(speed, "0.01"),
-        "pace_min_per_km": v.quantize(Decimal(60) / speed, "0.01"),
-    }
-
-
-@C("joint_angle_degrees fabric_strain_bp:bp limit_bp:bp")
-def joint_flexion_strain(values: Values) -> CalcResult:
-    """Fabric strain at joint flexion against the comfort limit."""
-    angle = values.decimal("joint_angle_degrees")
-    strain = values.integer("fabric_strain_bp")
-    limit = values.integer("limit_bp")
-    return "flexion_free" if strain <= limit else "flexion_restricted", {
-        "joint_angle_degrees": v.quantize(angle, "0.1"),
-        "strain_margin_bp": limit - strain,
-    }
-
-
-@C("thermal_resistance clo_required")
-def thermal_layering_need(values: Values) -> CalcResult:
-    """Insulation provided against the activity-and-weather requirement."""
-    provided = values.decimal("thermal_resistance")
-    required = values.positive("clo_required")
-    return "thermal_covered" if provided >= required else "thermal_short", {
-        "clo_margin": v.quantize(provided - required, "0.01")
-    }
-
-
-@C("chafe_cycles:i required_cycles:i friction_coefficient")
-def chafe_resistance_cycles(values: Values) -> CalcResult:
-    """Skin-contact abrasion cycles against requirement at the friction level."""
-    cycles = values.positive_int("chafe_cycles")
-    required = values.positive_int("required_cycles")
-    friction = values.decimal("friction_coefficient")
-    return "chafe_held" if cycles >= required else "chafe_risk", {
-        "cycle_margin": cycles - required,
-        "friction_coefficient": v.quantize(friction, "0.001"),
-    }
-
-
-@C("reflective_strip_m visibility_required_m strip_width_cm")
-def night_visibility_strip(values: Values) -> CalcResult:
-    """Reflective strip length against the night-visibility requirement."""
-    strip = values.decimal("reflective_strip_m")
-    required = values.positive("visibility_required_m")
-    width = values.positive("strip_width_cm")
-    return "visible_held" if strip >= required else "visible_short", {
-        "margin_m": v.quantize(strip - required, "0.01"),
-        "reflective_area_cm2": v.quantize(strip * 100 * width, "0.1"),
-    }
-
-
-@C("squat_depth_cm fabric_strain_bp:bp limit_bp:bp")
-def athleisure_squat_strain(values: Values) -> CalcResult:
-    """Legging fabric strain at squat depth against opacity limit."""
-    depth = values.positive("squat_depth_cm")
-    strain = values.integer("fabric_strain_bp")
-    limit = values.integer("limit_bp")
-    return "squat_opaque" if strain <= limit else "squat_sheer", {
-        "squat_depth_cm": v.quantize(depth, "0.1"),
-        "strain_margin_bp": limit - strain,
-    }
-
-
-@C("waistband_height_cm waist_cm")
-def athleisure_waistband_height(values: Values) -> CalcResult:
-    """High-rise waistband height proportion of waist."""
-    band = values.positive("waistband_height_cm")
-    waist = values.positive("waist_cm")
-    return "rise_high" if band >= 10 else "rise_mid", {"band_share_pct": pct(band, waist)}
-
-
-@C("seam_offset_cm chafe_zone_cm")
-def athleisure_seam_placement(values: Values) -> CalcResult:
-    """Seam offset from the chafe zone centre."""
-    offset = values.decimal("seam_offset_cm")
-    zone = values.positive("chafe_zone_cm")
-    return "seam_clear" if offset >= zone else "seam_in_zone", {
-        "margin_cm": v.quantize(offset - zone, "0.1")
-    }
-
-
-@C("mesh_share_bp:bp ventilation_required_bp:bp")
-def athleisure_mesh_ventilation(values: Values) -> CalcResult:
-    """Mesh panel share against the ventilation requirement."""
-    mesh = values.integer("mesh_share_bp")
-    required = values.integer("ventilation_required_bp")
-    return "ventilation_held" if mesh >= required else "ventilation_low", {
-        "margin_bp": mesh - required,
-        "mesh_pct": v.quantize(Decimal(mesh) / 100, "0.01"),
-    }
-
-
-@C("size_range_count:i base_sizes:i")
-def athleisure_size_inclusivity(values: Values) -> CalcResult:
-    """Size range count against the base range for inclusivity."""
-    count = values.positive_int("size_range_count")
-    base = values.positive_int("base_sizes")
-    return "range_inclusive" if count >= base + 4 else "range_standard", {
-        "extra_sizes": count - base
-    }
-
-
-C.margins(
+ERGONOMICS_MODEL_CALCS = model_rows("quality",
     "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|"
-    "phone_fits|phone_protrudes|margin_cm|0.1|"
-    "Side pocket depth against phone length.",
+    "a:positive:pocket_depth_cm,b:positive:phone_length_cm|-|phone_fits phone_protrudes a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Side pocket depth against phone length.",
     "athleisure-hem-grip|hem_grip_cn required_cn|"
-    "hem_stays|hem_rides|margin_cn|0.1|"
+    "a:positive:hem_grip_cn,b:positive:required_cn|-|hem_stays hem_rides a>=b|"
+    "margin_cn=v.quantize(a - b, '0.1')|"
     "Silicone hem grip force against the stay-put requirement.",
-)
-
-
-C.bps(
     "athleisure-compression-level|compression_bp:bp required_bp:bp|"
-    "compression_held|compression_light|"
-    "Compression share against the support requirement."
+    "a:integer+dec:compression_bp,b:integer+dec:required_bp|-|"
+    "compression_held compression_light a>=b|margin_bp=a - b|"
+    "Compression share against the support requirement.",
+    "compression-pressure-margin|pressure_mmhg required_mmhg|"
+    "a:decimal:pressure_mmhg,b:positive:required_mmhg|-|pressure_held pressure_low a>=b|"
+    "margin_mmhg=v.quantize(a - b, '0.1')|"
+    "Measured interface pressure against the prescribed grade.",
+    "thermal-layering-need|thermal_resistance clo_required|"
+    "a:decimal:thermal_resistance,b:positive:clo_required|-|"
+    "thermal_covered thermal_short a>=b|clo_margin=v.quantize(a - b, '0.01')|"
+    "Insulation provided against the activity-and-weather requirement.",
+    "athleisure-waistband-height|waistband_height_cm waist_cm|"
+    "a:positive:waistband_height_cm,b:positive:waist_cm|-|rise_high rise_mid a>=10|"
+    "band_share_pct=pct(a, b)|High-rise waistband height proportion of waist.",
+    "athleisure-seam-placement|seam_offset_cm chafe_zone_cm|"
+    "a:decimal:seam_offset_cm,b:positive:chafe_zone_cm|-|seam_clear seam_in_zone a>=b|"
+    "margin_cm=v.quantize(a - b, '0.1')|Seam offset from the chafe zone centre.",
+    "athleisure-size-inclusivity|size_range_count:i base_sizes:i|"
+    "a:positive_int+dec:size_range_count,b:positive_int+dec:base_sizes|-|"
+    "range_inclusive range_standard a>=b+4|extra_sizes=a - b|"
+    "Size range count against the base range for inclusivity.",
+    "repetition-load-per-shift|repetitions_per_minute:i shift_minutes:i|"
+    "rate:positive_int:repetitions_per_minute,shift_minutes:positive_int:shift_minutes|"
+    "total=rate * shift_minutes|repetition_high repetition_held total > 10000|"
+    "repetitions_per_shift=total;repetitions_per_hour=rate * 60;shift_minutes=shift_minutes|"
+    "Repetitions per shift at a stated per-minute rate.~Rate times shift minutes states total "
+    "repetition exposure, against ten thousand, job rotation stops being a poster and becomes "
+    "a schedule requirement.",
+    "reach-envelope-share|reach_cm comfortable_reach_cm|reach:positive:reach_cm,"
+    "comfortable:positive:comfortable_reach_cm|share=reach / comfortable|reach_stretched "
+    "reach_held share > 1|reach_share_pct=v.quantize(share * 100);"
+    "excess_cm=v.quantize(max(reach - comfortable, Decimal(0)));"
+    "comfortable_reach_cm=v.quantize(comfortable)|Work reach as share of comfortable reach "
+    "envelope.~Required over comfortable reach states stretch load, beyond the envelope, every "
+    "cycle borrows from shoulders, which the verdict names before injury reports do.",
+    "lighting-adequacy-ratio|lux_level target_lux|lux:positive:lux_level,"
+    "target:positive:target_lux|share=lux / target|lighting_dim lighting_held share < "
+    "Decimal('0.8')|adequacy_pct=v.quantize(share * 100);shortfall_lux=v.quantize(max(target - "
+    "lux, Decimal(0)));lux_level=v.quantize(lux)|Workstation lighting against a stated lux "
+    "target.~Measured over target lux states visual-task adequacy, inspection under dim light "
+    "manufactures escapes, so the ratio belongs beside defect data.",
+    "manual-handling-load|load_kg lifts_per_hour:i|load_kg:positive:load_kg,"
+    "lifts:positive_int:lifts_per_hour|hourly_kg=load_kg * lifts|handling_heavy handling_held "
+    "hourly_kg > 1000|kg_per_hour=v.quantize(hourly_kg);tonnes_per_shift=v.quantize(hourly_kg "
+    "* 8 / 1000);lifts_per_hour=lifts|Manual handling load per hour from lift weight and "
+    "rate.~Kilograms times lifts per hour states cumulative load, against a tonne an hour, "
+    "trolleys and lift tables stop being capital requests and become arithmetic.",
+    "noise-dose-share|noise_db exposure_hours|noise_db:positive:noise_db,"
+    "exposure_hours:positive:exposure_hours|allowed_hours=Decimal(8) / Decimal(2) ** "
+    "((noise_db - 85) / 3);dose_share=exposure_hours / allowed_hours|noise_over noise_held "
+    "dose_share > 1|dose_pct=v.quantize(dose_share * 100);"
+    "allowed_hours=v.quantize(allowed_hours);exposure_hours=v.quantize(exposure_hours)|Noise "
+    "dose share from level and exposure hours, 85 dB base.~Each 3 dB above 85 halves allowed "
+    "time, dose share states hearing-conservation need beside the meter reading, not after "
+    "audiometry finds the damage.",
+    "heat-stress-index|temperature_c humidity_bp:bp|temperature:positive:temperature_c,"
+    "humidity_share:bp_frac:humidity_bp|index=temperature + humidity_share * 5|heat_high "
+    "heat_held index > 35|heat_index_c=v.quantize(index);temperature_c=v.quantize(temperature);"
+    "humidity_pct=v.quantize(humidity_share * 100)|Heat stress index from temperature and "
+    "humidity share.~Temperature adjusted by humidity states effective heat load, above thirty,"
+    " work-rest cycles and water provision are production planning, not welfare extras.",
+    "bench-height-fit|bench_height_cm elbow_height_cm|bench:positive:bench_height_cm,"
+    "elbow:positive:elbow_height_cm|offset=bench - elbow|bench_misfit bench_fitted abs(offset) "
+    "> 5|offset_cm=v.quantize(offset);bench_height_cm=v.quantize(bench);"
+    "elbow_height_cm=v.quantize(elbow)|Bench height fit against operator elbow height.~Bench "
+    "minus elbow height states posture offset, beyond five centimetres either way, shoulder or "
+    "back load is built into every cycle at that station.",
+    "pedal-cycle-load|pedal_cycles_per_minute:i shift_minutes:i|"
+    "rate:positive_int:pedal_cycles_per_minute,shift_minutes:positive_int:shift_minutes|"
+    "total=rate * shift_minutes|pedal_heavy pedal_held total > 8000|cycles_per_shift=total;"
+    "cycles_per_hour=rate * 60;shift_minutes=shift_minutes|Pedal cycles per shift at a stated "
+    "per-minute rate.~Rate times shift minutes states lower-limb repetition, beside hand "
+    "repetition it completes the workstation load picture SMV alone never shows.",
+    "visual-distance-fit|eye_distance_cm target_distance_cm|distance:positive:eye_distance_cm,"
+    "target:positive:target_distance_cm|share=distance / target|distance_close distance_held "
+    "share < Decimal('0.8')|distance_share_pct=v.quantize(share * 100);"
+    "eye_distance_cm=v.quantize(distance);target_distance_cm=v.quantize(target)|Viewing "
+    "distance fit against a stated target distance.~Actual over target distance states "
+    "eye-strain load for inspection tasks, too close for too long is a defect escape cause "
+    "with a simple physical fix.",
+    "job-rotation-coverage|rotation_stations:i operators:i shift_minutes:i|"
+    "station_count:positive_int:rotation_stations,operator_count:positive_int:operators,"
+    "shift_minutes:positive_int:shift_minutes|minutes_each=Decimal(shift_minutes) / "
+    "station_count|rotation_thin rotation_held operator_count < station_count|"
+    "minutes_per_station=v.quantize(minutes_each);stations=station_count;"
+    "operators=operator_count|Job rotation minutes per station for an operator group.~Shift "
+    "minutes over rotation stations states exposure per task before rotation, operators beside "
+    "it shows whether rotation is staffed or merely scheduled.",
+    "compression-garment-grade|limb_circumference_cm garment_circumference_cm|"
+    "limb:positive:limb_circumference_cm,garment:positive:garment_circumference_cm|"
+    "reduction=pct(limb - garment, limb)|compression_firm compression_light reduction >= 20|"
+    "reduction_pct=reduction;negative_ease_cm=v.quantize(limb - garment, '0.1')|Compression "
+    "from garment circumference below the limb measurement..",
+    "sweat-management-capacity|sweat_rate_ml_hour duration_hours absorbency_ml|"
+    "rate:positive:sweat_rate_ml_hour,duration:positive:duration_hours,"
+    "absorbency:positive:absorbency_ml|produced=rate * duration|sweat_managed sweat_saturated "
+    "absorbency >= produced|produced_ml=v.quantize(produced, '0.1');"
+    "headroom_ml=v.quantize(absorbency - produced, '0.1')|Sweat produced over the session "
+    "against fabric absorbency..",
+    "running-gait-pace|stride_length_m cadence_spm:i|stride:positive:stride_length_m,"
+    "cadence:positive_int:cadence_spm|speed=stride * cadence * 60 / 1000|pace_fast pace_steady "
+    "speed >= 15|speed_kmh=v.quantize(speed, '0.01');pace_min_per_km=v.quantize(Decimal(60) / "
+    "speed, '0.01')|Running speed from stride length and cadence..",
+    "joint-flexion-strain|joint_angle_degrees fabric_strain_bp:bp limit_bp:bp|"
+    "angle:decimal:joint_angle_degrees,strain:integer:fabric_strain_bp,limit:integer:limit_bp|"
+    "-|flexion_free flexion_restricted strain <= limit|joint_angle_degrees=v.quantize(angle, "
+    "'0.1');strain_margin_bp=limit - strain|Fabric strain at joint flexion against the comfort "
+    "limit..",
+    "chafe-resistance-cycles|chafe_cycles:i required_cycles:i friction_coefficient|"
+    "cycles:positive_int:chafe_cycles,required:positive_int:required_cycles,"
+    "friction:decimal:friction_coefficient|-|chafe_held chafe_risk cycles >= required|"
+    "cycle_margin=cycles - required;friction_coefficient=v.quantize(friction, '0.001')|"
+    "Skin-contact abrasion cycles against requirement at the friction level..",
+    "night-visibility-strip|reflective_strip_m visibility_required_m strip_width_cm|"
+    "strip:decimal:reflective_strip_m,required:positive:visibility_required_m,"
+    "width:positive:strip_width_cm|-|visible_held visible_short strip >= required|"
+    "margin_m=v.quantize(strip - required, '0.01');reflective_area_cm2=v.quantize(strip * 100 "
+    "* width, '0.1')|Reflective strip length against the night-visibility requirement..",
+    "athleisure-squat-strain|squat_depth_cm fabric_strain_bp:bp limit_bp:bp|"
+    "depth:positive:squat_depth_cm,strain:integer:fabric_strain_bp,limit:integer:limit_bp|-|"
+    "squat_opaque squat_sheer strain <= limit|squat_depth_cm=v.quantize(depth, '0.1');"
+    "strain_margin_bp=limit - strain|Legging fabric strain at squat depth against opacity "
+    "limit..",
+    "athleisure-mesh-ventilation|mesh_share_bp:bp ventilation_required_bp:bp|"
+    "mesh:integer:mesh_share_bp,required:integer:ventilation_required_bp|-|ventilation_held "
+    "ventilation_low mesh >= required|margin_bp=mesh - required;"
+    "mesh_pct=v.quantize(Decimal(mesh) / 100, '0.01')|Mesh panel share against the ventilation "
+    "requirement..",
+    "rest-break-ratio|break_minutes:i shift_minutes:i|break_minutes:positive_int:break_minutes,"
+    "shift_minutes:positive_int:shift_minutes|!2:out_of_range:break_minutes cannot exceed "
+    "shift_minutes:break_minutes:break_minutes > shift_minutes;share=Decimal(break_minutes) / "
+    "shift_minutes|breaks_thin breaks_held share < Decimal('0.1')|"
+    "break_share_pct=v.quantize(share * 100);work_minutes=shift_minutes - break_minutes;"
+    "break_minutes=break_minutes|Rest-break share of shift minutes against a floor.~Break over "
+    "shift minutes states recovery provision, below a tenth, fatigue curves in hourly output "
+    "have a cause that supervision cannot shout away.",
+    "seated-posture-share|seated_hours shift_hours|seated:positive:seated_hours,"
+    "shift:positive:shift_hours|!2:out_of_range:seated_hours cannot exceed "
+    "shift_hours:seated_hours:seated > shift;share=seated / shift|seated_long seated_held "
+    "share > Decimal('0.85')|seated_share_pct=v.quantize(share * 100);"
+    "standing_hours=v.quantize(shift - seated);seated_hours=v.quantize(seated)|Seated share of "
+    "shift hours for posture rotation planning.~Seated over shift hours states static-posture "
+    "load, near a full shift seated, standing rotation or sit-stand benches are the "
+    "intervention, not exhortation.",
 )
-
-
-ERGONOMICS_MODEL_CALCS: tuple[Calc, ...] = C.calcs

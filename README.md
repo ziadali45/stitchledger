@@ -24,8 +24,12 @@ engine, backfill runner or message consumer by design: factory records
 are operational state entered and corrected through commands, not an
 event stream to replay. `pipeline run` and `pipeline health` record and
 report counts for declared watches (due work, certificate expiry, fabric
-position and similar) so an external scheduler such as cron can run them
-and alert on the exit code; scheduling itself stays outside the tool.
+position and similar) and 124 data-quality assertions over orders, fabric,
+production, finance, quality and compliance records, so an external
+scheduler such as cron can run them and alert on the exit code;
+scheduling itself stays outside the tool. Assertion runs record actor,
+outcome and violations, and `pipeline health` totals runs, failures and
+violations per kind across that lineage.
 Retry safety comes from idempotency keys on mutations and from bundle
 exchange, which validates every row against the declared schema, refuses
 privileged-actor and audit-history rows, applies rows under savepoints
@@ -35,8 +39,18 @@ skipping bad data.
 ## Quick start
 
 Requires Python 3.10 or newer on Linux, macOS or Windows (CI tests
-3.10/3.11/3.12 on all three), or Docker: `docker compose up` builds from
-the locked dependencies and stores the database on a named volume.
+3.10/3.11/3.12 on all three), or Docker. The image builds from the
+locked dependencies and stores the database on a named volume; the
+first run must initialise that database and bootstrap an admin actor
+before `health` can answer (an uninitialised volume exits 2 with
+`db_missing`, by design — the tool never auto-creates a factory):
+
+```bash
+docker compose build
+docker compose run --rm stitchledger init --actor-name amina --name Amina --factory-name "Example Factory"
+docker compose run --rm stitchledger health
+docker compose run --rm stitchledger buyer create --actor amina --code B-01 --name "Northwind Apparel" --country DE --currency USD
+```
 
 ```bash
 uv sync --locked
@@ -64,17 +78,36 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   Over-issue is refused, never silently clamped.
 - **Cutting** — lay plans with marker efficiency, plies and lay length, cut
   bundles by colour and size with ticket numbers, and cut-to-ship
-  reconciliation so shortages surface before packing.
+  reconciliation so shortages surface before packing. Floor-flow
+  calculators price marker-ratio overcut, lay-height splits, end loss,
+  roll yield, shade bundles, spreader and cutter queues; floor-flow
+  reports state cut fabric metres, bundle stage pieces and WIP by order.
 - **Sewing lines** — line balancing from SMV, operator skills, hourly
   production, bundle WIP movement, efficiency and defects per hundred units
-  (DHU), bottleneck detection and overtime accounting.
+  (DHU), bottleneck detection and overtime accounting. Operator earning,
+  absentee cover, learning curves, needle and thread rhythms, pressing,
+  folding, steam, rework, assortment cartons and packing-station load
+  are exact calculators, with roster cover, productivity, finishing age,
+  carton density and packing-remaining reports over the same records.
 - **Quality** — inline and endline inspection, AQL sampling plans with
   accept/reject numbers, a defect taxonomy with Pareto reporting, rework
   loops, final audit and buyer compliance findings with corrective actions.
+  Laboratory assurance calculators cover proficiency z-scores, detection
+  limits, spike and reference-material recovery, restricted-substance
+  screening sums, colour strength, opacity, UPF and thermal resistance,
+  content claims and audit-evidence coverage; laboratory and compliance
+  insight reports state failed and open fabric tests, retests, reject
+  share, overdue CAPA, expiring certificates and declaration gaps.
 - **Costing and finance** — exact Decimal cost per garment across fabric,
   trims, labour and overhead; CMT versus FOB comparison, margin, buyer
-  invoicing and letter-of-credit payment milestones. Money is integer USD
-  cents; fractional cents are refused.
+  invoicing and letter-of-credit payment milestones. Money is integer
+  cents and fractional cents are refused. Buyer-linked cents (order
+  price, invoice, LC milestone, penalty, debit note, price amendment)
+  are denominated in the buyer's currency (USD/EUR/GBP): records carry
+  `currency` with `*_amount` companions, and cross-buyer invoice/order
+  reports group by currency so EUR and USD never sum together.
+  Factory money (costs, rates, payouts, stock value) is USD and keeps
+  its `*_usd` companions.
 - **Planning** — line capacity from SMV, time-and-action (TNA) critical-path
   calendars, material lead times, shipment scheduling and late-risk flags.
 - **Compliance** — chemical-restriction checks, fibre-composition labelling,
@@ -116,8 +149,8 @@ refused reservation or an AQL rejection), `2` unusable input or environment.
   Cross-entity `search` finds records by code or name; validated
   settings (four-point limit, default AQL, overhead, certificate
   warning window, penalty cap, PP-approval gate) are wired into the
-  commands that use them. The declared surface is 502 leaf commands
-  over 52 entities, 1135 calculators and 526 insight reports.
+  commands that use them. The declared surface is 509 leaf commands
+  over 52 entities, 1,468 calculators and 664 insight reports.
 
 ## Health checks and observability
 
@@ -141,9 +174,11 @@ without double-applying, and a conflicting reuse is refused.
 
 ## Troubleshooting
 
-- `actor_required` (exit 2): every mutation needs `--actor <name>`; the
-  actor is attribution for the audit trail, not authentication — see
-  `SECURITY.md` for the trust model.
+- Missing `--actor` on a mutation is an argument error (exit 2, no
+  error code); `actor_required` (exit 1) is the typed refusal when a
+  write reaches the store with no actor bound. Every mutation needs
+  `--actor <code>`; the actor is attribution for the audit trail, not
+  authentication — see `SECURITY.md` for the trust model.
 - `insufficient_fabric` (exit 1): the reservation or issue exceeds inspected,
   unreserved metres on that roll or lot; check `report fabric-position`.
 - `aql_reject` (exit 1): the inspection lot exceeded its accept number;
@@ -171,12 +206,15 @@ uv sync --locked
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy
-python3 scripts/duplication.py --check
+python3 scripts/duplication.py --ratchet
 ```
 
 Tests assert outcomes through the real CLI (text, JSON and exit codes).
 Coverage floor, duplication ceilings and the command reference are gated in
-CI and ratchet in one direction only: coverage up, duplication down.
+CI and ratchet in one direction only: coverage up, duplication down. The
+duplication ceilings are not yet met (see the changelog known
+limitations); CI ratchets the measured baseline down only, and the
+ceilings were not raised to hide the debt.
 
 ## Licence
 

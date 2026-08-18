@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from tests.conftest import Cli, assert_reports, report
 
-NEW_REPORTS = [
-    "sample-decision-times",
+NEW_REPORTS = [ "sample-decision-times",
     "fit-comments-by-severity",
     "bookings-by-method",
     "wash-quantity-by-process",
@@ -28,12 +27,7 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
     factory.ok("penalty accrue", as_of="2026-04-20")
     rows = report(factory, "penalty-by-month")["rows"]
     assert rows == [{"month": "2026-04", "accruals": 3, "amount_cents": 18750, "open_cents": 18750}]
-    factory.freight_quote(
-        "Q-1",
-        carrier="Oceanic",
-        method="sea",
-        origin="Port A",
-        destination="Port B",
+    factory.freight_quote( "Q-1",
         rate_cents_per_cbm=5000,
         transit_days=20,
         valid_until="2026-04-01",
@@ -45,40 +39,32 @@ def test_penalty_and_quote_reports(factory: Cli) -> None:
 
 
 def test_label_operator_absence_reports(factory: Cli) -> None:
-    factory.label_batch(code="LB-1", label_count=100)
+    factory.label_batch(label_count=100)
     rows = report(factory, "labels-by-prefix")["rows"]
     assert rows == [
         {"prefix": "CTN", "batches": 1, "labels": 100, "first_serial": 1, "last_serial": 100}
     ]
-    factory.line_operator(name="Operator One", skill_grade="A", efficiency_bp=9000)
+    factory.line_operator(name="Operator One")
     rows = report(factory, "operators-by-grade")["rows"]
     assert rows[0]["skill_grade"] == "A"
-    assert rows[0]["avg_efficiency_bp"] == 9000.0
+    assert rows[0]["avg_efficiency_bp"] == "9000"
     factory.production_entry(entry_date="2026-03-20", produced=800, defects=0, operators_present=20)
     rows = report(factory, "absence-by-line")["rows"]
     assert rows[0]["roster"] == 25
-    assert rows[0]["avg_present"] == 20.0
+    assert rows[0]["avg_present"] == "20.0"
     assert rows[0]["produced"] == 800
 
 
 def test_sample_and_booking_reports(factory: Cli) -> None:
-    factory.ok(
-        "sample create",
-        code="SMP-1",
-        style_id="ST-100",
-        kind="proto",
-        sent_date="2026-01-10",
-        due_date="2026-01-20",
-    )
-    factory.ok(
-        "sample decide",
+    factory.sample("SMP-1", kind="proto", sent_date="2026-01-10", due_date="2026-01-20")
+    factory.ok("sample decide",
         key="SMP-1",
         decision="approved",
         decided_by="Buyer QA",
         decision_date="2026-01-17",
     )
     rows = report(factory, "sample-decision-times")["rows"]
-    assert rows == [{"kind": "proto", "decided": 1, "avg_days": 7.0, "slowest_days": 7}]
-    factory.shipment_booking(code="BK-1")
+    assert rows == [{"kind": "proto", "decided": 1, "avg_days": "7.0", "slowest_days": 7}]
+    factory.shipment_booking()
     rows = report(factory, "bookings-by-method")["rows"]
     assert rows == [{"method": "sea", "bookings": 1, "transit_days": 26}]

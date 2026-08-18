@@ -17,8 +17,7 @@ def seed_acme(factory: Cli) -> None:
         fabric_roll(factory, f"R-A{index}", supplier="Acme Textiles")
     for index in range(1, 4):
         inspect_roll_ok(factory, code=f"R-A{index}")
-    factory.ok(
-        "fabric-roll inspect",
+    factory.ok("fabric-roll inspect",
         key="R-A4",
         inspected_m="1500",
         points="2000",

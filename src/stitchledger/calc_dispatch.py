@@ -11,55 +11,42 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, ceil, grouped, pct
-from stitchledger.errors import unusable
+from stitchledger.engine import Values, calcs_from, model_rows
+from stitchledger.engine import planning as C
+from stitchledger.errors import fail
 
-C = grouped("planning")
-
-
-@C("days_left remaining_minutes daily_capacity_minutes")
-def critical_ratio(values: Values) -> dict[str, object]:
-    """Business days left per working day of remaining work."""
-    critical_ratio_capacity = values.positive("daily_capacity_minutes")
-    remaining = values.positive("remaining_minutes")
-    work_days = remaining / critical_ratio_capacity
-    ratio = values.decimal("days_left") / work_days
-    critical_ratio_state = (
-        "expedite" if ratio < 1 else "tight" if ratio < Decimal("1.5") else "feasible"
-    )
-    return {
-        "work_days": v.quantize(work_days, "0.001"),
-        "critical_ratio": v.quantize(ratio, "0.001"),
-        "state": critical_ratio_state,
-    }
-
-
-@C("daily_demand:i lead_days safety_bp:bp=1000 container_qty:i")
-def kanban_cards(values: Values) -> dict[str, object]:
-    """Pull cards to cover lead-time demand plus safety, by container."""
-    demand = values.positive_int("daily_demand")
-    lead = values.positive("lead_days")
-    container = values.positive_int("container_qty")
-    covered = Decimal(demand) * lead * (1 + values.bp_frac("safety_bp"))
-    cards = ceil(covered / container)
-    return {
-        "demand_to_cover": v.quantize(covered, "0.01"),
-        "cards": cards,
-        "max_inventory": cards * container,
-    }
-
-
-@C("throughput_per_day flow_days buffer_bp:bp=1000")
-def conwip_limit(values: Values) -> dict[str, object]:
-    """Constant-WIP cap from Little's law at a stated flow time."""
-    throughput = values.positive("throughput_per_day")
-    flow = values.positive("flow_days")
-    exact = throughput * flow * (1 + values.bp_frac("buffer_bp"))
-    return {
-        "exact_wip": v.quantize(exact, "0.01"),
-        "wip_cap_pieces": ceil(exact),
-        "flow_days": v.quantize(flow, "0.01"),
-    }
+_DISPATCH_ROWS_1 = model_rows("planning",
+    "dispatch-tardiness|job_a_minutes job_a_due_days job_b_minutes job_b_due_days "
+    "daily_capacity_minutes|minutes_a:positive:job_a_minutes,due_a:decimal:job_a_due_days,"
+    "minutes_b:positive:job_b_minutes,due_b:decimal:job_b_due_days,"
+    "capacity:positive:daily_capacity_minutes|"
+    "a_first=max(minutes_a / capacity - due_a, Decimal(0)) + "
+    "max((minutes_a + minutes_b) / capacity - due_b, Decimal(0));"
+    "b_first=max(minutes_b / capacity - due_b, Decimal(0)) + "
+    "max((minutes_b + minutes_a) / capacity - due_a, Decimal(0))|-|"
+    "a_first_tardiness_days=v.quantize(a_first, '0.001');"
+    "b_first_tardiness_days=v.quantize(b_first, '0.001');"
+    "better_sequence='a_first' if a_first < b_first else 'b_first' if b_first < a_first "
+    "else 'either'|Total tardiness of two jobs in each order on pooled capacity.",
+    "critical-ratio|days_left remaining_minutes daily_capacity_minutes|"
+    "critical_ratio_capacity:positive:daily_capacity_minutes,"
+    "remaining:positive:remaining_minutes,days_left:decimal:days_left|work_days=remaining / "
+    "critical_ratio_capacity;ratio=days_left / work_days;critical_ratio_state='expedite' if "
+    "ratio < 1 else 'tight' if ratio < Decimal('1.5') else 'feasible'|-|"
+    "work_days=v.quantize(work_days, '0.001');critical_ratio=v.quantize(ratio, '0.001');"
+    "state=critical_ratio_state|Business days left per working day of remaining work.",
+    "kanban-cards|daily_demand:i lead_days safety_bp:bp=1000 container_qty:i|"
+    "demand:positive_int:daily_demand,lead:positive:lead_days,"
+    "container:positive_int:container_qty,safety_bp:bp_frac:safety_bp|covered=Decimal(demand) "
+    "* lead * (1 + safety_bp);cards=ceil(covered / container)|-|"
+    "demand_to_cover=v.quantize(covered, '0.01');cards;max_inventory=cards * container|Pull "
+    "cards to cover lead-time demand plus safety, by container.",
+    "conwip-limit|throughput_per_day flow_days buffer_bp:bp=1000|"
+    "throughput:positive:throughput_per_day,flow:positive:flow_days,"
+    "buffer_bp:bp_frac:buffer_bp|exact=throughput * flow * (1 + buffer_bp)|-|"
+    "exact_wip=v.quantize(exact, '0.01');wip_cap_pieces=ceil(exact);flow_days=v.quantize(flow, "
+    "'0.01')|Constant-WIP cap from Little's law at a stated flow time.",
+)
 
 
 @C("style_a_share_bp:bp style_b_share_bp:bp daily_pieces:i shift_minutes=480")
@@ -68,7 +55,7 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     share_a = values.integer("style_a_share_bp")
     share_b = values.integer("style_b_share_bp")
     if share_a + share_b > 10000:
-        raise unusable("share_over_100", "style shares exceed 10000 basis points in total")
+        fail("share_over_100", "style shares exceed 10000 basis points in total")
     heijunka_mix_pieces = values.positive_int("daily_pieces")
     shift = values.positive("shift_minutes")
     exact = [
@@ -81,8 +68,7 @@ def heijunka_mix(values: Values) -> dict[str, object]:
             break
         allocated[index] += 1
     a_pieces, b_pieces, other_pieces = allocated
-    return {
-        "style_a_pieces": a_pieces,
+    return {"style_a_pieces": a_pieces,
         "style_b_pieces": b_pieces,
         "other_pieces": other_pieces,
         "style_a_interval_minutes": v.quantize(shift / a_pieces, "0.01") if a_pieces else None,
@@ -90,50 +76,16 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     }
 
 
-@C("styles:i changeover_minutes available_minutes runs_per_style:i=1")
-def changeover_sequence(values: Values) -> CalcResult:
-    """Shift minutes lost to style changeovers at a stated run count."""
-    styles = values.positive_int("styles")
-    runs = values.positive_int("runs_per_style")
-    changeover = values.positive("changeover_minutes")
-    available = values.positive("available_minutes")
-    switches = styles * runs - 1
-    lost = Decimal(switches) * changeover
-    sewing = available - lost
-    return "feasible" if sewing > 0 else "infeasible", {
-        "switches": switches,
-        "changeover_minutes_total": v.quantize(lost, "0.01"),
-        "sewing_minutes_left": v.quantize(sewing, "0.01"),
-        "changeover_share_pct": pct(lost, available),
-    }
 
 
-@C("job_a_minutes job_a_due_days job_b_minutes job_b_due_days daily_capacity_minutes")
-def dispatch_tardiness(values: Values) -> dict[str, object]:
-    """Total tardiness of two jobs in each order on pooled capacity."""
-    dispatch_tardiness_capacity = values.positive("daily_capacity_minutes")
-    minutes_a = values.positive("job_a_minutes")
-    minutes_b = values.positive("job_b_minutes")
-    due_a = values.decimal("job_a_due_days")
-    due_b = values.decimal("job_b_due_days")
+_DISPATCH_ROWS_2 = model_rows("planning",
+    "changeover-sequence|styles:i changeover_minutes available_minutes runs_per_style:i=1|"
+    "styles:positive_int:styles,runs:positive_int:runs_per_style,"
+    "changeover:positive:changeover_minutes,available:positive:available_minutes|"
+    "switches=styles * runs - 1;lost=Decimal(switches) * changeover;sewing=available - lost|"
+    "feasible infeasible sewing > 0|switches;changeover_minutes_total=v.quantize(lost, '0.01');"
+    "sewing_minutes_left=v.quantize(sewing, '0.01');changeover_share_pct=pct(lost, available)|"
+    "Shift minutes lost to style changeovers at a stated run count..",
+)
 
-    def tardiness(
-        first_minutes: Decimal, first_due: Decimal, second_minutes: Decimal, second_due: Decimal
-    ) -> Decimal:
-        first_finish = first_minutes / dispatch_tardiness_capacity
-        second_finish = (first_minutes + second_minutes) / dispatch_tardiness_capacity
-        return max(first_finish - first_due, Decimal(0)) + max(
-            second_finish - second_due, Decimal(0)
-        )
-
-    a_first = tardiness(minutes_a, due_a, minutes_b, due_b)
-    b_first = tardiness(minutes_b, due_b, minutes_a, due_a)
-    better = "a_first" if a_first < b_first else "b_first" if b_first < a_first else "either"
-    return {
-        "a_first_tardiness_days": v.quantize(a_first, "0.001"),
-        "b_first_tardiness_days": v.quantize(b_first, "0.001"),
-        "better_sequence": better,
-    }
-
-
-DISPATCH_CALCS: tuple[Calc, ...] = C.calcs
+DISPATCH_CALCS = calcs_from(__name__) + _DISPATCH_ROWS_1 + _DISPATCH_ROWS_2

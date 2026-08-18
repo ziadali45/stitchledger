@@ -2,156 +2,63 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from tests.conftest import Cli, calc_cases, calc_refusals, calc_rows, refusal_rows
 
-from tests.conftest import Cli, refused_call
-
-from stitchledger.engine import run_calc
-
-
-def test_sewing_speed_and_lay_cost() -> None:
-    speed = run_calc(
-        "sewing-speed",
-        {
-            "seam_length_cm": "50",
-            "stitches_per_cm": "5",
-            "machine_spm": "5000",
-            "handling_seconds": "7",
-        },
-    )
-    assert speed["stitches"] == Decimal("250")
-    assert speed["sewing_seconds"] == Decimal("3.00")
-    assert speed["cycle_seconds"] == Decimal("10.00")
-    assert speed["pieces_per_hour"] == Decimal("360.00")
-    lay = run_calc(
-        "lay-fabric-cost",
-        {
-            "marker_length_m": "6.5",
-            "plies": 80,
-            "garments_per_marker": 5,
-            "price_cents_per_m": 200,
-            "wastage_bp": 300,
-        },
-    )
-    assert lay["demand_m"] == Decimal("535.60")
-    assert lay["garments"] == 400
-    assert lay["lay_cost_cents"] == 107120
-    assert lay["cost_per_garment_cents"] == Decimal("267.80")
+BATCH4_CASES = calc_rows(
+    "sewing-speed|seam_length_cm,stitches_per_cm,machine_spm,handling_seconds",
+    "50;5;5000;7|stitches=250;sewing_seconds=3.00;cycle_seconds=10.00;pieces_per_hour=360.00",
+    "lay-fabric-cost|marker_length_m,plies,garments_per_marker,price_cents_per_m,wastage_bp",
+    "6.5;80;5;200;300|demand_m=535.60;garments=400;lay_cost_cents=107120;"
+    "cost_per_garment_cents=267.80",
+    "aql-switching|severity,consecutive_accepts,rejects_in_last_five",
+    "normal;5;0|next_severity=reduced",
+    "normal;0;2|next_severity=tightened",
+    "reduced;3;1|next_severity=normal",
+    "tightened;2;0|next_severity=tightened",
+    "defect-severity-score|inspected,critical,major,minor",
+    "80;1;2;3|weighted_defects=19;score_per_hundred=23.75;defects_per_hundred=7.50;"
+    "verdict=critical_present",
+    "80;0;0;0|verdict=clean;score_per_hundred=0.00",
+    "lc-discount|amount_cents,days,annual_rate_bp,fee_cents",
+    "6250.00;60;600;5.00|discount_cents=6164;proceeds_cents=618336;effective_cost_pct=1.07",
+    "freight-break-even|pieces,air_cents_per_garment,sea_cents_per_garment,delay_days,"
+    "penalty_bp_per_week,order_value_cents",
+    "1000;180;40;14;100;6250.00|air_premium_cents=140000;penalty_exposure_cents=12500;"
+    "verdict=sea_cheaper",
+    "1000;45;40;14;2000;6250.00|air_premium_cents=5000;penalty_exposure_cents=250000;"
+    "verdict=air_cheaper",
+    "container-cartons|carton_cbm,container_cbm,utilisation_bp",
+    "0.12;67.7;8500|usable_cbm=57.5450;cartons_fit=479;fill_pct=84.90;verdict=fits",
+    "container-cartons|carton_cbm",
+    "80|cartons_fit=0;verdict=carton_too_large",
+    "tna-buffer|remaining_task_days,available_days,buffer_bp",
+    "40;50;1000|buffered_days=44.00;slack_days=6.00;verdict=on_track",
+    "40;42;1000|slack_days=-2.00;verdict=late",
+)
 
 
-def test_aql_switching_rules() -> None:
-    reduced = run_calc(
-        "aql-switching", {"severity": "normal", "consecutive_accepts": 5, "rejects_in_last_five": 0}
-    )
-    assert reduced["next_severity"] == "reduced"
-    tightened = run_calc(
-        "aql-switching", {"severity": "normal", "consecutive_accepts": 0, "rejects_in_last_five": 2}
-    )
-    assert tightened["next_severity"] == "tightened"
-    back = run_calc(
-        "aql-switching",
-        {"severity": "reduced", "consecutive_accepts": 3, "rejects_in_last_five": 1},
-    )
-    assert back["next_severity"] == "normal"
-    hold = run_calc(
-        "aql-switching",
-        {"severity": "tightened", "consecutive_accepts": 2, "rejects_in_last_five": 0},
-    )
-    assert hold["next_severity"] == "tightened"
-    error = refused_call(
-        run_calc,
-        "aql-switching",
-        {"severity": "loose", "consecutive_accepts": 0, "rejects_in_last_five": 0},
-    )
-    assert error.code == "bad_choice"
+@calc_cases(BATCH4_CASES)
+def test_batch4_cases() -> None:
+    pass
 
 
-def test_defect_severity_score() -> None:
-    score = run_calc(
-        "defect-severity-score", {"inspected": 80, "critical": 1, "major": 2, "minor": 3}
-    )
-    assert score["weighted_defects"] == 19
-    assert score["score_per_hundred"] == Decimal("23.75")
-    assert score["defects_per_hundred"] == Decimal("7.50")
-    assert score["verdict"] == "critical_present"
-    clean = run_calc(
-        "defect-severity-score", {"inspected": 80, "critical": 0, "major": 0, "minor": 0}
-    )
-    assert clean["verdict"] == "clean"
-    assert clean["score_per_hundred"] == Decimal("0.00")
+BATCH4_REFUSALS = refusal_rows(
+    "aql-switching|severity=loose;consecutive_accepts=0;rejects_in_last_five=0|bad_choice",
+)
 
 
-def test_lc_discount_and_freight_break_even() -> None:
-    discount = run_calc(
-        "lc-discount",
-        {"amount_cents": "6250.00", "days": 60, "annual_rate_bp": 600, "fee_cents": "5.00"},
-    )
-    assert discount["discount_cents"] == 6164
-    assert discount["proceeds_cents"] == 618336
-    assert discount["effective_cost_pct"] == Decimal("1.07")
-    freight = run_calc(
-        "freight-break-even",
-        {
-            "pieces": 1000,
-            "air_cents_per_garment": 180,
-            "sea_cents_per_garment": 40,
-            "delay_days": 14,
-            "penalty_bp_per_week": 100,
-            "order_value_cents": "6250.00",
-        },
-    )
-    assert freight["air_premium_cents"] == 140000
-    assert freight["penalty_exposure_cents"] == 12500
-    assert freight["verdict"] == "sea_cheaper"
-    air = run_calc(
-        "freight-break-even",
-        {
-            "pieces": 1000,
-            "air_cents_per_garment": 45,
-            "sea_cents_per_garment": 40,
-            "delay_days": 14,
-            "penalty_bp_per_week": 2000,
-            "order_value_cents": "6250.00",
-        },
-    )
-    assert air["air_premium_cents"] == 5000
-    assert air["penalty_exposure_cents"] == 250000
-    assert air["verdict"] == "air_cheaper"
-
-
-def test_container_cartons_and_tna_buffer() -> None:
-    container = run_calc(
-        "container-cartons", {"carton_cbm": "0.12", "container_cbm": "67.7", "utilisation_bp": 8500}
-    )
-    assert container["usable_cbm"] == Decimal("57.5450")
-    assert container["cartons_fit"] == 479
-    assert container["fill_pct"] == Decimal("84.90")
-    assert container["verdict"] == "fits"
-    too_large = run_calc("container-cartons", {"carton_cbm": "80"})
-    assert too_large["cartons_fit"] == 0
-    assert too_large["verdict"] == "carton_too_large"
-    buffer = run_calc(
-        "tna-buffer", {"remaining_task_days": 40, "available_days": 50, "buffer_bp": 1000}
-    )
-    assert buffer["buffered_days"] == Decimal("44.00")
-    assert buffer["slack_days"] == Decimal("6.00")
-    assert buffer["verdict"] == "on_track"
-    late = run_calc(
-        "tna-buffer", {"remaining_task_days": 40, "available_days": 42, "buffer_bp": 1000}
-    )
-    assert late["slack_days"] == Decimal("-2.00")
-    assert late["verdict"] == "late"
+@calc_refusals(BATCH4_REFUSALS)
+def test_batch4_refusals() -> None:
+    pass
 
 
 def test_batch4_via_cli(factory: Cli) -> None:
-    batch4_via_result = factory.ok(
-        "calc run",
+    batch4_via_result = factory.ok( "calc run",
         name="tna-buffer",
         params="remaining_task_days=40,available_days=50,buffer_bp=1000",
     )
     assert batch4_via_result["verdict"] == "on_track"
-    batch4_via_refused = factory.refused(
-        "calc run",
+    batch4_via_refused = factory.refused( "calc run",
         name="aql-switching",
         params="severity=loose,consecutive_accepts=0,rejects_in_last_five=0",
         expect=2,

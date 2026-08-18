@@ -4,6 +4,9 @@
 Measures exact duplicate lines (raw and filtered), repeated six-line
 blocks, near-duplicate function pairs and duplicate-extra absolute count
 over src/ and tests/. Ceilings ratchet down only; a red gate stays red.
+CI runs ``--ratchet``: the measured baseline in
+``scripts/duplication-baseline.json`` may only fall, so duplication
+cannot regress while the debt is paid down toward the ceilings.
 """
 
 from __future__ import annotations
@@ -129,9 +132,27 @@ def measure() -> dict[str, object]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail when a ceiling is breached")
+    parser.add_argument(
+        "--ratchet", action="store_true", help="fail when duplication exceeds the recorded baseline"
+    )
     args = parser.parse_args()
     result = measure()
     print(json.dumps(result, indent=2, sort_keys=True))
+    if args.ratchet:
+        baseline = json.loads(
+            (ROOT / "scripts" / "duplication-baseline.json").read_text(encoding="utf-8")
+        )
+        regressions = [
+            name
+            for name in ("extra", "blocks", "filtered_pct", "near_dup")
+            if float(result[name]) > float(baseline[name])  # type: ignore[arg-type]
+        ]
+        if regressions:
+            print(
+                f"duplication ratchet RED: {', '.join(regressions)} above baseline", file=sys.stderr
+            )
+            return 1
+        print("duplication ratchet green (baseline may only fall)")
     if args.check:
         breaches = [
             name

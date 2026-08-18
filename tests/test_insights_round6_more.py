@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, assert_reports, produce
+from tests.conftest import Cli, assert_reports, produce, report
 
 ROUND6_MORE_REPORTS = [
     "penalty-days-late-by-buyer",
@@ -32,8 +32,6 @@ ROUND6_MORE_REPORTS = [
 ]
 
 
-def report(factory: Cli, name: str, as_of: str = "2026-03-20") -> dict:
-    return factory.ok("report run", name=name, as_of=as_of)
 
 
 def test_every_round6_more_report_runs_on_seeded_factory(factory: Cli) -> None:
@@ -41,7 +39,7 @@ def test_every_round6_more_report_runs_on_seeded_factory(factory: Cli) -> None:
 
 
 def test_cost_actual_per_piece_exact_cents(factory: Cli) -> None:
-    factory.cost_actual(category="fabric", amount_cents="4500.00", recorded_date="2026-03-10")
+    factory.cost_actual(amount_cents="4500.00", recorded_date="2026-03-10")
     factory.cost_actual(category="labour", amount_cents="1500.00", recorded_date="2026-03-11")
     payload = report(factory, "cost-actual-per-piece-by-order")
     row = next(item for item in payload["rows"] if item["po"] == "PO-1")
@@ -65,7 +63,7 @@ def test_debit_note_recovery_outstanding(factory: Cli) -> None:
     # Penalty accrual at 2026-04-15 books two late weeks on PO-1;
     # the debit note carries that 12500-cent sum, 31.25 settled.
     factory.ok("penalty accrue", as_of="2026-04-15")
-    factory.debit_note(code="DN-1")
+    factory.debit_note()
     factory.ok("debit-note transition", key="DN-1", to="accepted")
     factory.ok("debit-note settle", key="DN-1", amount="31.25")
     payload = report(factory, "debit-note-recovery-rate")
@@ -76,8 +74,7 @@ def test_debit_note_recovery_outstanding(factory: Cli) -> None:
 
 
 def test_audit_finding_due_horizon_overdue(factory: Cli) -> None:
-    factory.audit_finding(
-        code="AF-1",
+    factory.audit_finding( "AF-1",
         category="safety",
         severity="critical",
         description="Blocked exit",

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.conftest import Cli, assert_reports, report
+from tests.conftest import Cli, assert_reports, only_row, report
 from tests.test_pipeline_dq import legacy_row
 
 PIPELINE_REPORT_NAMES = [
@@ -45,22 +45,13 @@ def test_assertion_history_counts_pass_and_fail(factory: Cli) -> None:
     factory.po_line(colour="black", size="XL", quantity=400)
     factory.negative("pipeline run", kind="dq_matrix", as_of="2026-03-20")
     result = report(factory, "pipeline-assertion-history")
-    (row,) = result["rows"]
-    assert row["kind"] == "dq_matrix"
-    assert row["runs"] == 2
-    assert row["passes"] == 1
-    assert row["fails"] == 1
-    assert row["worst_violations"] == 1
+    only_row(result, kind="dq_matrix", runs=2, passes=1, fails=1, worst_violations=1)
 
 
 def test_latest_violations_states_actor(factory: Cli) -> None:
     factory.ok("pipeline run", kind="dq_cartons", as_of="2026-03-20")
     result = report(factory, "pipeline-latest-violations")
-    (row,) = result["rows"]
-    assert row["kind"] == "dq_cartons"
-    assert row["violations"] == 0
-    assert row["assertion"] == "pass"
-    assert row["actor"] == "amina"
+    only_row(result, kind="dq_cartons", violations=0, assertion="pass", actor="amina")
 
 
 def test_bundle_import_refusal_rate_report(factory: Cli, tmp_path: Path) -> None:
@@ -68,11 +59,7 @@ def test_bundle_import_refusal_rate_report(factory: Cli, tmp_path: Path) -> None
     factory.ok("bundle export", path=str(bundle_path))
     factory.negative("bundle import", path=str(bundle_path))
     result = report(factory, "bundle-import-refusal-rate")
-    (row,) = result["rows"]
-    assert row["actor"] == "amina"
-    assert row["imports"] == 1
-    assert row["applied"] == 0
-    assert row["refusal_rate_bp"] == 10000
+    only_row(result, actor="amina", imports=1, applied=0, refusal_rate_bp="10000")
 
 
 def test_orders_without_matrix_lines(factory: Cli) -> None:
@@ -84,7 +71,7 @@ def test_orders_without_matrix_lines(factory: Cli) -> None:
 
 
 def test_styles_without_bom_and_operations(factory: Cli) -> None:
-    factory.style("ST-BARE", name="Bare style", category="dress", smv_minutes="15")
+    factory.style("ST-BARE", name="Bare style", smv_minutes="15")
     bom = report(factory, "styles-without-bom")
     assert [row["style"] for row in bom["rows"]] == ["ST-BARE"]
     operations = report(factory, "styles-without-operations")
@@ -132,25 +119,17 @@ def test_invoices_unpaid_age_buckets(factory: Cli) -> None:
 
 
 def test_freight_quotes_expired_active(factory: Cli) -> None:
-    factory.freight_quote(
-        "FQ-OLD",
-        carrier="Oceanic",
-        method="sea",
-        origin="Port A",
-        destination="Port B",
+    factory.freight_quote( "FQ-OLD",
         rate_cents_per_cbm="40.00",
         transit_days=30,
         valid_until="2026-02-01",
     )
     result = report(factory, "freight-quotes-stale-active", as_of="2026-03-20")
-    (row,) = result["rows"]
-    assert row["code"] == "FQ-OLD"
-    assert row["days_expired"] == 47
+    only_row(result, code="FQ-OLD", days_expired=47)
 
 
 def test_trim_low_stock_value(factory: Cli) -> None:
-    factory.create(
-        "trim-stock",
+    factory.create( "trim-stock",
         "TRM-LOW",
         item_code="BTN-9",
         description="Buttons",
@@ -160,18 +139,13 @@ def test_trim_low_stock_value(factory: Cli) -> None:
     )
     factory.ok("trim-stock transition", key="TRM-LOW", to="low")
     result = report(factory, "trim-low-stock-value")
-    (row,) = result["rows"]
-    assert row["item_code"] == "BTN-9"
-    assert row["value_cents"] == 1000
+    only_row(result, item_code="BTN-9", value_cents=1000)
 
 
 def test_amendments_pending_age(factory: Cli) -> None:
-    factory.order_amendment("AMD-GAP", kind="quantity", new_quantity=1100)
-    legacy_row(
-        factory,
+    factory.order_amendment("AMD-GAP", new_quantity=1100)
+    legacy_row( factory,
         "UPDATE order_amendments SET created_at = '2026-03-01T00:00:00' WHERE code = 'AMD-GAP'",
     )
     result = report(factory, "amendments-pending-age", as_of="2026-03-20")
-    (row,) = result["rows"]
-    assert row["amendment"] == "AMD-GAP"
-    assert row["age_days"] == 19
+    only_row(result, amendment="AMD-GAP", age_days=19)

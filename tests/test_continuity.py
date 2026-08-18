@@ -9,7 +9,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli, inspect_roll_ok
+from tests.conftest import Cli, inspect_roll_ok, only_row
 
 from stitchledger.domain_continuity import choose_rolls
 
@@ -54,8 +54,7 @@ def test_choose_rolls_fractional_metres() -> None:
 
 
 def make_roll(
-    factory: Cli, code: str, metres: str, shade: str = "S1", received: str = "2026-01-10"
-) -> None:
+    factory: Cli, code: str, metres: str, shade: str = "S1", received: str = "2026-01-10") -> None:
     factory.fabric_roll(code, shade_lot=shade, length_m=metres, received_date=received)
     inspect_roll_ok(factory, code, metres)
 
@@ -96,7 +95,7 @@ def test_roll_end_plan_shortfall_and_lot_isolation(factory: Cli) -> None:
 
 def test_roll_end_plan_held_metres_not_free(factory: Cli) -> None:
     make_roll(factory, "R-A", "100")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="70")
+    factory.reservation("RES-1", roll_id="R-A", metres="70")
     roll_end_payload = factory.negative(
         "fabric roll-end-plan", fabric_code="FAB-1", colour="navy", shade_lot="S1", required_m="50"
     )
@@ -118,25 +117,24 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
     assert reservation_continuity_payload["orders"] == 0
     make_roll(factory, "R-A", "200", shade="S1")
     make_roll(factory, "R-E", "100", shade="S2")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="90")
-    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
+    factory.reservation("RES-1", roll_id="R-A", metres="90")
+    factory.reservation("RES-2", roll_id="R-E", metres="10")
     reservation_continuity_payload = factory.ok("fabric reservation-continuity")
     # 90 of 100 held metres in S1 is exactly the 90% threshold: passes.
     assert reservation_continuity_payload["verdict"] == "single_lot_dominant"
-    (row,) = reservation_continuity_payload["rows"]
-    assert row["po"] == "PO-1"
-    assert row["shade_lots"] == 2
-    assert row["held_m"] == "100"
-    assert row["dominant_lot"] == "S1"
-    assert row["dominant_share_pct"] == "90.00"
+    row = only_row( reservation_continuity_payload, po="PO-1",
+        shade_lots=2,
+        held_m="100",
+        dominant_lot="S1",
+        dominant_share_pct="90.00",
+    )
     assert row["multi_lot"] is False
-    factory.ok("reservation create", code="RES-3", po_id="PO-1", roll_id="R-E", metres="10")
+    factory.reservation("RES-3", roll_id="R-E", metres="10")
     reservation_continuity_payload = factory.negative("fabric reservation-continuity")
     # Now 90 of 110 = 81.82% dominant: flagged before cutting.
     assert reservation_continuity_payload["verdict"] == "multi_lot_present"
     assert reservation_continuity_payload["multi_lot_orders"] == 1
-    (row,) = reservation_continuity_payload["rows"]
-    assert row["dominant_share_pct"] == "81.82"
+    row = only_row(reservation_continuity_payload, dominant_share_pct="81.82")
     assert row["multi_lot"] is True
     assert [(lot["shade_lot"], lot["metres"]) for lot in row["lots"]] == [
         ("S1", "90"),
@@ -147,8 +145,8 @@ def test_reservation_continuity_single_then_multi(factory: Cli) -> None:
 def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
     make_roll(factory, "R-A", "200", shade="S1")
     make_roll(factory, "R-E", "100", shade="S2")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="80")
-    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="20")
+    factory.reservation("RES-1", roll_id="R-A", metres="80")
+    factory.reservation("RES-2", roll_id="R-E", metres="20")
     reservation_continuity_payload = factory.negative("fabric reservation-continuity")
     assert reservation_continuity_payload["verdict"] == "multi_lot_present"
     relaxed = factory.ok("fabric reservation-continuity", min_dominant_bp=7500)
@@ -158,8 +156,8 @@ def test_reservation_continuity_threshold_parameter(factory: Cli) -> None:
 
 def test_relaxation_board(factory: Cli) -> None:
     # Seeded R-1: received 2026-01-10, 1500m, still 'received' status.
-    factory.fabric_roll("R-NEW", shade_lot="S1", length_m="100", received_date="2026-03-30")
-    factory.fabric_roll(code="R-UNDATED", shade_lot="S1", length_m="50")
+    factory.fabric_roll("R-NEW", received_date="2026-03-30")
+    factory.fabric_roll("R-UNDATED", length_m="50")
     relaxation_board_payload = factory.negative("fabric relaxation-board", as_of="2026-03-31")
     assert relaxation_board_payload["verdict"] == "relaxing_present"
     assert relaxation_board_payload["ready_rolls"] == 1
@@ -189,12 +187,10 @@ def test_relaxation_board_bad_window(factory: Cli, days: int) -> None:
 def test_continuity_reports(factory: Cli) -> None:
     make_roll(factory, "R-A", "200", shade="S1", received="2026-03-28")
     make_roll(factory, "R-E", "100", shade="S2", received="2026-03-28")
-    factory.ok("reservation create", code="RES-1", po_id="PO-1", roll_id="R-A", metres="90")
-    factory.ok("reservation create", code="RES-2", po_id="PO-1", roll_id="R-E", metres="10")
+    factory.reservation("RES-1", roll_id="R-A", metres="90")
+    factory.reservation("RES-2", roll_id="R-E", metres="10")
     free = factory.ok("report run", name="free-metres-by-lot", as_of="2026-03-31")
-    assert [
-        (
-            continuity_reports_row["shade_lot"],
+    assert [ ( continuity_reports_row["shade_lot"],
             continuity_reports_row["rolls"],
             continuity_reports_row["inspected_m"],
             continuity_reports_row["held_m"],
@@ -203,9 +199,7 @@ def test_continuity_reports(factory: Cli) -> None:
         for continuity_reports_row in free["rows"]
     ] == [("S1", 1, "200.000", "90.000", "110.000"), ("S2", 1, "100.000", "10.000", "90.000")]
     held = factory.ok("report run", name="held-metres-by-order-lot", as_of="2026-03-31")
-    assert [
-        (
-            continuity_reports_row["po"],
+    assert [ ( continuity_reports_row["po"],
             continuity_reports_row["shade_lot"],
             continuity_reports_row["held_m"],
         )

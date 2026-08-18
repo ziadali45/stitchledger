@@ -8,10 +8,8 @@ from tests.conftest import Cli, make_bundle
 def inspection(
     factory: Cli, code: str, inspected: str, defects_found: int = 0, inspector: str = "Nadia"
 ) -> None:
-    factory.inspection(code=code, kind="final", lot_size=1000, aql="2.5")
-    factory.ok(
-        "inspection result",
-        key=code,
+    factory.inspection(code, aql="2.5")
+    factory.ok("inspection result", key=code,
         defects_found=defects_found,
         inspector=inspector,
         inspected_date=inspected,
@@ -21,8 +19,7 @@ def inspection(
 def defect(
     factory: Cli, inspection_code: str, code: str, category: str, severity: str, count: int
 ) -> None:
-    factory.defect_record(
-        inspection_id=inspection_code,
+    factory.defect_record( inspection_id=inspection_code,
         defect_code=code,
         category=category,
         severity=severity,
@@ -128,8 +125,7 @@ def test_inspector_calibration_flags_lenient_and_harsh(factory: Cli) -> None:
 
 
 def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
-    empty = factory.ok(
-        "quality rework-economics",
+    empty = factory.ok( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
@@ -142,14 +138,12 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
         ("RW-3", "STAIN", 100, "2026-03-10"),
-        ("RW-OLD", "BROKEN-NEEDLE", 50, "2026-02-01"),
-    ):
+        ("RW-OLD", "BROKEN-NEEDLE", 50, "2026-02-01"), ):
         factory.rework_order(
             rework_economics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
     factory.ok("rework-order transition", key="RW-OLD", to="scrapped")
-    rework_economics_payload = factory.ok(
-        "quality rework-economics",
+    rework_economics_payload = factory.ok( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
@@ -174,8 +168,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     assert stain["oldest_age_days"] == 21
     assert stain["cumulative_pieces"] == 600
     assert stain["clear_by_date"] == "2026-04-06"
-    slow = factory.negative(
-        "quality rework-economics",
+    slow = factory.negative( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=40,
         scrap_cents_per_piece=600,
@@ -183,8 +176,7 @@ def test_rework_economics_queue_cost_and_clearance(factory: Cli) -> None:
     )
     assert slow["verdict"] == "backlog_exceeds_week"
     assert slow["days_to_clear"] == 12
-    scrap = factory.negative(
-        "quality rework-economics",
+    scrap = factory.negative( "quality rework-economics",
         as_of="2026-03-31",
         rework_cents_per_piece=700,
         scrap_cents_per_piece=600,
@@ -201,24 +193,19 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     inspection(factory, "INS-PRIOR", "2026-02-15", 9, "Hassan")
     defect(factory, "INS-PRIOR", "OPEN-SEAM", "stitching", "major", 20)
     trend = factory.ok("report run", name="defect-trend-by-category-month", as_of="2026-03-31")
-    assert [
-        (
-            row["category"],
+    assert [ ( row["category"],
             row["month"],
             row["defects"],
             row["weighted_defects"],
             row["critical_defects"],
         )
         for row in trend["rows"]
-    ] == [
-        ("stitching", "2026-03", 30, 60, 0),
+    ] == [ ("stitching", "2026-03", 30, 60, 0),
         ("fabric", "2026-03", 5, 25, 5),
         ("stitching", "2026-02", 20, 40, 0),
     ]
     density = factory.ok("report run", name="inspector-density-by-month", as_of="2026-03-31")
-    assert [
-        (
-            row["inspector"],
+    assert [ ( row["inspector"],
             row["month"],
             row["lots"],
             row["accept_rate_pct"],
@@ -230,17 +217,14 @@ def test_quality_analytics_reports(factory: Cli) -> None:
     for quality_analytics_code, defect_code, quantity, opened in (
         ("RW-1", "OPEN-SEAM", 300, "2026-03-01"),
         ("RW-2", "OPEN-SEAM", 200, "2026-03-20"),
-        ("RW-3", "STAIN", 100, "2026-02-15"),
-    ):
+        ("RW-3", "STAIN", 100, "2026-02-15"), ):
         factory.rework_order(
             quality_analytics_code, defect_code=defect_code, quantity=quantity, opened_date=opened
         )
     queue = factory.ok("report run", name="rework-queue-by-defect-age", as_of="2026-03-31")
-    assert [
-        (row["defect_code"], row["age_bucket"], row["orders"], row["pieces"])
+    assert [ (row["defect_code"], row["age_bucket"], row["orders"], row["pieces"])
         for row in queue["rows"]
-    ] == [
-        ("OPEN-SEAM", "8_14_days", 1, 200),
+    ] == [ ("OPEN-SEAM", "8_14_days", 1, 200),
         ("OPEN-SEAM", "15_30_days", 1, 300),
         ("STAIN", "over_30_days", 1, 100),
     ]

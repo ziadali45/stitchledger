@@ -6,70 +6,19 @@ from __future__ import annotations
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.engine import Calc, CalcResult, Values, grouped, pct
+from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
+from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
 
-C = grouped("quality")
-
-# Grey-scale colourfastness grade to approximate delta-E, the
-# conventional paired-comparison equivalents used in lab reports.
-
-GREY_SCALE_DELTA_E = {
-    Decimal("5"): Decimal("0.0"),
-    Decimal("4.5"): Decimal("0.8"),
-    Decimal("4"): Decimal("1.7"),
-    Decimal("3.5"): Decimal("2.5"),
-    Decimal("3"): Decimal("3.4"),
-    Decimal("2.5"): Decimal("4.8"),
-    Decimal("2"): Decimal("6.8"),
-    Decimal("1.5"): Decimal("9.6"),
-    Decimal("1"): Decimal("13.6"),
-}
-
-
-@C("grey_scale_grade min_grade=4")
-def colourfastness_grade_convert(values: Values) -> CalcResult:
-    """Grey-scale fastness grade to approximate delta-E, with pass grade.
-
-    Grades run 1 (severe change) to 5 (none) in half steps. The
-    delta-E equivalents are the conventional approximations from
-    paired grey-scale assessment; they compare grades across labs,
-    they do not turn an ordinal judgement into a measurement.
-    """
-    grade = values.decimal("grey_scale_grade")
-    minimum = values.decimal("min_grade")
-    if grade not in GREY_SCALE_DELTA_E:
-        raise out_of_range(
-            "grey_scale_grade must be 1 to 5 in half steps", field="grey_scale_grade"
-        )
-    return "pass" if grade >= minimum else "fail", {
-        "grey_scale_grade": v.quantize(grade, "0.1"),
-        "approx_delta_e": v.quantize(GREY_SCALE_DELTA_E[grade], "0.1"),
-        "min_grade": v.quantize(minimum, "0.1"),
-        "grade_margin": v.quantize(grade - minimum, "0.1"),
-    }
-
-
-@C("air_permeability_cm3_cm2_s")
-def air_permeability_convert(values: Values) -> CalcResult:
-    """Air permeability between metric and imperial test units.
-
-    ISO 9237 reports mm/s (numerically cm3/cm2/s x 10); ASTM D737
-    reports ft3/ft2/min. The same fabric reads 25.4 in one unit and
-    5.0 in the other, so both spellings travel together.
-    """
-    value = values.decimal("air_permeability_cm3_cm2_s")
-    if value < 0:
-        raise out_of_range("air permeability must not be negative")
-    mm_per_second = value * 10
-    cfm = value * Decimal("1.9685")
-    return (
-        "breathable" if mm_per_second >= 100 else "moderate" if mm_per_second >= 25 else "windproof"
-    ), {
-        "cm3_per_cm2_s": v.quantize(value, "0.001"),
-        "mm_per_second": v.quantize(mm_per_second),
-        "ft3_per_ft2_min": v.quantize(cfm),
-    }
+_FABRIC_SURFACE_ROWS_1 = model_rows("quality",
+    "air-permeability-convert|air_permeability_cm3_cm2_s|"
+    "value:decimal:air_permeability_cm3_cm2_s|"
+    "!2:out_of_range:air permeability must not be negative::value < 0;"
+    "mm_per_second=value * 10;cfm=value * Decimal('1.9685')|"
+    "='breathable' if mm_per_second >= 100 else 'moderate' if mm_per_second >= 25 else 'windproof'|"
+    "cm3_per_cm2_s=v.quantize(value, '0.001');mm_per_second=v.quantize(mm_per_second);"
+    "ft3_per_ft2_min=v.quantize(cfm)|Air permeability between metric and imperial test units.",
+)
 
 
 @C("spray_rating")
@@ -94,58 +43,13 @@ def water_repellency_spray(values: Values) -> CalcResult:
         grade, verdict = "ISO 2", "poor"
     else:
         grade, verdict = "ISO 1", "not_repellent"
-    return verdict, {
-        "spray_rating": v.quantize(rating, "0.1"),
+    return verdict, { "spray_rating": v.quantize(rating, "0.1"),
         "iso_grade": grade,
         "wetting_pct": v.quantize(Decimal(100) - rating, "0.1"),
     }
 
 
-@C("hydrostatic_head_mm min_head_mm=1000")
-def hydrostatic_head_convert(values: Values) -> CalcResult:
-    """Hydrostatic head in mm water column to pressure, with minimum.
-
-    One metre of water column is 9.80665 kPa. Rainwear claims start
-    around 1000 mm; serious waterproof-breathable laminates state
-    10000 mm and up, so the margin against the stated minimum is
-    the comparable figure across supplier sheets.
-    """
-    head = values.decimal("hydrostatic_head_mm")
-    minimum = values.positive("min_head_mm")
-    if head < 0:
-        raise out_of_range("hydrostatic_head_mm must not be negative")
-    kpa = head / 1000 * Decimal("9.80665")
-    return "waterproof" if head >= 10000 else "pass" if head >= minimum else "fail", {
-        "head_mm": v.quantize(head, "0.1"),
-        "pressure_kpa": v.quantize(kpa, "0.001"),
-        "pressure_psi": v.quantize(kpa / Decimal("6.8948"), "0.001"),
-        "margin_pct": pct(head - minimum, minimum),
-    }
-
-
-@C("burn_length_mm burn_time_s max_rate_mm_s=40")
-def flammability_burn_rate(values: Values) -> CalcResult:
-    """Flame spread rate from burn length and time against a maximum.
-
-    General wearing-apparel rules cap flame spread (16 CFR 1610
-    class 1 is at most about 88 mm/s for plain fabrics, raised
-    fibre surfaces stricter); the caller states the applicable
-    maximum, the model states rate and margin on one basis.
-    """
-    length = values.positive("burn_length_mm")
-    seconds = values.positive("burn_time_s")
-    maximum = values.positive("max_rate_mm_s")
-    rate = length / seconds
-    return "pass" if rate <= maximum else "fail", {
-        "burn_rate_mm_s": v.quantize(rate, "0.001"),
-        "burn_rate_inch_s": v.quantize(rate / Decimal("25.4"), "0.001"),
-        "margin_pct": pct(maximum - rate, maximum),
-        "seconds_per_100mm": v.quantize(Decimal(100) / rate, "0.001"),
-    }
-
-
-@C(
-    "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
+@C( "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
     "label_elastane_pct=0 measured_elastane_pct=0 tolerance_pct=3"
 )
 def fibre_composition_check(values: Values) -> CalcResult:
@@ -186,4 +90,39 @@ def fibre_composition_check(values: Values) -> CalcResult:
     }
 
 
-FABRIC_SURFACE_CALCS: tuple[Calc, ...] = C.calcs
+_FABRIC_SURFACE_ROWS_2 = model_rows("quality",
+    "flammability-burn-rate|burn_length_mm burn_time_s max_rate_mm_s=40|"
+    "length:positive:burn_length_mm,seconds:positive:burn_time_s,"
+    "maximum:positive:max_rate_mm_s|rate=length / seconds|pass fail rate <= maximum|"
+    "burn_rate_mm_s=v.quantize(rate, '0.001');burn_rate_inch_s=v.quantize(rate / "
+    "Decimal('25.4'), '0.001');margin_pct=pct(maximum - rate, maximum);"
+    "seconds_per_100mm=v.quantize(Decimal(100) / rate, '0.001')|Flame spread rate from burn "
+    "length and time against a maximum.~General wearing-apparel rules cap flame spread (16 CFR "
+    "1610 class 1 is at most about 88 mm/s for plain fabrics, raised fibre surfaces stricter), "
+    "the caller states the applicable maximum, the model states rate and margin on one basis.",
+    "colourfastness-grade-convert|grey_scale_grade min_grade=4|grade:decimal:grey_scale_grade,"
+    "minimum:decimal:min_grade|!2:out_of_range:grey_scale_grade must be 1 to 5 in half "
+    "steps:grey_scale_grade:grade not in GREY_SCALE_DELTA_E|pass fail grade >= minimum|"
+    "grey_scale_grade=v.quantize(grade, '0.1');"
+    "approx_delta_e=v.quantize(GREY_SCALE_DELTA_E[grade], '0.1');min_grade=v.quantize(minimum, "
+    "'0.1');grade_margin=v.quantize(grade - minimum, '0.1')|Grey-scale fastness grade to "
+    "approximate delta-E, with pass grade.~Grades run 1 (severe change) to 5 (none) in half "
+    "steps. The delta-E equivalents are the conventional approximations from paired grey-scale "
+    "assessment, they compare grades across labs, they do not turn an ordinal judgement into a "
+    "measurement.",
+    "hydrostatic-head-convert|hydrostatic_head_mm min_head_mm=1000|"
+    "head:decimal:hydrostatic_head_mm,minimum:positive:min_head_mm|"
+    "!2:out_of_range:hydrostatic_head_mm must not be negative::head < 0;kpa=head / 1000 * "
+    "Decimal('9.80665')|='waterproof' if head >= 10000 else 'pass' if head >= minimum else "
+    "'fail'|head_mm=v.quantize(head, '0.1');pressure_kpa=v.quantize(kpa, '0.001');"
+    "pressure_psi=v.quantize(kpa / Decimal('6.8948'), '0.001');margin_pct=pct(head - minimum, "
+    "minimum)|Hydrostatic head in mm water column to pressure, with minimum.~One metre of "
+    "water column is 9.80665 kPa. Rainwear claims start around 1000 mm, serious "
+    "waterproof-breathable laminates state 10000 mm and up, so the margin against the stated "
+    "minimum is the comparable figure across supplier sheets."
+)
+
+FABRIC_SURFACE_CALCS = (
+    calcs_from(__name__) + _FABRIC_SURFACE_ROWS_1 +
+    _FABRIC_SURFACE_ROWS_2
+)

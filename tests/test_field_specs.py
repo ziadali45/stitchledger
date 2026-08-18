@@ -17,8 +17,7 @@ def test_text_and_code_tokens() -> None:
 
 
 def test_numeric_tokens() -> None:
-    fields = Field.parse_all(
-        "qty:pos terms:pos=30 seq:int defects:nonneg=0 price:cents "
+    fields = Field.parse_all( "qty:pos terms:pos=30 seq:int defects:nonneg=0 price:cents "
         "paid:cents=0 rate:bp=300 smv:decimal=0..600 ratio:decimal=1..50 "
         "inspected?:decimal=0..100000"
     )
@@ -109,8 +108,7 @@ def test_entity_row_grammar_refuses_malformed_rows() -> None:
         "widget | code status:status=open/paid | open>paid paid> | create=nobody",
         "widget | code status:status=open/paid | open>paid paid> | guarded=missing",
         "widget | code | open>paid | status=none",
-        "widget | code status:status=open/paid | open>paid open>paid paid>",
-    ):
+        "widget | code status:status=open/paid | open>paid open>paid paid>", ):
         with pytest.raises(ValueError):
             entities(declared)
     with pytest.raises(ValueError, match="duplicate"):

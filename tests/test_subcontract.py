@@ -10,15 +10,12 @@ from stitchledger.engine import run_calc
 
 
 def subcontract(cli: Cli, code: str = "SUB-1", quantity: int = 500) -> dict:
-    return cli.create(
-        "subcontract-order",
+    return cli.subcontract_order(
         code,
         vendor="PrintCo",
         process="printing",
         quantity=quantity,
         rate_cents_per_piece="0.80",
-        sent_date="2026-03-01",
-        due_date="2026-03-15",
     )
 
 
@@ -66,7 +63,7 @@ def test_subcontract_board_overdue(factory: Cli) -> None:
     assert board["overdue"] == ["SUB-1"]
     assert board["total_outstanding"] == 300
     assert board["total_payable_cents"] == 16000
-    assert board["open_orders"][0]["days_late"] == 5
+    assert board["rows"][0]["days_late"] == 5
     rows = report(factory, "subcontract-by-vendor")["rows"]
     assert rows[0]["vendor"] == "PrintCo"
     assert rows[0]["payable_cents"] == 16000

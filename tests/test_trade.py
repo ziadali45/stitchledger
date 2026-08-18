@@ -2,11 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, make_invoice
-
-
-def milestone(factory: Cli, code: str, pct_bp: int, due: str = "2026-03-01") -> dict:
-    return factory.lc_milestone(code=code, name=code, pct_bp=pct_bp, due_date=due)
+from tests.conftest import Cli, make_invoice, milestone
 
 
 def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
@@ -28,7 +24,7 @@ def test_lc_milestone_amount_derived_and_exact(factory: Cli) -> None:
 
 
 def test_lc_final_milestone_absorbs_rounding(factory: Cli) -> None:
-    factory.purchase_order(code="PO-9", quantity=3, unit_price_cents="3.33")
+    factory.purchase_order("PO-9", quantity=3, unit_price_cents="3.33")
     amounts = []
     for index, pct in enumerate((3333, 3333, 3334), start=1):
         created = factory.lc_milestone(
@@ -64,8 +60,7 @@ def test_cost_variance_over_target(factory: Cli) -> None:
     for category, cost_variance_amount in (
         ("fabric", "3000.00"),
         ("labour", "1200.00"),
-        ("overhead", "500.00"),
-    ):
+        ("overhead", "500.00"), ):
         factory.cost_actual(category=category, amount_cents=cost_variance_amount)
     cost_variance_payload = factory.negative("purchase-order cost-variance", key="PO-1")
     assert cost_variance_payload["verdict"] == "over_target"
@@ -93,9 +88,7 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     assert healthy["orders"] == 1
     assert healthy["order_value_cents"] == 625000
     make_invoice(factory, amount="1000.00")
-    factory.audit_finding(
-        "FND-1",
-        category="safety",
+    factory.audit_finding( category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",

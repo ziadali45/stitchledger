@@ -12,13 +12,11 @@ PO = "purchase_orders"
 
 
 def planning_commands() -> list[Command]:
-    return [
-        *query_rows(
-            ("purchase-order readiness", order_readiness, ("at_risk", "overdue")),
-            ("purchase-order required-output", required_output, ("infeasible", "overdue")),
-            ("planning order-board", order_board, ("overdue_orders",)),
-            ("planning dispatch-board", dispatch_board, ("expedite", "tight")),
-            ("planning dispatch-sequence", dispatch_sequence, ("late",)),
-            ("planning expedite-plan", expedite_plan, ("overdue_present", "overtime_short")),
-        )
-    ]
+    return query_rows(
+        ("purchase-order readiness", order_readiness, ("at_risk", "overdue")),
+        ("purchase-order required-output", required_output, ("infeasible", "overdue")),
+        ("planning order-board", order_board, ("overdue_orders",)),
+        ("planning dispatch-board", dispatch_board, ("expedite", "tight")),
+        ("planning dispatch-sequence", dispatch_sequence, ("late",)),
+        ("planning expedite-plan", expedite_plan, ("overdue_present", "overtime_short")),
+    )

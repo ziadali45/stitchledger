@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from tests.conftest import Cli, certificate, inspect_roll_ok
-from tests.test_compliance import finding_with_capa
 from tests.test_trade import milestone
 
 
@@ -22,8 +21,7 @@ def test_setting_values_validated(factory: Cli) -> None:
         ("aql_default", "3.0"),
         ("overhead_bp_default", "10001"),
         ("certificate_warn_days", "0"),
-        ("certificate_warn_days", "366"),
-    ):
+        ("certificate_warn_days", "366"), ):
         setting_values_refused = factory.refused(
             "settings set", key=key, value=setting_values_value, expect=2
         )
@@ -41,15 +39,7 @@ def test_four_point_limit_setting_changes_verdict(factory: Cli) -> None:
     # Seeded inspection: 30 points over 1640yd x 71in scores under 40.
     four_point_result = inspect_roll_ok(factory)
     assert four_point_result["status"] == "inspected"
-    factory.ok(
-        "fabric-roll create",
-        code="R-2",
-        fabric_code="FAB-1",
-        colour="navy",
-        width_cm="180",
-        gsm="180",
-        length_m="1500",
-    )
+    factory.fabric_roll("R-2", length_m="1500")
     factory.ok("settings set", key="four_point_limit", value="0.5")
     strict = factory.ok(
         "fabric-roll inspect",
@@ -65,9 +55,9 @@ def test_four_point_limit_setting_changes_verdict(factory: Cli) -> None:
 
 def test_aql_default_setting_applies(factory: Cli) -> None:
     factory.ok("settings set", key="aql_default", value="1.0")
-    created = factory.inspection(code="INS-1")
+    created = factory.inspection()
     assert created["plan"]["aql"] == "1.0"
-    explicit = factory.inspection(code="INS-2", aql="4.0")
+    explicit = factory.inspection("INS-2", aql="4.0")
     assert explicit["plan"]["aql"] == "4.0"
     assert explicit["accept_no"] > created["accept_no"]
 
@@ -83,11 +73,10 @@ def test_overhead_default_setting_applies(factory: Cli) -> None:
     assert explicit_zero["overhead_cents"] == "0.00"
 
 
-def test_pipeline_new_watches_count(factory: Cli) -> None:
-    finding_with_capa(factory)
+def test_pipeline_new_watches_count(factory: Cli, capa_finding: Cli) -> None:
     milestone(factory, "LC-1", 5000, due="2026-03-01")
-    factory.fabric_test(code="FT-1", kind="shrinkage", result_value="-2", limit_value="4")
-    factory.finishing_entry(code="FIN-1", process="wash", quantity=100, entry_date="2026-03-20")
+    factory.fabric_test("FT-1", kind="shrinkage", result_value="-2", limit_value="4")
+    factory.finishing_entry("FIN-1", process="wash", quantity=100, entry_date="2026-03-20")
     capa = factory.ok("pipeline run", kind="capa_watch", as_of="2026-03-20")
     assert capa["summary"]["capa_actions_overdue"] == 1
     lc = factory.ok("pipeline run", kind="lc_watch", as_of="2026-03-20")

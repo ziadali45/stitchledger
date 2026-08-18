@@ -29,8 +29,7 @@ def replay(sequence: str) -> SwitchingReplay:
     return state
 
 
-@pytest.mark.parametrize(
-    ("sequence", "expected_state", "expected_switches"),
+@pytest.mark.parametrize( ("sequence", "expected_state", "expected_switches"),
     [
         ("", "normal", 0),
         ("A", "normal", 0),
@@ -61,8 +60,7 @@ def replay(sequence: str) -> SwitchingReplay:
     ],
 )
 def test_switching_replay_sequences(
-    sequence: str, expected_state: str, expected_switches: int
-) -> None:
+    sequence: str, expected_state: str, expected_switches: int) -> None:
     state = replay(sequence)
     assert state.state == expected_state, sequence
     assert state.switches == expected_switches, sequence
@@ -80,9 +78,7 @@ def judge(factory: Cli, sequence: str, *, po: str = "PO-1", start: int = 0) -> N
     """Close final inspections for one order in A/R sequence order."""
     for offset, mark in enumerate(sequence):
         judge_code = f"INS-{po}-{start + offset}"
-        factory.ok(
-            "inspection create", code=judge_code, po_id=po, kind="final", lot_size=1000, aql="2.5"
-        )
+        factory.inspection(judge_code, po_id=po, aql="2.5")
         day = date(2026, 3, 2) + timedelta(days=start + offset)
         close(factory, judge_code, 3 if mark == "A" else 9, date=day.isoformat())
 
@@ -126,8 +122,8 @@ def test_board_as_of_excludes_later_lots(factory: Cli) -> None:
 
 
 def test_board_two_buyers_independent_states(factory: Cli) -> None:
-    factory.buyer(code="B-02", name="Southwind", country="FR")
-    factory.purchase_order(code="PO-2", buyer_id="B-02", quantity=500)
+    factory.buyer("B-02", name="Southwind", country="FR")
+    factory.purchase_order("PO-2", buyer_id="B-02", quantity=500)
     judge(factory, "AAAAAAAAAA")
     judge(factory, "RR", po="PO-2")
     board_two_payload = factory.negative("quality switching-board", as_of="2026-04-01")
@@ -176,8 +172,7 @@ def test_buyer_switching_unknown_buyer(factory: Cli) -> None:
     assert buyer_switching_payload["error"] == "missing_reference"
 
 
-def test_rectifying_plan_at_aql_rate(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_at_aql_rate(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.ok(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="2.5"
     )
@@ -193,8 +188,7 @@ def test_rectifying_plan_at_aql_rate(factory: Cli) -> None:
     assert rectifying_plan_payload["verdict"] == "sampling_light"
 
 
-def test_rectifying_plan_at_high_rate(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_at_high_rate(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.ok(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="10"
     )
@@ -206,8 +200,7 @@ def test_rectifying_plan_at_high_rate(factory: Cli) -> None:
     assert rectifying_plan_payload["verdict"] == "rectifying"
 
 
-def test_rectifying_plan_screening_heavy_is_negative(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_screening_heavy_is_negative(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.negative(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="20"
     )
@@ -220,8 +213,7 @@ def test_rectifying_plan_without_inspection_refused(factory: Cli) -> None:
     assert rectifying_plan_payload["error"] == "no_final_inspection"
 
 
-def test_rectifying_plan_rate_out_of_range(factory: Cli) -> None:
-    open_final(factory, "INS-1")
+def test_rectifying_plan_rate_out_of_range(factory: Cli, final_open: Cli) -> None:
     rectifying_plan_payload = factory.unusable(
         "purchase-order rectifying-plan", key="PO-1", defect_rate_pct="101"
     )
@@ -237,7 +229,7 @@ def test_inspection_outcome_reports(factory: Cli) -> None:
     assert inspection_outcome_row["lots"] == 3
     assert inspection_outcome_row["accepted"] == 2
     assert inspection_outcome_row["rejected"] == 1
-    assert inspection_outcome_row["reject_pct"] == 33.33
+    assert inspection_outcome_row["reject_pct"] == "33.33"
     monthly = factory.ok("report run", name="final-inspection-monthly", as_of="2026-04-01")
     (month,) = monthly["rows"]
     assert month["month"] == "2026-03"

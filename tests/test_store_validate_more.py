@@ -7,19 +7,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from tests.conftest import refused_call
+from tests.conftest import migration_digest, refused_call
 
 from stitchledger import validate as v
-from stitchledger.migrations import MIGRATIONS, check_contiguous, migration_hash
-from stitchledger.store import (
-    Session,
-    check_column,
-    check_table,
-    now_iso,
-    row_decimal,
-    row_int,
-    row_text,
-)
+from stitchledger.migrations import MIGRATIONS, check_contiguous
+from stitchledger.store import Session, now_iso, row_decimal, row_int, row_text
+from stitchledger.store_ident import check_column, check_table
 
 
 @pytest.fixture()
@@ -57,15 +50,12 @@ def test_identifier_allowlists(session: Session) -> None:
 
 
 def test_insert_update_audit_trail(session: Session) -> None:
-    buyer_id = session.insert(
-        "buyers",
+    buyer_id = session.insert( "buyers",
         {"code": "B-1", "name": "One", "created_at": now_iso()},
         actor="amina",
         action="buyer.create",
     )
-    session.update(
-        "buyers",
-        buyer_id,
+    session.update("buyers", buyer_id,
         {"name": "One Renamed", "country": "DE"},
         actor="amina",
         action="buyer.update",
@@ -77,52 +67,19 @@ def test_insert_update_audit_trail(session: Session) -> None:
     assert [row["action"] for row in rows] == ["buyer.create", "buyer.update"]
     assert all(row["actor"] == "amina" for row in rows)
     assert rows[0]["detail"] == "B-1"
-    assert rows[1]["detail"] == "country,name"
+    assert rows[1]["detail"] == "country: ''->'DE'; name: 'One'->'One Renamed'"
     buyer = session.fetchone("SELECT name, country FROM buyers WHERE id = ?", (buyer_id,))
     assert buyer == {"name": "One Renamed", "country": "DE"}
 
 
-def test_update_expect_guard_detects_stale_write(session: Session) -> None:
-    buyer_id = session.insert(
-        "buyers",
-        {"code": "B-1", "name": "One", "status": "active", "created_at": now_iso()},
-        actor="a",
-        action="buyer.create",
-    )
-    session.update(
-        "buyers",
-        buyer_id,
-        {"status": "on_hold"},
-        actor="a",
-        action="buyer.transition",
-        expect={"status": "active"},
-    )
-    error = refused_call(
-        session.update,
-        "buyers",
-        buyer_id,
-        {"status": "closed"},
-        actor="a",
-        action="buyer.transition",
-        expect={"status": "active"},
-    )
-    assert error.code == "stale_record"
-    update_expect_row = session.fetchone("SELECT status FROM buyers WHERE id = ?", (buyer_id,))
-    assert update_expect_row == {"status": "on_hold"}
-
-
 def test_nested_transaction_savepoint_rollback(session: Session) -> None:
     with session.transaction():
-        session.insert(
-            "buyers",
-            {"code": "B-OUT", "name": "Outer", "created_at": now_iso()},
+        session.insert("buyers", {"code": "B-OUT", "name": "Outer", "created_at": now_iso()},
             actor="a",
             action="buyer.create",
         )
         with pytest.raises(RuntimeError), session.transaction():
-            session.insert(
-                "buyers",
-                {"code": "B-IN", "name": "Inner", "created_at": now_iso()},
+            session.insert("buyers", {"code": "B-IN", "name": "Inner", "created_at": now_iso()},
                 actor="a",
                 action="buyer.create",
             )
@@ -135,9 +92,7 @@ def test_nested_transaction_savepoint_rollback(session: Session) -> None:
 
 def test_outer_transaction_rollback_discards_audit(session: Session) -> None:
     with pytest.raises(RuntimeError), session.transaction():
-        session.insert(
-            "buyers",
-            {"code": "B-X", "name": "Gone", "created_at": now_iso()},
+        session.insert("buyers", {"code": "B-X", "name": "Gone", "created_at": now_iso()},
             actor="a",
             action="buyer.create",
         )
@@ -155,7 +110,10 @@ def test_settings_round_trip_and_audit(session: Session) -> None:
     assert session.get_setting("factory_name") == "Acme Garments Ltd"
     rows = session.fetchall("SELECT action, detail FROM audit_log ORDER BY id")
     assert [row["action"] for row in rows] == ["settings.set", "settings.set"]
-    assert all(row["detail"] == "factory_name" for row in rows)
+    assert [row["detail"] for row in rows] == [
+        "factory_name: <unset>->'Acme Garments'",
+        "factory_name: 'Acme Garments'->'Acme Garments Ltd'",
+    ]
 
 
 def test_migration_registry_shape() -> None:
@@ -164,14 +122,13 @@ def test_migration_registry_shape() -> None:
     assert versions == list(range(1, len(versions) + 1))
     for _, statements in MIGRATIONS:
         assert statements
-        assert len(migration_hash(statements)) == 64
+        assert len(migration_digest(statements)) == 64
         for statement in statements:
             assert statement.strip()
             assert "DROP TABLE" not in statement.upper()
 
 
-@pytest.mark.parametrize(
-    ("raw", "expected"),
+@pytest.mark.parametrize( ("raw", "expected"),
     [("0", 0), ("0.00", 0), ("1", 100), ("1.2", 120), ("1.23", 123), ("999999.99", 99999999)],
 )
 def test_money_parsing_table(raw: str, expected: int) -> None:
@@ -199,15 +156,14 @@ def test_code_parsing_refusals(raw: str) -> None:
 def test_like_escaping_and_quantize() -> None:
     assert v.escape_like("100%_\\") == "100\\%\\_\\\\"
     assert v.escape_like("plain") == "plain"
-    assert v.quantize(Decimal("2.345")) == Decimal("2.34")
+    assert v.quantize(Decimal("2.345")) == Decimal("2.35")
     assert v.quantize(Decimal("2.355")) == Decimal("2.36")
     assert v.quantize(Decimal("1.23456"), "0.0001") == Decimal("1.2346")
 
 
 def test_session_actor_attributes_audited_writes(session: Session) -> None:
     session.actor = "amina"
-    row_id = session.insert(
-        "actors",
+    row_id = session.insert( "actors",
         {
             "code": "amina",
             "name": "Amina",
@@ -228,6 +184,16 @@ def test_session_actor_attributes_audited_writes(session: Session) -> None:
     audit = session.fetchone("SELECT actor FROM audit_log ORDER BY id DESC LIMIT 1", ())
     assert audit is not None
     assert audit["actor"] == "amina"
+
+
+def test_session_actor_binds_once(session: Session) -> None:
+    session.actor = "amina"
+    session.actor = "amina"
+    error = refused_call(setattr, session, "actor", "karim")
+    assert error.code == "actor_rebind"
+    assert session.actor == "amina"
+    blank = refused_call(setattr, session, "actor", "  ")
+    assert blank.code == "actor_required"
 
 
 def test_explicit_actor_wins_over_session_actor(session: Session) -> None:

@@ -10,8 +10,7 @@ from tests.conftest import refused_call
 from stitchledger import validate as v
 
 
-@pytest.mark.parametrize(
-    ("raw", "cents"),
+@pytest.mark.parametrize( ("raw", "cents"),
     [("0", 0), ("0.01", 1), ("12.34", 1234), ("1000", 100000), ("-2.50", -250), (" 7.5 ", 750)],
 )
 def test_money_parses_exactly(raw: str, cents: int) -> None:
@@ -79,6 +78,11 @@ def test_decimal_range() -> None:
     assert v.decimal_range("0", "m", "0", "10", allow_zero=True) == 0
     for raw in ("0", "-1", "11", "abc"):
         refused_call(v.decimal_range, raw, "m", "0", "10")
+    # Plain notation only: no underscores, exponents or infinities.
+    assert v.parse_decimal("-0.5", "m") == Decimal("-0.5")
+    for raw in ("1_000", "1e3", "1E-2", "Infinity", "NaN", "1,000", ""):
+        error = refused_call(v.parse_decimal, raw, "m")
+        assert error.code == "bad_decimal"
 
 
 def test_dates_and_choices() -> None:
@@ -91,8 +95,8 @@ def test_dates_and_choices() -> None:
 
 def test_escape_like() -> None:
     assert v.escape_like("50%_x\\") == "50\\%\\_x\\\\"
-    # Banker's rounding: half-way cases go to the even last digit.
-    assert v.quantize(Decimal("1.005")) == Decimal("1.00")
+    # Half-up: an exact half rounds away from zero, never to even.
+    assert v.quantize(Decimal("1.005")) == Decimal("1.01")
     assert v.quantize(Decimal("1.015")) == Decimal("1.02")
     assert v.money_range("0", "amount", allow_zero=True) == 0
     refused_call(v.money_range, "0", "amount")

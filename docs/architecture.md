@@ -2,16 +2,24 @@
 
 Stitchledger is layered so each kind of knowledge has one home:
 
-1. **Declarations** (`spec_types`, `specs_core`, `specs_ops`, `specs_more`,
-   `specs`) — entity fields, choices, status transitions, roles,
+1. **Declarations** (`spec_types`, `spec_parse`, `specs_*` family
+   modules gathered by `specs`) — entity fields, choices, status
+   transitions, roles,
    permissions and guarded fields/transitions owned by domain
    commands. Specs drive validation and generic record commands;
    they never generate DDL. Generic create/update/transition refuses
    guarded writes with a typed code naming the domain path.
-2. **Persistence** (`migrations`, `store`) — frozen literal DDL applied
-   atomically and contiguity-checked; one audited write choke point;
-   `BEGIN IMMEDIATE` transactions with savepoint nesting; bound
-   parameters everywhere; identifiers only through closed allowlists.
+2. **Persistence** (`migrations` over `migration_ddl`, `store`
+   with `store_decimal`, `sql_fragments`, `validate`, `records`
+   with `record_checks`, `record_coerce`) — frozen literal DDL applied atomically and
+   contiguity-checked; one audited write choke point whose audit
+   detail states old-to-new values; `BEGIN IMMEDIATE` transactions
+   with savepoint nesting; bound parameters everywhere; identifiers
+   only through closed allowlists; exact-decimal SQL functions
+   (`dec_sum` and friends) instead of float casts. Bundle exchange
+   (`bundle`) and backup/restore (`commands_data`) validate shape,
+   foreign keys and actor before any file replaces the ledger, and
+   file outputs refuse the live database path.
 3. **Domain rules** (`domain_*`, one module per concern: fabric,
    quality, orders, production, finance, grading, materials, cutting,
    balancing, finishing, trade, compliance, capacity, schedule,
@@ -21,14 +29,18 @@ Stitchledger is layered so each kind of knowledge has one home:
    stage order, invoice overpayment refusal, CAPA closure, carton
    linking. Check-then-write rules re-read inside the write
    transaction; aggregations are set-based SQL with named verdicts.
-4. **Declared engines** (`engine`, `calc_*`, `insights`) — calculators and
-   reports are declared rows (parameters plus one distinct function, or
-   literal set-based SQL) over a shared runner. New arithmetic is a row,
-   not a copied module; templated modules with substituted nouns are
-   treated as duplication, not depth.
-5. **Thin CLI** (`cli`, `render`, `commands_common`, `commands_entities`,
-   `commands_core`, `commands_data`, `commands_domain`, `commands_ops`,
-   `commands_planning`, `commands_analytics`) — command rows declare
+4. **Declared engines** (`engine`, `calc_expr` arithmetic with
+   the `calc_model_expr` evaluator, `calc_*` families, `insights_*`
+   report families over `report_types`, `boards` with
+   `board_helpers`, `pipeline_watches` families) — calculators, reports, boards and
+   data-quality assertions are declared rows (parameters plus one
+   distinct function, or literal set-based SQL) over shared runners.
+   New arithmetic is a row, not a copied module; templated modules
+   with substituted nouns are treated as duplication, not depth.
+   Report, search and audit totals are real counts, not page sizes.
+5. **Thin CLI** (`cli`, `render`, `config`, `observability`,
+   `command_types`, `commands_common` plus the `commands_*` family
+   tables) — command rows declare
    path, arguments, permission, mutation flag and verdict policy over
    one adapter (`domain_row`/`adapt`); a row carries only what differs
    between commands. Parsing, actor checks, idempotency replay,

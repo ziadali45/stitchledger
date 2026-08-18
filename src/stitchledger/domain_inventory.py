@@ -15,9 +15,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
-from stitchledger.records import get_record
+from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult
-from stitchledger.specs import entity
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -65,12 +64,12 @@ def inventory_value(session: Session) -> BoardResult:
             inventory_value_value = _metres_value(metres, price)
             bucket.value_cents += inventory_value_value
             fabric_value += inventory_value_value
-    trim_row = session.fetchone(
+    trim_row = session.fetch_aggregate(
         "SELECT COALESCE(SUM(quantity * unit_cost_cents), 0) AS value,"
         " COALESCE(SUM(quantity), 0) AS pieces FROM trim_stock"
         " WHERE status IN ('available', 'low')"
     )
-    trim_value = row_int(trim_row, "value") if trim_row else 0
+    trim_value = row_int(trim_row, "value")
     remnants = session.fetchall(
         "SELECT r.metres AS metres, f.fabric_code AS fabric_code FROM remnants r"
         " JOIN fabric_rolls f ON f.id = r.roll_id WHERE r.status = 'available'"
@@ -110,13 +109,12 @@ def inventory_value(session: Session) -> BoardResult:
 
 def committed_value(session: Session, po_id: int) -> BoardResult:
     """Fabric held or issued against one order, valued at BOM cost."""
-    committed_value_order = get_record(session, entity("purchase-order"), po_id)
+    committed_value_order = fetch_record(session, "purchase-order", po_id)
     prices = _fabric_prices(session)
     committed_value_rows = session.fetchall(
         "SELECT r.status AS status, r.metres AS metres, f.fabric_code AS fabric_code"
         " FROM reservations r JOIN fabric_rolls f ON f.id = r.roll_id"
-        " WHERE r.po_id = ? AND r.status IN ('held', 'issued') ORDER BY r.id",
-        (po_id,),
+        " WHERE r.po_id = ? AND r.status IN ('held', 'issued') ORDER BY r.id", (po_id,),
     )
     held_metres = Decimal(0)
     issued_metres = Decimal(0)

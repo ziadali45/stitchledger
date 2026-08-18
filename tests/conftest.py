@@ -3,66 +3,26 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
 from stitchledger.cli import main
 from stitchledger.engine import run_calc
 from stitchledger.errors import StitchError
+from stitchledger.pipeline_watches import PIPELINE_KINDS as PIPELINE_KINDS
 from stitchledger.specs import entity
 
-PIPELINE_KINDS = (
-    "due_work",
-    "certificate_watch",
-    "fabric_position",
-    "capa_watch",
-    "lc_watch",
-    "fabric_test_watch",
-    "finishing_watch",
-    "dq_matrix",
-    "dq_cartons",
-    "dq_production",
-    "dq_ship_window",
-    "dq_shipment_quantity",
-    "dq_carton_double_shipped",
-    "dq_lc_share",
-    "dq_booking_window",
-    "dq_penalty_week",
-    "dq_roll_inspected",
-    "dq_reservation_roll",
-    "dq_remnant_roll",
-    "dq_bundle_cutplan",
-    "dq_cutplan_order",
-    "dq_finishing_defects",
-    "dq_invoice_overpaid",
-    "dq_debit_overpaid",
-    "dq_inspection_sample",
-    "dq_defect_total",
-    "dq_rework_bundle",
-    "dq_subcontract_received",
-    "dq_certificate_window",
-    "dq_capa_evidence",
-    "dq_sample_window",
-    "dq_tna_done",
-    "dq_operator_efficiency",
-    "dq_incentive_cap",
-    "dq_bom_consumption",
-    "dq_operation_smv",
-    "dq_roll_length",
-    "dq_trim_negative",
-    "dq_carton_weight",
-    "dq_invoice_dates",
-    "dq_sample_decision",
-    "dq_maintenance_window",
-    "dq_meter_cost",
-    "dq_label_serial",
-    "dq_wash_result",
-    "dq_amendment_change",
-)
+
+def migration_digest(statements: tuple[str, ...]) -> str:
+    """Frozen-DDL pin digest, stated in tests where the pin lives."""
+    return hashlib.sha256("\n".join(statements).encode("utf-8")).hexdigest()
 
 
 def refused_call(fn: Callable[..., object], *args: object, **kwargs: object) -> StitchError:
@@ -98,40 +58,72 @@ def assert_calc_refusal(name: str, params: dict[str, str], code: str = "out_of_r
     assert error.exit_code == 2
 
 
-def calc_table(
-    name: str, params: tuple[str, ...], rows: list[tuple[tuple[object, ...], dict[str, object]]]
-) -> list[tuple[str, dict[str, str], dict[str, object]]]:
-    """Case rows for one calculator with parameter names stated once.
+def calc_rows(*declared: str) -> list[tuple[str, dict[str, str], dict[str, object]]]:
+    """Declared calculator case rows: header once, exact rows after.
 
-    Each row is the parameter values in declared order (``None`` omits
-    an optional parameter) beside the exact expected outcomes, so a
-    family table states its parameter names once instead of repeating
-    the same dict keys in every case.
+    A header row states ``name|param,param``; each following row
+    states ``value;value|field=expected;field=expected`` in declared
+    parameter order (``~`` omits an optional parameter). Parameter
+    names live once per calculator instead of repeating dict keys in
+    every case, and a row whose value or expected count disagrees
+    with its header refuses instead of silently misaligning.
     """
-    return [
-        (
-            name,
-            {
-                key: str(value)
-                for key, value in zip(params, values, strict=True)
-                if value is not None
-            },
-            expected,
+    cases: list[tuple[str, dict[str, str], dict[str, object]]] = []
+    name = ""
+    params: tuple[str, ...] = ()
+    for row in declared:
+        head, sep, tail = row.partition("|")
+        if not sep or not head or not tail:
+            raise ValueError(f"calc row must state header or values: {row!r}")
+        if "=" not in tail:
+            name, params = head, tuple(tail.split(","))
+            if not name or not all(params):
+                raise ValueError(f"calc header must name parameters: {row!r}")
+            continue
+        if not name:
+            raise ValueError(f"calc row before any header: {row!r}")
+        values = head.split(";")
+        if len(values) != len(params):
+            raise ValueError(f"{name}: {len(values)} values for {len(params)} parameters")
+        expected: dict[str, object] = {}
+        for pair in tail.split(";"):
+            key, eq, value = pair.partition("=")
+            if not eq or not key or key in expected:
+                raise ValueError(f"{name}: bad expected field {pair!r}")
+            expected[key] = value
+        cases.append(
+            (
+                name,
+                {key: value for key, value in zip(params, values, strict=True) if value != "~"},
+                expected,
+            )
         )
-        for values, expected in rows
-    ]
+    return cases
 
 
-def calc_tables(
-    *specs: tuple[str, tuple[str, ...], list[tuple[tuple[object, ...], dict[str, object]]]],
-) -> list[tuple[str, dict[str, str], dict[str, object]]]:
-    """Flatten per-calculator case specs into one family table.
+def refusal_rows(
+    *declared: str,
+) -> list[tuple[str, dict[str, str]] | tuple[str, dict[str, str], str]]:
+    """Declared calculator refusal rows: ``name|param=value;...``.
 
-    Each spec states a calculator name, its parameter names once and
-    its exact rows; the family file declares specs instead of
-    concatenating one calc_table call per calculator.
+    An optional third section states the refusal code when it is not
+    the parameter-validation default. The parameter dict shape lives
+    here once instead of repeating in every refusal row.
     """
-    return [case for name, params, rows in specs for case in calc_table(name, params, rows)]
+    rows: list[tuple[str, dict[str, str]] | tuple[str, dict[str, str], str]] = []
+    for row in declared:
+        name, sep, rest = row.partition("|")
+        params_text, code_sep, code = rest.partition("|")
+        if not sep or not name or not params_text:
+            raise ValueError(f"refusal row must state name and parameters: {row!r}")
+        params: dict[str, str] = {}
+        for pair in params_text.split(";"):
+            key, eq, value = pair.partition("=")
+            if not eq or not key or key in params:
+                raise ValueError(f"{name}: bad refusal parameter {pair!r}")
+            params[key] = value
+        rows.append((name, params, code) if code_sep else (name, params))
+    return rows
 
 
 def calc_cases(
@@ -180,9 +172,7 @@ def calc_refusals(
 # the entity declares, so a setup row names only what differs from the
 # seeded factory. A test whose subject is one of these fields passes it
 # explicitly (an explicit value always wins over the default).
-SEEDED_FIELDS: dict[str, object] = {
-    "po_id": "PO-1",
-    "style_id": "ST-100",
+SEEDED_FIELDS: dict[str, object] = { "po_id": "PO-1", "style_id": "ST-100",
     "buyer_id": "B-01",
     "colour": "navy",
     "line_id": "L-1",
@@ -247,11 +237,19 @@ ENTITY_DEFAULTS: dict[str, dict[str, object]] = {
         "expiry_date": "2027-01-01",
     },
     "style": {"name": "Bare dress", "category": "dress", "smv_minutes": "20"},
-    "audit-finding": {"severity": "major"},
+    "audit-finding": {"severity": "major", "category": "quality", "due_date": "2026-04-15"},
+    "line-operator": {"skill_grade": "A", "efficiency_bp": 9000},
+    "defect-record": {"category": "stitching", "severity": "major", "defect_code": "open-seam"},
+    "rework-order": {"defect_code": "open-seam"},
+    "freight-quote": { "carrier": "Oceanic", "method": "sea",
+        "origin": "Port A",
+        "destination": "Port B",
+    },
+    "subcontract-order": {"sent_date": "2026-03-01", "due_date": "2026-03-15"},
+    "maintenance-job": {"kind": "preventive"},
+    "fit-comment": {"area": "sleeve", "severity": "critical"},
     "order-amendment": {"kind": "quantity"},
-    "shipment-booking": {
-        "carrier": "Oceanic",
-        "method": "sea",
+    "shipment-booking": { "carrier": "Oceanic", "method": "sea",
         "etd": "2026-03-30",
         "eta": "2026-04-25",
         "cutoff_date": "2026-03-28",
@@ -319,11 +317,8 @@ class Cli:
         merged.update(fields)
         return merged
 
-    def create(
-        self,
-        entity_name: str,
-        code: str | None = None,
-        *,
+    def create( self, entity_name: str,
+        code: str | None = None, *,
         actor: str | None = "amina",
         **fields: object,
     ) -> dict:
@@ -340,152 +335,37 @@ class Cli:
         return self.ok(f"{entity_name} create", actor=actor, **self._merged(entity_name, fields))
 
     # Named seed rows for the entities setup code creates most: the
-    # entity name lives in the method, so a setup row states only its
-    # code and the fields that differ from the seeded defaults.
-    # Actor-specific creates still go through create() directly.
-    def line_operator(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("line-operator", code, **fields)
+    # method name is the entity name with underscores, and its usual
+    # seed code (where one is conventional) lives in the table below,
+    # so a setup row states only the fields that differ from the
+    # seeded defaults; a second record names its code explicitly.
+    # Actor-specific creates still go through create() directly. The
+    # methods are generated from this one declaration after the class
+    # body instead of forty-six copies of the same two lines.
+    _SEED_METHODS = (
+        "line_operator", "maintenance_job", "invoice", "defect_record", "audit_finding",
+        "fit_comment", "rework_order", "freight_quote", "operator_certification",
+        "purchase_order", "subcontract_order", "finishing_entry", "order_amendment",
+        "production_entry", "fabric_roll", "capa_action", "cut_plan", "certificate",
+        "penalty_accrual", "carton", "utility_meter", "bundle", "inspection", "meter_reading",
+        "wash_recipe", "wash_batch", "machine", "label_batch", "shipment", "shipment_booking",
+        "reservation", "cost_actual", "buyer", "barcode_assignment", "remnant",
+        "incentive_scheme", "debit_note", "sample", "tna_task", "style", "po_line",
+        "lc_milestone", "incentive_payout", "sewing_line", "grade_rule", "fabric_test",
+    )
+    _SEED_CODES: ClassVar[dict[str, str]] = {
+        "maintenance_job": "JOB-1", "invoice": "INV-1", "audit_finding": "FND-1",
+        "fit_comment": "FC-1", "rework_order": "RW-1", "order_amendment": "AMD-1",
+        "capa_action": "CAPA-1", "certificate": "CERT-1", "carton": "CTN-1",
+        "utility_meter": "ELEC-1", "bundle": "BND-1", "inspection": "INS-1",
+        "meter_reading": "RD-1", "wash_recipe": "WR-1", "wash_batch": "WB-1", "machine": "M-1",
+        "label_batch": "LB-1", "shipment": "SHP-1", "shipment_booking": "BK-1",
+        "reservation": "RSV-1", "barcode_assignment": "BC-1", "remnant": "REM-1",
+        "incentive_scheme": "INC-STD", "debit_note": "DN-1", "sample": "SMP-FIT",
+    }
 
-    def maintenance_job(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("maintenance-job", code, **fields)
-
-    def invoice(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("invoice", code, **fields)
-
-    def defect_record(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("defect-record", code, **fields)
-
-    def audit_finding(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("audit-finding", code, **fields)
-
-    def fit_comment(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("fit-comment", code, **fields)
-
-    def rework_order(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("rework-order", code, **fields)
-
-    def freight_quote(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("freight-quote", code, **fields)
-
-    def operator_certification(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("operator-certification", code, **fields)
-
-    def purchase_order(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("purchase-order", code, **fields)
-
-    def subcontract_order(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("subcontract-order", code, **fields)
-
-    def finishing_entry(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("finishing-entry", code, **fields)
-
-    def order_amendment(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("order-amendment", code, **fields)
-
-    def production_entry(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("production-entry", code, **fields)
-
-    def fabric_roll(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("fabric-roll", code, **fields)
-
-    def capa_action(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("capa-action", code, **fields)
-
-    def cut_plan(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("cut-plan", code, **fields)
-
-    def certificate(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("certificate", code, **fields)
-
-    def penalty_accrual(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("penalty-accrual", code, **fields)
-
-    def carton(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("carton", code, **fields)
-
-    def utility_meter(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("utility-meter", code, **fields)
-
-    def bundle(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("bundle", code, **fields)
-
-    def inspection(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("inspection", code, **fields)
-
-    def meter_reading(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("meter-reading", code, **fields)
-
-    def wash_recipe(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("wash-recipe", code, **fields)
-
-    def wash_batch(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("wash-batch", code, **fields)
-
-    def machine(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("machine", code, **fields)
-
-    def label_batch(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("label-batch", code, **fields)
-
-    def shipment(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("shipment", code, **fields)
-
-    def shipment_booking(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("shipment-booking", code, **fields)
-
-    def reservation(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("reservation", code, **fields)
-
-    def cost_actual(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("cost-actual", code, **fields)
-
-    def buyer(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("buyer", code, **fields)
-
-    def barcode_assignment(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("barcode-assignment", code, **fields)
-
-    def remnant(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("remnant", code, **fields)
-
-    def incentive_scheme(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("incentive-scheme", code, **fields)
-
-    def debit_note(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("debit-note", code, **fields)
-
-    def sample(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("sample", code, **fields)
-
-    def tna_task(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("tna-task", code, **fields)
-
-    def style(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("style", code, **fields)
-
-    def po_line(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("po-line", code, **fields)
-
-    def lc_milestone(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("lc-milestone", code, **fields)
-
-    def incentive_payout(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("incentive-payout", code, **fields)
-
-    def sewing_line(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("sewing-line", code, **fields)
-
-    def grade_rule(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("grade-rule", code, **fields)
-
-    def fabric_test(self, code: str | None = None, **fields: object) -> dict:
-        return self.create("fabric-test", code, **fields)
-
-    def refused_create(
-        self,
-        entity_name: str,
-        code: str | None = None,
-        *,
+    def refused_create( self, entity_name: str,
+        code: str | None = None, *,
         expect: int = 1,
         actor: str | None = "amina",
         error: str | None = None,
@@ -526,8 +406,7 @@ class Cli:
         assert code == 2, f"{args} -> {code}: {unusable_payload} {stderr}"
         return unusable_payload
 
-    def refused(
-        self,
+    def refused( self,
         *args: str,
         expect: int = 1,
         actor: str | None = "amina",
@@ -549,6 +428,43 @@ class Cli:
         return code, str(text_payload), stderr
 
 
+
+def _seed_method(name: str) -> Callable[..., dict]:
+    """One named seed row: create the entity its name states."""
+
+    def seed(self: Cli, code: str | None = None, **fields: object) -> dict:
+        return self.create(
+            name.replace("_", "-"),
+            Cli._SEED_CODES.get(name) if code is None else code,
+            **fields,
+        )
+
+    seed.__name__ = name
+    return seed
+
+
+for _seed_name in Cli._SEED_METHODS:
+    setattr(Cli, _seed_name, _seed_method(_seed_name))
+del _seed_name
+
+
+def assert_dq_row(factory: Cli, kind: str, key: str, corruption: str) -> None:
+    """One DQ assertion: passes seeded, fails after legacy corruption.
+
+    The corruption writes directly to the database file, simulating
+    rows that arrived before the guard existed; the assertion must
+    still catch exactly that one violation.
+    """
+    clean = factory.ok("pipeline run", kind=kind, as_of="2026-05-01")
+    assert clean["summary"]["assertion"] == "pass", clean
+    assert clean["summary"][key] == 0
+    with sqlite3.connect(factory.db_path) as conn:
+        conn.execute(corruption)
+    failed = factory.negative("pipeline run", kind=kind, as_of="2026-05-01")
+    assert failed["summary"]["assertion"] == "fail"
+    assert failed["summary"][key] == 1
+
+
 @pytest.fixture()
 def cli(tmp_path: Path) -> Cli:
     runner = Cli(tmp_path / "factory.db")
@@ -558,89 +474,39 @@ def cli(tmp_path: Path) -> Cli:
 
 @pytest.fixture()
 def factory(cli: Cli) -> Cli:
-    """A seeded factory: buyer, style, PO with matrix, fabric, line."""
-    cli.ok(
-        "buyer create",
-        code="B-01",
-        name="Northwind",
-        country="DE",
-        contact_email="orders@example.com",
+    """A seeded factory: buyer, style, PO with matrix, fabric, line.
+
+    Seeds go through the same named-row path tests use, stating only
+    the fields that differ from the seeded defaults below.
+    """
+    cli.buyer("B-01", name="Northwind", country="DE", contact_email="orders@example.com")
+    cli.style(
+        "ST-100", name="Crew tee", category="knit_top", smv_minutes="12.5", target_cost_cents="4.50"
     )
-    cli.ok(
-        "style create",
-        code="ST-100",
-        name="Crew tee",
-        category="knit_top",
-        smv_minutes="12.5",
-        target_cost_cents="4.50",
-    )
-    cli.ok(
-        "purchase-order create",
-        code="PO-1",
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity="1000",
-        unit_price_cents="6.25",
-        order_date="2026-01-05",
-        ship_date="2026-04-01",
-        penalty_bp_per_week="100",
-    )
+    cli.purchase_order("PO-1", quantity=1000, penalty_bp_per_week=100)
     for colour, size, qty in (("navy", "S", 250), ("navy", "M", 500), ("navy", "L", 250)):
-        cli.ok("po-line create", po_id="PO-1", colour=colour, size=size, quantity=str(qty))
-    cli.ok(
-        "bom-line create",
-        style_id="ST-100",
-        item_kind="fabric",
+        cli.po_line(colour=colour, size=size, quantity=qty)
+    cli.create( "bom-line", item_kind="fabric",
         item_code="FAB-1",
         consumption="1.20",
-        unit="metre",
-        wastage_bp="300",
+        wastage_bp=300,
         unit_cost_cents="2.00",
     )
-    cli.ok(
-        "bom-line create",
-        style_id="ST-100",
-        item_kind="trim",
+    cli.create( "bom-line", item_kind="trim",
         item_code="LBL-1",
         consumption="1",
         unit="piece",
         unit_cost_cents="0.10",
     )
-    cli.ok(
-        "operation create",
-        style_id="ST-100",
-        seq="1",
-        name="Join shoulders",
-        machine="overlock",
-        smv_minutes="2.5",
-    )
-    cli.ok(
-        "operation create",
-        style_id="ST-100",
-        seq="2",
-        name="Hem",
-        machine="flatlock",
-        smv_minutes="10",
-    )
-    cli.ok(
-        "fabric-roll create",
-        code="R-1",
-        fabric_code="FAB-1",
-        colour="navy",
-        shade_lot="S1",
-        width_cm="180",
-        gsm="180",
-        length_m="1500",
-        received_date="2026-01-10",
-    )
-    cli.ok("sewing-line create", code="L-1", name="Line 1", operators="25", shift_minutes="480")
+    cli.create("operation", seq=1, name="Join shoulders", machine="overlock", smv_minutes="2.5")
+    cli.create("operation", seq=2, name="Hem", machine="flatlock", smv_minutes="10")
+    cli.fabric_roll("R-1", length_m="1500", received_date="2026-01-10")
+    cli.sewing_line("L-1", name="Line 1", operators=25)
     return cli
 
 
 def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
-    return cli.ok(
-        "fabric-roll inspect",
-        key=code,
+    return cli.ok( "fabric-roll inspect", key=code,
         inspected_m=metres,
         points="30",
         length_yards="1640",
@@ -651,19 +517,15 @@ def inspect_roll_ok(cli: Cli, code: str = "R-1", metres: str = "1500") -> dict:
 # Shared seed helpers: one home for the arrange steps several areas need,
 # instead of a copy per test module.
 def reserve(cli: Cli, code: str, metres: str) -> dict:
-    return cli.ok("reservation create", code=code, po_id="PO-1", roll_id="R-1", metres=metres)
+    return cli.reservation(code, metres=metres)
 
 
 def open_final(cli: Cli, code: str, lot: int = 1000, aql: str = "2.5") -> dict:
-    return cli.ok(
-        "inspection create", code=code, po_id="PO-1", kind="final", lot_size=str(lot), aql=aql
-    )
+    return cli.inspection(code, lot_size=lot, aql=aql)
 
 
 def close(cli: Cli, code: str, defects: int, date: str = "2026-03-20") -> dict:
-    return cli.ok(
-        "inspection result",
-        key=code,
+    return cli.ok( "inspection result", key=code,
         defects_found=str(defects),
         inspector="Nadia",
         inspected_date=date,
@@ -676,81 +538,40 @@ def accept_final(cli: Cli, code: str = "INS-F") -> None:
 
 
 def make_invoice(cli: Cli, code: str = "INV-1", amount: str = "6250.00") -> dict:
-    return cli.ok(
-        "invoice create",
-        code=code,
-        buyer_id="B-01",
-        po_id="PO-1",
-        amount_cents=amount,
-        issued_date="2026-04-05",
-        due_date="2026-05-20",
-    )
+    return cli.invoice(code, amount_cents=amount)
 
 
 def pack(cli: Cli, quantity: int = 1000) -> None:
-    cli.ok(
-        "carton create",
-        code="CTN-1",
-        po_id="PO-1",
-        colour="navy",
-        size_mix="S:M:L 1:2:1",
-        quantity=quantity,
-        gross_weight_kg="420",
-    )
+    cli.carton("CTN-1", quantity=quantity, gross_weight_kg="420")
 
 
 def ship(cli: Cli, code: str = "SHP-1", quantity: int = 1000) -> dict:
-    return cli.ok(
-        "shipment create",
-        code=code,
-        po_id="PO-1",
-        ship_date="2026-04-01",
-        method="sea",
-        quantity=quantity,
-        tracking_ref="MSKU-123",
-    )
+    return cli.shipment(code, quantity=quantity, tracking_ref="MSKU-123")
 
 
 def make_bundle(cli: Cli, code: str = "BND-1", quantity: int = 50) -> dict:
     cut_plan(cli)
-    return cli.ok(
-        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
-    )
+    return cli.bundle(code, quantity=quantity)
 
 
 def produce(
     cli: Cli, produced: int, entry_date: str = "2026-03-20", hour: int = 9, defects: int = 0
 ) -> None:
-    cli.ok(
-        "production-entry create",
-        line_id="L-1",
-        po_id="PO-1",
-        entry_date=entry_date,
-        hour=hour,
-        produced=produced,
-        defects=defects,
-        operators_present=25,
+    cli.production_entry(
+        entry_date=entry_date, hour=hour, produced=produced, defects=defects, operators_present=25
     )
 
 
 def finish(cli: Cli, code: str, process: str, quantity: int, defects: int = 0) -> dict:
-    entry = cli.ok(
-        "finishing-entry create",
-        code=code,
-        po_id="PO-1",
-        process=process,
-        quantity=quantity,
-        defects=defects,
-        entry_date="2026-03-25",
+    entry = cli.finishing_entry(
+        code, process=process, quantity=quantity, defects=defects, entry_date="2026-03-25"
     )
     cli.ok("finishing-entry transition", key=code, to="done")
     return entry
 
 
 def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
-    cli.ok(
-        "trim-stock create",
-        code=code,
+    cli.create( "trim-stock", code,
         item_code="LBL-1",
         description="Care labels",
         quantity=quantity,
@@ -759,39 +580,22 @@ def trim_stock(cli: Cli, quantity: int, code: str = "TRM-1") -> None:
     )
 
 
-def second_order(
-    cli: Cli,
+def second_order( cli: Cli,
     code: str = "PO-2",
     quantity: int = 500,
     ship_date: str = "2026-04-15",
-    order_date: str = "2026-02-15",
-) -> None:
-    cli.ok(
-        "purchase-order create",
-        code=code,
-        buyer_id="B-01",
-        style_id="ST-100",
-        quantity=quantity,
-        unit_price_cents="6.25",
-        order_date=order_date,
-        ship_date=ship_date,
-    )
+    order_date: str = "2026-02-15") -> None:
+    cli.purchase_order(code, quantity=quantity, order_date=order_date, ship_date=ship_date)
 
 
 def certificate(cli: Cli, code: str, kind: str, expiry: str, issued: str = "2025-01-01") -> None:
-    cli.ok(
-        "certificate create",
-        code=code,
-        kind=kind,
-        issuer="Example Audits",
-        issued_date=issued,
-        expiry_date=expiry,
+    cli.certificate(
+        code, kind=kind, issuer="Example Audits", issued_date=issued, expiry_date=expiry
     )
 
 
 def operator(cli: Cli, line: str, code: str, grade: str, efficiency: int) -> None:
-    cli.ok(
-        "line-operator create",
+    cli.line_operator(
         line_id=line,
         operator_code=code,
         name=f"Operator {code}",
@@ -807,62 +611,113 @@ def mark_absent(cli: Cli, operator_code: str) -> None:
 
 
 def small_line(cli: Cli, code: str, operators: int) -> None:
-    cli.ok(
-        "sewing-line create", code=code, name=f"Line {code}", operators=operators, shift_minutes=480
-    )
+    cli.sewing_line(code, name=f"Line {code}", operators=operators)
 
 
 def rework(cli: Cli, code: str, quantity: int, opened: str) -> None:
-    cli.ok(
-        "rework-order create",
-        code=code,
-        bundle_id="BND-1",
-        defect_code="OPEN-SEAM",
-        quantity=quantity,
-        opened_date=opened,
-    )
+    cli.rework_order(code, defect_code="OPEN-SEAM", quantity=quantity, opened_date=opened)
 
 
 def defect(cli: Cli, code: str, category: str, severity: str, count: int) -> None:
-    cli.ok(
-        "defect-record create",
-        inspection_id="INS-1",
-        defect_code=code,
-        category=category,
-        count=count,
-        severity=severity,
+    cli.defect_record(
+        inspection_id="INS-1", defect_code=code, category=category, count=count, severity=severity
     )
 
 
 def bundle(cli: Cli, code: str, quantity: int, moves: int = 0) -> None:
-    cli.ok(
-        "bundle create", code=code, cut_plan_id="CP-1", colour="navy", size="M", quantity=quantity
-    )
+    cli.bundle(code, quantity=quantity)
     for stage in ("sewing", "finishing", "packing")[:moves]:
         cli.ok("bundle move", key=code, to_stage=stage)
 
 
-def fabric_roll(
-    cli: Cli,
-    code: str,
+def fabric_roll( cli: Cli, code: str,
     supplier: str = "",
     fabric_code: str = "FAB-1",
     length_m: str = "1500",
     colour: str = "navy",
     shade_lot: str = "S1",
-    received_date: str = "2026-01-10",
-) -> None:
-    cli.ok(
-        "fabric-roll create",
-        code=code,
+    received_date: str = "2026-01-10") -> None:
+    cli.fabric_roll( code,
         fabric_code=fabric_code,
         colour=colour,
         shade_lot=shade_lot,
-        width_cm="180",
-        gsm="180",
         length_m=length_m,
         supplier=supplier,
         received_date=received_date,
+    )
+
+
+def unpriced_roll(cli: Cli) -> None:
+    """A roll of an unpriced fabric from a second supplier (R-X1)."""
+    fabric_roll( cli,
+        "R-X1",
+        supplier="Beta Mills",
+        fabric_code="FAB-X",
+        length_m="100",
+        colour="black",
+        shade_lot="S9",
+        received_date="2026-01-12",
+    )
+
+
+def washco_order(cli: Cli) -> None:
+    """The standard WashCo washing subcontract order SUB-1."""
+    cli.subcontract_order(
+        code="SUB-1", vendor="WashCo", process="washing", quantity=1000, rate_cents_per_piece="0.40"
+    )
+
+
+def maersk_quote(cli: Cli) -> None:
+    """The standard Maersk Alexandria-Hamburg freight quote FQ-1."""
+    cli.freight_quote(
+        code="FQ-1",
+        carrier="Maersk",
+        origin="Alexandria",
+        destination="Hamburg",
+        rate_cents_per_cbm="18.00",
+        transit_days=18,
+        valid_until="2026-04-30",
+    )
+
+
+def complete_wash( cli: Cli, code: str, shrinkage: int, date: str = "2026-03-10"
+) -> tuple[int, dict]:
+    """Run a wash batch and complete it through the raw CLI flags."""
+    cli.ok("wash-batch transition", key=code, to="running")
+    code_exit, payload, _ = cli.run(
+        "wash-batch",
+        "complete",
+        "--key",
+        code,
+        "--shrinkage-bp",
+        str(shrinkage),
+        "--completed-date",
+        date,
+    )
+    return code_exit, payload
+
+
+# The port-storage tariff case two suites price exactly.
+PORT_STORAGE_CASE: dict[str, str] = {
+    "containers": "6",
+    "days": "18",
+    "free_days": "7",
+    "tier1_days": "7",
+    "tier1_rate_cents_per_day": "4500",
+    "tier2_rate_cents_per_day": "9000",
+}
+
+
+def certify_operator(
+    cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
+) -> dict:
+    """Issue one operator certification with stated window and level."""
+    return cli.operator_certification( code,
+        operator_code=operator,
+        skill=skill,
+        level=level,
+        issued_date=issued,
+        expiry_date=expiry,
     )
 
 
@@ -870,9 +725,55 @@ def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
 
 
+def only_row(payload: dict, **expected: object) -> dict:
+    """The single row of a board/report payload, with stated fields.
+
+    Boards answering one row are asserted field by field; the row
+    unpack and equality asserts state once here, call sites name
+    the payload and the fields that matter.
+    """
+    (row,) = payload["rows"]
+    for field, value in expected.items():
+        assert row[field] == value, field
+    return row
+
+
+def rows(cli: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:
+    """Report rows at a stated as-of date (limit covers seeded rows)."""
+    return cli.ok("report run", name=name, as_of=as_of, limit=50)["rows"]
+
+
+def check(cli: Cli, name: str, **expected: object) -> None:
+    """Run one report and pin its single row's stated fields."""
+    only_row(report(cli, name), **expected)
+
+
+def _only(cli: Cli, name: str, as_of: str = "2026-05-01") -> dict:
+    """The single row of a report at a stated as-of date."""
+    payload = cli.ok("report run", name=name, as_of=as_of)
+    assert payload["total"] == len(payload["rows"]) == 1, (name, payload["rows"])
+    return payload["rows"][0]
+
+
+def reading(cli: Cli, code: str, day: str, value: str, meter: str = "ELEC-1") -> dict:
+    """Seed one meter reading on the stated meter."""
+    return cli.meter_reading(code, meter_id=meter, reading_date=day, value=value)
+
+
+def milestone(
+    cli: Cli, code: str, pct_bp: int, due: str = "2026-03-01", po: str = "PO-1"
+) -> dict:
+    """Seed one LC milestone named for its code on the stated order."""
+    return cli.lc_milestone(code, po_id=po, name=code, pct_bp=pct_bp, due_date=due)
+
+
+def machine(cli: Cli, code: str = "M-1", installed: str = "2025-12-01") -> None:
+    """Seed one machine installed on the stated date."""
+    cli.machine(code, name=f"Machine {code}", installed_date=installed)
+
+
 def assert_reports(
-    cli: Cli, names: list[str], *, total: int | None = None, run: bool = True
-) -> None:
+    cli: Cli, names: list[str], *, total: int | None = None, run: bool = True) -> None:
     """A batch of reports is listed and each runs.
 
     Every report answers its own name with a total matching its rows.
@@ -890,20 +791,15 @@ def assert_reports(
             assert assert_reports_result["total"] == len(assert_reports_result["rows"])
 
 
-def cut_plan(
-    cli: Cli,
-    code: str = "CP-1",
-    *,
+def cut_plan( cli: Cli,
+    code: str = "CP-1", *,
     marker_length_m: str = "6.5",
     plies: int = 80,
     efficiency_bp: int = 8200,
     planned_qty: int = 1000,
 ) -> dict:
     """Seed one cut plan on PO-1; defaults are the shared factory lay."""
-    return cli.ok(
-        "cut-plan create",
-        code=code,
-        po_id="PO-1",
+    return cli.cut_plan( code,
         marker_length_m=marker_length_m,
         plies=plies,
         efficiency_bp=efficiency_bp,
@@ -915,11 +811,84 @@ def lc_milestone(
     cli: Cli, code: str = "LC-1", *, pct_bp: int = 3000, due_date: str = "2026-03-01"
 ) -> dict:
     """Seed one sight LC milestone on PO-1."""
-    return cli.ok(
-        "lc-milestone create",
-        code=code,
-        po_id="PO-1",
-        name="sight",
-        pct_bp=pct_bp,
-        due_date=due_date,
+    return cli.lc_milestone(code, name="sight", pct_bp=pct_bp, due_date=due_date)
+
+
+@pytest.fixture()
+def final_accepted(factory: Cli) -> Cli:
+    """Seeded factory with the final inspection accepted."""
+    accept_final(factory)
+    return factory
+
+
+@pytest.fixture()
+def roll_inspected(factory: Cli) -> Cli:
+    """Seeded factory with roll R-1 inspected and accepted."""
+    inspect_roll_ok(factory)
+    return factory
+
+
+@pytest.fixture()
+def invoice_made(factory: Cli) -> Cli:
+    """Seeded factory with invoice INV-1 issued against PO-1."""
+    make_invoice(factory)
+    return factory
+
+
+@pytest.fixture()
+def packed(factory: Cli) -> Cli:
+    """Seeded factory with carton CTN-1 packed for PO-1."""
+    pack(factory)
+    return factory
+
+
+def finding_with_capa(cli: Cli) -> None:
+    """Seed one critical audit finding with two CAPA actions."""
+    cli.audit_finding( category="safety", severity="critical",
+        description="Blocked fire exit",
+        due_date="2026-03-15",
     )
+    cli.capa_action(
+        "CAPA-1", action="Clear exit corridor", owner="Rahim", due_date="2026-03-10"
+    )
+    cli.capa_action("CAPA-2", action="Monthly exit drill", owner="Rahim", due_date="2026-04-10")
+
+
+@pytest.fixture()
+def final_open(factory: Cli) -> Cli:
+    """Seeded factory with final inspection INS-1 opened."""
+    open_final(factory, "INS-1")
+    return factory
+
+
+@pytest.fixture()
+def capa_finding(factory: Cli) -> Cli:
+    """Seeded factory with a critical finding and its CAPA actions."""
+    finding_with_capa(factory)
+    return factory
+
+
+def write_bundle(path: Path, tables: dict[str, object],
+                 exported_at: str = "2026-01-01T00:00:00Z") -> Path:
+    """A stamped bundle file, as export would write it."""
+    stamp = hashlib.sha256(
+        json.dumps(tables, sort_keys=True, default=str).encode("utf-8")
+    ).hexdigest()
+    path.write_text(
+        json.dumps({
+            "format": "stitchledger.bundle",
+            "version": 1,
+            "exported_at": exported_at,
+            "tables": tables,
+            "stamp": stamp,
+        }),
+        encoding="utf-8",
+    )
+    return path
+
+
+def fresh_cli(tmp_path: Path) -> Cli:
+    """An initialised empty factory database."""
+    cli = Cli(tmp_path / "fresh.db")
+    cli.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh")
+    return cli

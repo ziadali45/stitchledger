@@ -1,6 +1,9 @@
 services:
   stitchledger:
     build: .
+    env_file:
+      - path: .env
+        required: false
     environment:
       STITCHLEDGER_DB: /data/stitchledger.db
       STITCHLEDGER_LOG_LEVEL: INFO

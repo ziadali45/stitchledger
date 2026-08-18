@@ -8,19 +8,18 @@ collation so money and metres never pass through float.
 
 from __future__ import annotations
 
-from stitchledger.report_types import Report, reports
+from stitchledger import report_types as rt
+from stitchledger.report_types import OPEN_ORDER_FILTER, ORDER_BUYER_FROM, Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
-    "ops-buyer-open-value | Open order value by buyer | SELECT "
-    "b.code AS buyer, COUNT(po.id) AS orders, "
-    "SUM(po.quantity * po.unit_price_cents) AS open_value_cents "
-    "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "ops-buyer-open-value | Open order value by buyer | SELECT " + rt.BUYER_ORDER_COUNT +
+    "SUM(po.quantity * po.unit_price_cents) AS "
+    "open_value_cents " + ORDER_BUYER_FROM + OPEN_ORDER_FILTER +
     "GROUP BY b.code ORDER BY open_value_cents DESC, buyer",
     "ops-style-open-quantity | Open quantity by style category | SELECT "
     "s.category, COUNT(DISTINCT s.id) AS styles, SUM(po.quantity) AS open_quantity "
-    "FROM purchase_orders po JOIN styles s ON s.id = po.style_id "
-    "WHERE po.status NOT IN ('closed', 'cancelled', 'shipped') "
+    "FROM purchase_orders po JOIN styles s ON s.id = po.style_id " + OPEN_ORDER_FILTER +
     "GROUP BY s.category ORDER BY open_quantity DESC, s.category",
     "ops-line-operators-gap | Planned versus rostered operators by line | SELECT "
     "sl.code AS line, sl.operators AS planned, "
@@ -34,13 +33,11 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM machines GROUP BY kind ORDER BY machines DESC, kind",
     "ops-maintenance-cost-kind | Maintenance cost and downtime by job kind | SELECT "
     "kind, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    "SUM(cost_cents) AS cost_cents FROM maintenance_jobs "
-    "GROUP BY kind ORDER BY cost_cents DESC, kind",
+    + rt.MAINTENANCE_COST_SUM + "GROUP BY kind ORDER BY cost_cents DESC, kind",
     "ops-meter-kind-cost | Utility cost by meter kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, "
     "COALESCE(SUM(mr.cost_cents), 0) AS cost_cents "
-    "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
-    "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
+    + rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
     "ops-roll-status-length | Fabric roll length by status | SELECT "
     "status, COUNT(*) AS rolls, dec_sum(length_m) AS length_m, "
     "dec_sum(inspected_m) AS inspected_m FROM fabric_rolls "
@@ -75,14 +72,15 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "carrier, COUNT(*) AS bookings, MIN(etd) AS next_etd, MIN(cutoff_date) AS next_cutoff "
     "FROM shipment_bookings WHERE status = 'booked' "
     "GROUP BY carrier ORDER BY bookings DESC, carrier",
-    "ops-invoice-status-balance | Invoice balance by status | SELECT "
-    "status, COUNT(*) AS invoices, SUM(amount_cents) AS amount_cents, "
-    "SUM(amount_cents - paid_cents) AS balance_cents FROM invoices "
-    "GROUP BY status ORDER BY balance_cents DESC, status",
-    "ops-debit-status-balance | Debit note balance by status | SELECT "
-    "status, COUNT(*) AS notes, SUM(amount_cents) AS amount_cents, "
+    "ops-invoice-status-balance | Invoice balance by status | SELECT b.currency, "
+    "i.status, COUNT(*) AS invoices, SUM(i.amount_cents) AS amount_cents, "
+    "SUM(i.amount_cents - i.paid_cents) AS balance_cents FROM invoices i JOIN buyers b ON "
+    "b.id=i.buyer_id "
+    "GROUP BY b.currency, i.status ORDER BY balance_cents DESC, i.status",
+    declared_sql(
+        "ops-debit-status-balance | Debit note balance by status | SELECT ", rt.NOTE_STATUS_SUM,
     "SUM(amount_cents - paid_cents) AS balance_cents FROM debit_notes "
-    "GROUP BY status ORDER BY balance_cents DESC, status",
+    "GROUP BY status ORDER BY balance_cents DESC, status"),
     "ops-penalty-status-amount | Penalty accruals by status | SELECT "
     "status, COUNT(*) AS accruals, SUM(days_late) AS days_late, "
     "SUM(amount_cents) AS amount_cents FROM penalty_accruals "
@@ -107,8 +105,7 @@ OPERATIONS_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM certificates WHERE status = 'valid' "
     "GROUP BY kind ORDER BY next_expiry, kind",
     "ops-trim-status-value | Trim stock value by status | SELECT "
-    "status, COUNT(*) AS items, SUM(quantity) AS quantity, "
-    "SUM(quantity * unit_cost_cents) AS value_cents FROM trim_stock "
+    "status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
     "GROUP BY status ORDER BY value_cents DESC, status",
     "ops-tna-owner-open | Open TNA tasks by owner | SELECT "
     "owner, COUNT(*) AS tasks, MIN(planned_date) AS earliest_planned "

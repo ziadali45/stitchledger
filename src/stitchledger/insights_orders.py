@@ -7,16 +7,20 @@ adding a report is adding a row here, not copying a handler.
 from __future__ import annotations
 
 from stitchledger.insights_production import PRODUCTION_REPORTS
-from stitchledger.report_types import Report, reports
+from stitchledger.report_types import Report, pct, reports
 
 _ORDER_ROWS: tuple[Report, ...] = reports(
-    "orders-by-status | Purchase orders and value by status | SELECT status, COUNT(*) AS "
-    "orders, SUM(quantity) AS pieces, SUM(quantity * unit_price_cents) AS value_cents FROM "
-    "purchase_orders GROUP BY status ORDER BY status",
-    "buyer-order-book | Open order value by buyer | SELECT b.code AS buyer, COUNT(po.id) AS "
+    "orders-by-status | Purchase orders and value by status | SELECT b.currency, po.status, "
+    "COUNT(*) AS "
+    "orders, SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "FROM "
+    "purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, po.status ORDER BY "
+    "po.status",
+    "buyer-order-book | Open order value by buyer | SELECT b.currency, b.code AS buyer, "
+    "COUNT(po.id) AS "
     "orders, SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
     "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id WHERE po.status IN "
-    "('confirmed','in_production') GROUP BY b.code ORDER BY value_cents DESC",
+    "('confirmed','in_production') GROUP BY b.currency, b.code ORDER BY value_cents DESC",
     "shipments-due | Open orders by ship date from as-of | SELECT code AS po, ship_date, "
     "quantity, status, CAST(julianday(ship_date) - julianday(:as_of) AS INTEGER) AS "
     "days_to_ship FROM purchase_orders WHERE status IN ('confirmed','in_production') ORDER BY "
@@ -34,9 +38,12 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "held_m DESC",
     "trim-low-stock | Trim lines at or below a quantity threshold | SELECT code, item_code, "
     "quantity, unit, status FROM trim_stock WHERE status != 'exhausted' ORDER BY quantity, code ",
+    # Bundles pre-aggregate per cut plan: joining bundles directly
+    # repeats planned_qty once per bundle and inflates planned.
     "cutting-progress | Planned versus bundled pieces by order | SELECT po.code AS po, "
-    "SUM(cp.planned_qty) AS planned, COALESCE(SUM(b.quantity), 0) AS bundled FROM cut_plans cp "
-    "JOIN purchase_orders po ON po.id = cp.po_id LEFT JOIN bundles b ON b.cut_plan_id = cp.id "
+    "SUM(cp.planned_qty) AS planned, COALESCE(SUM(b.bundled), 0) AS bundled FROM cut_plans cp "
+    "JOIN purchase_orders po ON po.id = cp.po_id LEFT JOIN (SELECT cut_plan_id, "
+    "SUM(quantity) AS bundled FROM bundles GROUP BY cut_plan_id) b ON b.cut_plan_id = cp.id "
     "WHERE cp.status != 'cancelled' GROUP BY po.code ORDER BY po.code",
     "wip-by-stage | Bundle pieces waiting at each stage | SELECT stage, COUNT(*) AS bundles, "
     "SUM(quantity) AS pieces FROM bundles WHERE status IN ('open','rework','complete') GROUP BY "
@@ -46,11 +53,13 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id GROUP BY sl.code, "
     "pe.entry_date ORDER BY pe.entry_date DESC, sl.code",
     "dhu-by-line | Defects per hundred units by line | SELECT sl.code AS line, SUM(pe.produced) "
-    "AS produced, SUM(pe.defects) AS defects, ROUND(SUM(pe.defects) * 100.0 / "
-    "NULLIF(SUM(pe.produced), 0), 2) AS dhu FROM production_entries pe JOIN sewing_lines sl ON "
+    "AS produced, SUM(pe.defects) AS defects, "
+    + pct("SUM(pe.defects)", "SUM(pe.produced)", "dhu")
+    + "FROM production_entries pe JOIN sewing_lines sl ON "
     "sl.id = pe.line_id GROUP BY sl.code ORDER BY dhu DESC",
     "operator-skill-mix | Operators by skill grade and line | SELECT sl.code AS line, "
-    "lo.skill_grade, COUNT(*) AS operators, ROUND(AVG(lo.efficiency_bp) / 100.0, 1) AS "
+    "lo.skill_grade, COUNT(*) AS operators, "
+    "dec_round(dec_div(dec_sum(lo.efficiency_bp), COUNT(lo.efficiency_bp) * 100), 1) AS "
     "avg_efficiency_pct FROM line_operators lo JOIN sewing_lines sl ON sl.id = lo.line_id WHERE "
     "lo.status = 'active' GROUP BY sl.code, lo.skill_grade ORDER BY sl.code, lo.skill_grade ",
     "inspection-results | Inspection outcomes by kind | SELECT kind, result, COUNT(*) AS "
@@ -68,11 +77,14 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "shipment-schedule | Booked and moving shipments | SELECT s.code AS shipment, po.code AS "
     "po, s.ship_date, s.method, s.quantity, s.status FROM shipments s JOIN purchase_orders po "
     "ON po.id = s.po_id WHERE s.status IN ('booked','loaded','in_transit') ORDER BY s.ship_date ",
-    "invoice-ageing | Outstanding invoices by due bucket | SELECT CASE WHEN julianday(:as_of) - "
-    "julianday(due_date) <= 0 THEN 'current' WHEN julianday(:as_of) - julianday(due_date) <= 30 "
-    "THEN '1_30' WHEN julianday(:as_of) - julianday(due_date) <= 60 THEN '31_60' ELSE 'over_60' "
-    "END AS bucket, COUNT(*) AS invoices, SUM(amount_cents - paid_cents) AS outstanding_cents "
-    "FROM invoices WHERE status IN ('issued','part_paid','overdue') GROUP BY bucket ORDER BY "
+    "invoice-ageing | Outstanding invoices by due bucket | SELECT b.currency, CASE WHEN "
+    "julianday(:as_of) - "
+    "julianday(i.due_date) <= 0 THEN 'current' WHEN julianday(:as_of) - julianday(i.due_date) <= "
+    "30 "
+    "THEN '1_30' WHEN julianday(:as_of) - julianday(i.due_date) <= 60 THEN '31_60' ELSE 'over_60' "
+    "END AS bucket, COUNT(*) AS invoices, SUM(i.amount_cents - i.paid_cents) AS outstanding_cents "
+    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status IN "
+    "('issued','part_paid','overdue') GROUP BY b.currency, bucket ORDER BY "
     "bucket",
     "certificates-expiring | Certificates expiring within 90 days of as-of | SELECT code, kind, "
     "issuer, expiry_date, status, CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) "
@@ -86,7 +98,7 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "COUNT(*) AS findings FROM audit_findings WHERE status != 'closed' GROUP BY severity, "
     "category ORDER BY severity, category",
     "samples-by-stage | Samples by kind and status with average round | SELECT kind, status, "
-    "COUNT(*) AS samples, ROUND(AVG(round_no), 2) AS avg_round, MAX(round_no) AS max_round FROM "
+    "COUNT(*) AS samples, dec_avg(round_no) AS avg_round, MAX(round_no) AS max_round FROM "
     "samples GROUP BY kind, status ORDER BY kind, status",
     "overdue-samples | Sent samples past their buyer decision due date | SELECT s.code AS "
     "sample, st.code AS style, s.kind, s.round_no, s.sent_date, s.due_date, "
@@ -97,7 +109,8 @@ _ORDER_ROWS: tuple[Report, ...] = reports(
     "COUNT(*) AS comments, SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS still_open FROM "
     "fit_comments WHERE status != 'verified' GROUP BY severity, area ORDER BY severity, area ",
     "sample-decision-times | Average days to sample decision by stage | SELECT kind, COUNT(*) "
-    "AS decided, ROUND(AVG(julianday(decision_date) - julianday(sent_date)), 1) AS avg_days, "
+    "AS decided, dec_avg(CAST(julianday(decision_date) - julianday(sent_date) "
+    "AS INTEGER), 1) AS avg_days, "
     "MAX(CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER)) AS slowest_days FROM "
     "samples WHERE decision_date IS NOT NULL GROUP BY kind ORDER BY kind",
     "fit-comments-by-severity | Fit comments by severity and status | SELECT severity, status, "

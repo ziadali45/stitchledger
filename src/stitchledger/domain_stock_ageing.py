@@ -79,8 +79,7 @@ def fabric_ageing(session: Session, *, as_of: date) -> Payload:
         {**bucket, "metres": str(v.quantize(Decimal(str(bucket["metres"])), "0.01"))}
         for bucket in buckets.values()
     ]
-    return dated_payload(
-        as_of,
+    return dated_payload( as_of,
         buckets=rendered,
         total_value_cents=total_value,
         aged_value_cents=aged_value,
