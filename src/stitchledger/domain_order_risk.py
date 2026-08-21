@@ -55,10 +55,7 @@ def _late(days_to_ship: int, produced: int, quantity: int, tna_overdue: int) -> 
     if days_to_ship <= 0:
         pressure = Decimal(1)
     else:
-        pressure = max(
-            _ZERO,
-            Decimal(_PRESSURE_WINDOW_DAYS - days_to_ship) / _PRESSURE_WINDOW_DAYS,
-        )
+        pressure = max(_ZERO, Decimal(_PRESSURE_WINDOW_DAYS - days_to_ship) / _PRESSURE_WINDOW_DAYS)
     unproduced = _share(max(quantity - produced, 0), quantity)
     tna = Decimal(min(tna_overdue, _TNA_CAP)) / _TNA_CAP
     return v.quantize(
@@ -75,18 +72,10 @@ def _payment(overdue_cents: int, billed_cents: int, lc_overdue_bp: int) -> Decim
     the caller rather than read as proven prompt.
     """
     lc_share = Decimal(min(lc_overdue_bp, 10_000)) / 10_000
-    return v.quantize(
-        _OVERDUE_POINTS * _share(overdue_cents, billed_cents) + _LC_POINTS * lc_share
-    )
+    return v.quantize(_OVERDUE_POINTS * _share(overdue_cents, billed_cents) + _LC_POINTS * lc_share)
 
 
-def _quality(
-    defects: int,
-    produced: int,
-    rejected: int,
-    closed: int,
-    shock_bp: int,
-) -> Decimal:
+def _quality(defects: int, produced: int, rejected: int, closed: int, shock_bp: int) -> Decimal:
     """Quality points: defect rate against its cap, rejected lots."""
     rate = _share(defects, produced) + Decimal(shock_bp) / 10_000
     capped = min(rate, _DEFECT_RATE_CAP) / _DEFECT_RATE_CAP
@@ -207,10 +196,7 @@ def _order_rows(session: Session, as_of: date, horizon: date) -> list[dict[str, 
 
 
 def _simulation(
-    session: Session,
-    as_of: date,
-    delay_days: int,
-    defect_rate_shock_bp: int,
+    session: Session, as_of: date, delay_days: int, defect_rate_shock_bp: int
 ) -> Payload:
     """Baseline beside shocked composite per open order, worst first."""
     horizon = as_of + timedelta(days=delay_days)
@@ -237,9 +223,7 @@ def _simulation(
             shock_bp=defect_rate_shock_bp,
         )
         order_value = row_int(row, "quantity") * row_int(row, "unit_price_cents")
-        at_risk = int(
-            v.quantize(Decimal(order_value) * simulated["composite"] / 100, "1")
-        )
+        at_risk = int(v.quantize(Decimal(order_value) * simulated["composite"] / 100, "1"))
         composites.append(simulated["composite"])
         currency = str(row["currency"])
         at_risk_by_currency[currency] = at_risk_by_currency.get(currency, 0) + at_risk
@@ -255,9 +239,7 @@ def _simulation(
                 "simulated": {name: str(value) for name, value in simulated.items()},
                 "simulated_band": _band(simulated["composite"]),
                 "delta": str(v.quantize(simulated["composite"] - baseline["composite"])),
-                "driver": _driver(
-                    simulated["late"], simulated["payment"], simulated["quality"]
-                ),
+                "driver": _driver(simulated["late"], simulated["payment"], simulated["quality"]),
                 "payment_evidence": bool(
                     row_int(row, "billed_cents") or row_int(row, "lc_total_bp")
                 ),
@@ -271,8 +253,7 @@ def _simulation(
     entries = [
         entry
         for _composite, entry in sorted(
-            zip(composites, entries, strict=True),
-            key=lambda pair: (-pair[0], str(pair[1]["po"])),
+            zip(composites, entries, strict=True), key=lambda pair: (-pair[0], str(pair[1]["po"]))
         )
     ]
     bands = [str(entry["simulated_band"]) for entry in entries]
@@ -329,10 +310,7 @@ def order_risk_board(
     delay = v.nonnegative_int(delay_days, "delay_days", high=180)
     shock = v.nonnegative_int(defect_rate_shock_bp, "defect_rate_shock_bp", high=10_000)
     if not risk and (delay or shock):
-        fail(
-            "risk_terms_without_risk",
-            "delay and defect-rate shock terms apply only with --risk",
-        )
+        fail("risk_terms_without_risk", "delay and defect-rate shock terms apply only with --risk")
     payload = order_risk_scoreboard(session, as_of=as_of)
     if risk:
         payload["risk_simulation"] = _simulation(session, as_of, delay, shock)
