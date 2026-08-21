@@ -59,7 +59,8 @@ from stitchledger.domain_reservation_expiry import reservation_expiry_board
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_rework_economics import rework_economics_board
 from stitchledger.domain_rework_repeat import rework_repeat_board
-from stitchledger.domain_risk_boards import fabric_cover_horizon, order_risk_scoreboard
+from stitchledger.domain_order_risk import order_risk_board
+from stitchledger.domain_risk_boards import fabric_cover_horizon
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_shipment_invoice import shipment_invoice_gap_board
 from stitchledger.domain_stock_boards import (
@@ -68,7 +69,8 @@ from stitchledger.domain_stock_boards import (
     shade_lot_fragmentation,
     trim_cover_days,
 )
-from stitchledger.domain_supplier import supplier_board, supplier_scorecard
+from stitchledger.domain_supplier import supplier_board
+from stitchledger.domain_supplier_risk import supplier_scorecard_risk
 from stitchledger.domain_supply_boards import (
     machine_downtime_pareto,
     maintenance_overdue_board,
@@ -162,7 +164,11 @@ def analytics_commands() -> list[Command]:
         ("finance_read", "finance cash-forecast", cash_forecast, ("overdue_receivables",)),
         query_rows( ("purchase-order wip-value", wip_value, ("rework_present",)),
             ("planning wip-board", wip_board),
-            ("fabric supplier-scorecard", supplier_scorecard, ("quality_risk",)),
+            (
+                "fabric supplier-scorecard",
+                supplier_scorecard_risk,
+                ("quality_risk", "supplier_risk"),
+            ),
             ("fabric supplier-board", supplier_board, ("risk_present",)),
             ("fabric inventory-value", inventory_value, ("unpriced_present",)),
             ("purchase-order committed-value", committed_value, ("unpriced_present",)),
@@ -190,7 +196,7 @@ def analytics_commands() -> list[Command]:
         (
             "query",
             "planning order-risk",
-            order_risk_scoreboard,
+            order_risk_board,
             ("critical_present", "watch_present"),
         ),
         ("query", "fabric cover-horizon", fabric_cover_horizon, ("cover_short", "cover_thin")),
