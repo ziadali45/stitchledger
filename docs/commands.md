@@ -5,7 +5,7 @@ Global options precede the command: `--db PATH`, `--json`, `--version`.
 Exit codes: 0 answered, 1 negative/partial, 2 unusable input.
 Mutations require `--actor CODE` and accept `--idempotency-key KEY`.
 
-Leaf commands: 509
+Leaf commands: 510
 
 ## actor
 
@@ -273,7 +273,7 @@ Leaf commands: 509
   Largest reading interval per meter against its period average. Permission: production.
 ## fabric
 
-- `stitchledger fabric ageing --as-of VALUE`
+- `stitchledger fabric ageing --as-of VALUE --ageing`
   Fabric rolls and value by receipt-age bucket. Permission: read.
 - `stitchledger fabric cover-horizon --as-of VALUE`
   Inspected free metres against held demand, by fabric and colour. Permission: read.
@@ -301,7 +301,7 @@ Leaf commands: 509
   Every supplier ranked by roll rejection rate, worst first. Permission: read.
 - `stitchledger fabric supplier-quality --as-of VALUE`
   Fabric supplier quality from roll inspection points and rejects. Permission: read.
-- `stitchledger fabric supplier-scorecard --supplier VALUE*`
+- `stitchledger fabric supplier-scorecard --supplier VALUE* --mode VALUE --delivery-days VALUE --quality-pct VALUE --price-cents VALUE --horizon-periods VALUE`
   Inspection and lab-test record for one fabric supplier. Permission: read.
 - `stitchledger fabric trim-cover --as-of VALUE --daily-pieces VALUE`
   Trim stock cover in days at a stated daily piece rate. Permission: read.
@@ -715,7 +715,7 @@ Leaf commands: 509
   Scheduled maintenance past its date, grouped by job kind. Permission: production.
 - `stitchledger planning order-board --as-of VALUE --limit VALUE`
   Every open order with stage percentages, soonest ship first. Permission: read.
-- `stitchledger planning order-risk --as-of VALUE`
+- `stitchledger planning order-risk --as-of VALUE --risk --delay-days VALUE --defect-rate-shock-bp VALUE`
   Open orders scored by time, production, packing and TNA slippage. Permission: read.
 - `stitchledger planning packing-integrity --as-of VALUE --max-carton-kg VALUE`
   Packed cartons audited against open orders, colour matrix and weight cap. Permission: production.
@@ -961,6 +961,8 @@ Leaf commands: 509
   Every open order with its booking, packing and cutoff risk. Permission: read.
 - `stitchledger schedule booking-cutoffs --as-of VALUE --horizon-days VALUE`
   Active bookings against cutoff, ship date and packed quantity. Permission: read.
+- `stitchledger schedule capacity-forecast --as-of VALUE --efficiency-bp VALUE --horizon-months VALUE --forecast VALUE`
+  Order book vs line capacity by month, with forecast simulation. Permission: read.
 - `stitchledger schedule capacity-profile --as-of VALUE --efficiency-bp VALUE --horizon-weeks VALUE`
   Cumulative remaining work by ship week against cumulative capacity. Permission: read.
 - `stitchledger schedule consolidation --as-of VALUE`
