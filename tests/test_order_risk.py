@@ -30,20 +30,12 @@ def _oracle(
     closed: int,
     shock_bp: int = 0,
 ) -> dict[str, str]:
-    pressure = (
-        Decimal(1)
-        if days_to_ship <= 0
-        else max(Decimal(0), Decimal(30 - days_to_ship) / 30)
-    )
+    pressure = Decimal(1) if days_to_ship <= 0 else max(Decimal(0), Decimal(30 - days_to_ship) / 30)
     late = _q(20 * pressure + 15 * Decimal(quantity - produced) / quantity)
-    payment = _q(
-        20 * Decimal(overdue_cents) / billed_cents
-        + 10 * Decimal(lc_overdue_bp) / 10_000
-    )
+    payment = _q(20 * Decimal(overdue_cents) / billed_cents + 10 * Decimal(lc_overdue_bp) / 10_000)
     rate = Decimal(defects) / produced + Decimal(shock_bp) / 10_000
     quality = _q(
-        15 * min(rate, Decimal("0.10")) / Decimal("0.10")
-        + 10 * Decimal(rejected) / closed
+        15 * min(rate, Decimal("0.10")) / Decimal("0.10") + 10 * Decimal(rejected) / closed
     )
     return {
         "late": str(late),
@@ -177,15 +169,9 @@ def test_risk_simulation_steady_without_payment_evidence(factory: Cli) -> None:
 def test_risk_terms_refuse_without_switch_and_out_of_range(factory: Cli) -> None:
     plain = factory.negative("planning order-risk", as_of="2026-02-01")
     assert "risk_simulation" not in plain
-    refused = factory.refused(
-        "planning order-risk", as_of="2026-03-25", delay_days=7, expect=2
-    )
+    refused = factory.refused("planning order-risk", as_of="2026-03-25", delay_days=7, expect=2)
     assert refused["error"] == "risk_terms_without_risk"
     refused = factory.refused(
-        "planning order-risk",
-        as_of="2026-03-25",
-        risk=True,
-        defect_rate_shock_bp=10_001,
-        expect=2,
+        "planning order-risk", as_of="2026-03-25", risk=True, defect_rate_shock_bp=10_001, expect=2
     )
     assert refused["error"] == "out_of_range"
