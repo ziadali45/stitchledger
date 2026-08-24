@@ -25,11 +25,7 @@ from stitchledger.domain_reliability import (
     replacement_candidates,
 )
 from stitchledger.domain_reliability_forecast import reliability_forecast_board
-from stitchledger.domain_schedule_risk import (
-    amendment_queue_board,
-    booking_cutoff_board,
-    tna_slippage_board,
-)
+from stitchledger.domain_schedule_risk import amendment_queue_board, tna_slippage_board
 from stitchledger.domain_scheduling import (
     advance_booking,
     consolidation_plan,
@@ -37,6 +33,7 @@ from stitchledger.domain_scheduling import (
     reschedule_booking,
     schedule_board,
 )
+from stitchledger.domain_shipment_risk import booking_cutoff_delay_risk
 from stitchledger.domain_stock_ageing import remnant_plan, trim_cover
 from stitchledger.domain_utilities import (
     meter_freshness_board,
@@ -84,8 +81,13 @@ def scheduling_commands() -> list[Command]:
             ),
             (
                 "schedule booking-cutoffs",
-                booking_cutoff_board,
-                ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
+                booking_cutoff_delay_risk,
+                (
+                    "cutoff_missed_present",
+                    "etd_after_ship_present",
+                    "cutoff_imminent_present",
+                    "delay_risk",
+                ),
             ),
         ),
     )
