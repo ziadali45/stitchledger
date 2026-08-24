@@ -19,11 +19,7 @@ from stitchledger.domain_capa_analytics import (
     repeat_finding_board,
 )
 from stitchledger.domain_capa_forecast import capa_closure_forecast
-from stitchledger.domain_coverage import (
-    absence_risk_board,
-    cross_training_plan,
-    skill_coverage_board,
-)
+from stitchledger.domain_coverage import absence_risk_board, skill_coverage_board
 from stitchledger.domain_cut_efficiency import cut_efficiency_board
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
 from stitchledger.domain_export import export_audit_csv, export_report_csv
@@ -90,6 +86,7 @@ from stitchledger.domain_trade_boards import (
 from stitchledger.domain_trend_boards import defect_cusum_board, line_efficiency_trend
 from stitchledger.domain_trim import order_trim_position, trim_queue, trim_reorder
 from stitchledger.domain_wip import wip_board, wip_value
+from stitchledger.domain_workforce_plan import cross_training_or_workforce
 from stitchledger.domain_workshop_boards import (
     fit_comment_board,
     incentive_payout_board,
@@ -139,8 +136,13 @@ def analytics_commands() -> list[Command]:
             ),
             (
                 "people cross-training",
-                cross_training_plan,
-                ("roster_cannot_fill", "training_needed"),
+                cross_training_or_workforce,
+                (
+                    "roster_cannot_fill",
+                    "training_needed",
+                    "workforce_plan_closes",
+                    "workforce_gap_unclosed",
+                ),
             ),
             ("people absence-risk", absence_risk_board, ("absence_risk_present", "watch")),
         ),
