@@ -113,7 +113,7 @@ Leaf commands: 510
   list buyer records. Permission: read.
 - `stitchledger buyer payment-profile --key VALUE* --as-of VALUE`
   Invoice ageing, weighted days overdue and penalty recovery. Permission: finance.
-- `stitchledger buyer profitability --key VALUE* --fx-rate VALUE`
+- `stitchledger buyer profitability --key VALUE* --fx-rate VALUE --forecast-months VALUE --forecast-from VALUE --fx-scenarios VALUE`
   Margin across every order for a buyer, with revenue concentration. Permission: finance.
 - `stitchledger buyer scorecard --key VALUE* --as-of VALUE`
   Orders, shipment punctuality, payment behaviour and findings. Permission: read.
@@ -249,8 +249,8 @@ Leaf commands: 510
   update debit-note record. Permission: finance; mutation.
 ## defect
 
-- `stitchledger defect pareto --po VALUE`
-  defect Pareto by code. Permission: quality.
+- `stitchledger defect pareto --po VALUE --mode VALUE --as-of VALUE --bucket-days VALUE --buckets VALUE --horizon-buckets VALUE --dhu-limit VALUE`
+  defect Pareto by code, or forecast mode with DHU trend. Permission: quality.
 ## defect-record
 
 - `stitchledger defect-record create --inspection-id VALUE* --defect-code VALUE* --category VALUE --count VALUE* --severity VALUE`
@@ -669,8 +669,8 @@ Leaf commands: 510
 
 - `stitchledger people absence-risk --as-of VALUE --window-days VALUE`
   Attendance rate per line from recorded operator-hours, worst first. Permission: production.
-- `stitchledger people cross-training --as-of VALUE --target-per-skill VALUE`
-  Deficit per skill against target depth, with named trainee candidates. Permission: production.
+- `stitchledger people cross-training --as-of VALUE --target-per-skill VALUE --mode VALUE --demand VALUE --horizon-weeks VALUE --trainer-capacity VALUE --training-weeks VALUE --hires-per-week VALUE --hire-lead-weeks VALUE --hire-cost-cents VALUE --training-cost-cents VALUE`
+  Cross-training depth, or workforce pipeline in workforce mode. Permission: production.
 - `stitchledger people efficiency-spread --as-of VALUE`
   Efficiency mean, range and spread share by sewing line. Permission: production.
 - `stitchledger people skill-coverage --as-of VALUE`
@@ -959,8 +959,8 @@ Leaf commands: 510
   Open buyer amendments by age and value impact. Permission: read.
 - `stitchledger schedule board --as-of VALUE`
   Every open order with its booking, packing and cutoff risk. Permission: read.
-- `stitchledger schedule booking-cutoffs --as-of VALUE --horizon-days VALUE`
-  Active bookings against cutoff, ship date and packed quantity. Permission: read.
+- `stitchledger schedule booking-cutoffs --as-of VALUE --horizon-days VALUE --mode VALUE --booking VALUE --delay-days VALUE --grace-days VALUE --required-date VALUE`
+  Active bookings against cutoff, or one booking's arrival risk. Permission: read.
 - `stitchledger schedule capacity-forecast --as-of VALUE --efficiency-bp VALUE --horizon-months VALUE --forecast VALUE`
   Order book vs line capacity by month, with forecast simulation. Permission: read.
 - `stitchledger schedule capacity-profile --as-of VALUE --efficiency-bp VALUE --horizon-weeks VALUE`
