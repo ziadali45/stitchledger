@@ -19,6 +19,7 @@ from stitchledger.domain_capa_analytics import (
     repeat_finding_board,
 )
 from stitchledger.domain_capa_forecast import capa_closure_forecast
+from stitchledger.domain_carbon_plan import utility_cost_or_carbon
 from stitchledger.domain_coverage import absence_risk_board, skill_coverage_board
 from stitchledger.domain_cut_efficiency import cut_efficiency_board
 from stitchledger.domain_documents import buyer_concentration, shipment_documents
@@ -71,7 +72,6 @@ from stitchledger.domain_supply_boards import (
     machine_downtime_pareto,
     maintenance_overdue_board,
     subcontractor_performance_board,
-    utility_cost_board,
 )
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
@@ -253,7 +253,12 @@ def analytics_commands() -> list[Command]:
             maintenance_overdue_board,
             ("maintenance_backlogged",),
         ),
-        ("query", "planning utility-cost", utility_cost_board, ("no_meter_readings",)),
+        (
+            "query",
+            "planning utility-cost",
+            utility_cost_or_carbon,
+            ("no_meter_readings", "carbon_no_emissions", "carbon_target_unmet"),
+        ),
         (
             "query",
             "planning subcontractor-performance",
