@@ -15,7 +15,7 @@ from stitchledger.domain_incentives import (
     scheme_simulation,
 )
 from stitchledger.domain_margin import margin_bridge, order_margin
-from stitchledger.domain_margin_forecast import buyer_profitability
+from stitchledger.domain_buyer_lifetime import buyer_profitability
 from stitchledger.domain_outsourcing import (
     process_yield_board,
     subcontract_exposure_board,

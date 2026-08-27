@@ -18,7 +18,8 @@ from stitchledger.domain_labels import (
     validate_upc_command,
     void_batch,
 )
-from stitchledger.domain_maintenance import complete_job, machine_board, machine_history
+from stitchledger.domain_machine_health import machine_board_mode
+from stitchledger.domain_maintenance import complete_job, machine_history
 from stitchledger.domain_reliability import (
     downtime_pareto_board,
     maintenance_backlog_board,
@@ -134,7 +135,12 @@ def people_commands() -> list[Command]:
 
 def maintenance_commands() -> list[Command]:
     return command_table( ("production", "maintenance-job complete", complete_job),
-        ("production_read", "machine board", machine_board, {"unless": "covered"}),
+        (
+            "production_read",
+            "machine board",
+            machine_board_mode,
+            ("maintenance_due", "critical_present", "at_risk_present", "watch_present"),
+        ),
         ("query", "machine history", machine_history, {"unless": "recorded"}),
         (
             "production_read",
