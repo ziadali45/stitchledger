@@ -113,7 +113,7 @@ Leaf commands: 510
   list buyer records. Permission: read.
 - `stitchledger buyer payment-profile --key VALUE* --as-of VALUE`
   Invoice ageing, weighted days overdue and penalty recovery. Permission: finance.
-- `stitchledger buyer profitability --key VALUE* --fx-rate VALUE --forecast-months VALUE --forecast-from VALUE --fx-scenarios VALUE`
+- `stitchledger buyer profitability --key VALUE* --fx-rate VALUE --forecast-months VALUE --forecast-from VALUE --fx-scenarios VALUE --rank-styles --rank-by VALUE --top VALUE --lifetime-as-of VALUE --lifetime-horizon-months VALUE --annual-retention-bp VALUE --annual-discount-bp VALUE`
   Margin across every order for a buyer, with revenue concentration. Permission: finance.
 - `stitchledger buyer scorecard --key VALUE* --as-of VALUE`
   Orders, shipment punctuality, payment behaviour and findings. Permission: read.
@@ -551,8 +551,8 @@ Leaf commands: 510
   update line-operator record. Permission: production; mutation.
 ## machine
 
-- `stitchledger machine board --as-of VALUE`
-  Per-machine reliability and preventive-due board as of a date. Permission: production.
+- `stitchledger machine board --as-of VALUE --mode VALUE --horizon-days VALUE --preventive-interval-days VALUE`
+  Machine board, or health-score mode with --mode health. Permission: production.
 - `stitchledger machine create --code VALUE* --name VALUE* --kind VALUE --line-id VALUE --installed-date VALUE*`
   create machine record. Permission: production; mutation.
 - `stitchledger machine downtime-pareto --period VALUE*`
@@ -733,8 +733,8 @@ Leaf commands: 510
   Open TNA tasks, overdue and blocked counts by owner. Permission: read.
 - `stitchledger planning tna-slack --as-of VALUE`
   Open TNA tasks by order with overdue and blocked counts. Permission: read.
-- `stitchledger planning utility-cost --as-of VALUE --days VALUE`
-  Metered utility consumption and cost by kind over a window. Permission: read.
+- `stitchledger planning utility-cost --as-of VALUE --days VALUE --mode VALUE --factors VALUE --options VALUE --target-reduction-pct VALUE --target-kg VALUE --budget-cents VALUE --lifetime-years VALUE`
+  Utility cost by kind, or the carbon plan in carbon_plan mode. Permission: read.
 - `stitchledger planning wash-batches --as-of VALUE --days VALUE`
   Wash batch outcomes and shrinkage against recipe target. Permission: production.
 - `stitchledger planning wip-board --limit VALUE`
