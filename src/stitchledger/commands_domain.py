@@ -13,6 +13,7 @@ from stitchledger.commands_common import (
     query_rows,
     ref,
 )
+from stitchledger.domain_defect_forecast import defect_pareto_forecast
 from stitchledger.domain_fabric import (
     inspect_roll,
     issue_reservation,
@@ -41,7 +42,7 @@ from stitchledger.domain_production import (
     move_bundle,
     wip_by_stage,
 )
-from stitchledger.domain_quality import defect_pareto, record_result, shipment_release_check
+from stitchledger.domain_quality import record_result, shipment_release_check
 from stitchledger.records import resolve_ref
 from stitchledger.render import Payload
 from stitchledger.specs_ops import STAGES
@@ -61,10 +62,22 @@ def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
     )
 
 
-def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload:
+def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload | tuple[Payload, int]:
     po_key = values.get("po")
     po_id = resolve_ref(ctx.db(), "purchase_orders", po_key, "po") if po_key else None
-    return defect_pareto(ctx.db(), po_id)
+    result = defect_pareto_forecast(
+        ctx.db(),
+        po_id,
+        mode=str(values["mode"]),
+        as_of=str(values["as_of"]),
+        bucket_days=int(str(values["bucket_days"])),
+        buckets=int(str(values["buckets"])),
+        horizon_buckets=int(str(values["horizon_buckets"])),
+        dhu_limit=str(values["dhu_limit"]),
+    )
+    if result.get("verdict") in ("defect_risk", "defect_watch"):
+        return result, 1
+    return result
 
 
 def domain_commands() -> list[Command]:
@@ -109,7 +122,20 @@ def domain_commands() -> list[Command]:
             (KEY,),
             help="AQL shipment release guard",
                 ),
-        quality_read("defect pareto", _defect_pareto, (opt("po"),), help="defect Pareto by code"),
+        quality_read(
+            "defect pareto",
+            _defect_pareto,
+            (
+                opt("po"),
+                opt("mode", default="pareto"),
+                opt("as_of"),
+                num("bucket_days", 7),
+                num("buckets", 6),
+                num("horizon_buckets", 3),
+                opt("dhu_limit"),
+            ),
+            help="defect Pareto by code, or forecast mode with DHU trend",
+        ),
         (
             "finance",
             "invoice pay",

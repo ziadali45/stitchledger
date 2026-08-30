@@ -6,8 +6,10 @@ from stitchledger.command_types import Arg, Command
 from stitchledger.commands_commercial import commercial_commands
 from stitchledger.commands_common import KEY, command_table, domain_rows, production, query_rows
 from stitchledger.domain_attendance import attendance_impact, skill_matrix, training_plan
+from stitchledger.domain_capacity_forecast import capacity_forecast
 from stitchledger.domain_capacity_profile import schedule_capacity_profile
 from stitchledger.domain_energy import energy_board, load_shift_plan, meter_history
+from stitchledger.domain_inventory_ageing import fabric_ageing_board
 from stitchledger.domain_labels import (
     label_payload,
     label_plan,
@@ -16,18 +18,15 @@ from stitchledger.domain_labels import (
     validate_upc_command,
     void_batch,
 )
-from stitchledger.domain_maintenance import complete_job, machine_board, machine_history
+from stitchledger.domain_machine_health import machine_board_mode
+from stitchledger.domain_maintenance import complete_job, machine_history
 from stitchledger.domain_reliability import (
     downtime_pareto_board,
     maintenance_backlog_board,
     replacement_candidates,
 )
 from stitchledger.domain_reliability_forecast import reliability_forecast_board
-from stitchledger.domain_schedule_risk import (
-    amendment_queue_board,
-    booking_cutoff_board,
-    tna_slippage_board,
-)
+from stitchledger.domain_schedule_risk import amendment_queue_board, tna_slippage_board
 from stitchledger.domain_scheduling import (
     advance_booking,
     consolidation_plan,
@@ -35,7 +34,8 @@ from stitchledger.domain_scheduling import (
     reschedule_booking,
     schedule_board,
 )
-from stitchledger.domain_stock_ageing import fabric_ageing, remnant_plan, trim_cover
+from stitchledger.domain_shipment_risk import booking_cutoff_delay_risk
+from stitchledger.domain_stock_ageing import remnant_plan, trim_cover
 from stitchledger.domain_utilities import (
     meter_freshness_board,
     peak_demand_board,
@@ -76,9 +76,19 @@ def scheduling_commands() -> list[Command]:
                 ("infeasible_present", "tight_present"),
             ),
             (
+                "schedule capacity-forecast",
+                capacity_forecast,
+                ("infeasible_present", "tight_present"),
+            ),
+            (
                 "schedule booking-cutoffs",
-                booking_cutoff_board,
-                ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present"),
+                booking_cutoff_delay_risk,
+                (
+                    "cutoff_missed_present",
+                    "etd_after_ship_present",
+                    "cutoff_imminent_present",
+                    "delay_risk",
+                ),
             ),
         ),
     )
@@ -109,7 +119,7 @@ def washing_commands() -> list[Command]:
 
 
 def stock_ageing_commands() -> list[Command]:
-    return command_table( ("query", "fabric ageing", fabric_ageing, {"unless": "current"}),
+    return command_table( ("query", "fabric ageing", fabric_ageing_board, {"unless": "current"}),
         ("query", "trim cover", trim_cover, {"unless": "covered"}),
         ("query", "remnant plan", remnant_plan, {"unless": "usable"}),
     )
@@ -125,7 +135,12 @@ def people_commands() -> list[Command]:
 
 def maintenance_commands() -> list[Command]:
     return command_table( ("production", "maintenance-job complete", complete_job),
-        ("production_read", "machine board", machine_board, {"unless": "covered"}),
+        (
+            "production_read",
+            "machine board",
+            machine_board_mode,
+            ("maintenance_due", "critical_present", "at_risk_present", "watch_present"),
+        ),
         ("query", "machine history", machine_history, {"unless": "recorded"}),
         (
             "production_read",

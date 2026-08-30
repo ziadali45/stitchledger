@@ -179,8 +179,8 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     spec.loader.exec_module(module)
     rendered = module.render()
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
-    assert "Leaf commands: 509" in rendered
-    assert len(all_commands()) == 509
+    assert "Leaf commands: 510" in rendered
+    assert len(all_commands()) == 510
     assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1468, 664)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "52 entities, 1,468 calculators and 664 insight reports" in readme
