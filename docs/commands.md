@@ -111,7 +111,7 @@ Leaf commands: 510
   Open order value plus outstanding invoices for one buyer. Permission: finance.
 - `stitchledger buyer list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list buyer records. Permission: read.
-- `stitchledger buyer payment-profile --key VALUE* --as-of VALUE`
+- `stitchledger buyer payment-profile --key VALUE* --as-of VALUE --behaviour-forecast-days VALUE --behaviour-window-days VALUE --expected-delay-days VALUE`
   Invoice ageing, weighted days overdue and penalty recovery. Permission: finance.
 - `stitchledger buyer profitability --key VALUE* --fx-rate VALUE --forecast-months VALUE --forecast-from VALUE --fx-scenarios VALUE --rank-styles --rank-by VALUE --top VALUE --lifetime-as-of VALUE --lifetime-horizon-months VALUE --annual-retention-bp VALUE --annual-discount-bp VALUE`
   Margin across every order for a buyer, with revenue concentration. Permission: finance.
@@ -171,8 +171,8 @@ Leaf commands: 510
 
 - `stitchledger certificate create --code VALUE* --kind VALUE --issuer VALUE* --scope VALUE --issued-date VALUE* --expiry-date VALUE*`
   create certificate record. Permission: quality; mutation.
-- `stitchledger certificate expiry --as-of VALUE --warn-days VALUE`
-  Every live certificate with days to expiry and warning state. Permission: read.
+- `stitchledger certificate expiry --as-of VALUE --warn-days VALUE --mode VALUE --audit-date VALUE --horizon-days VALUE --bucket-days VALUE --renewal-lead-days VALUE --required-kinds VALUE --required-skills VALUE`
+  Certificate expiry list, or the compliance forecast in forecast mode. Permission: read.
 - `stitchledger certificate list --status VALUE --search VALUE --limit VALUE --offset VALUE`
   list certificate records. Permission: quality.
 - `stitchledger certificate risk-board --as-of VALUE --horizon-days VALUE`
@@ -699,8 +699,8 @@ Leaf commands: 510
   Booked SMV load per ISO ship week versus active line capacity. Permission: read.
 - `stitchledger planning carton-cube --as-of VALUE`
   Packed carton weight discipline by open order. Permission: read.
-- `stitchledger planning cut-efficiency --as-of VALUE`
-  Cut plans, planned pieces and efficiency spread by status. Permission: read.
+- `stitchledger planning cut-efficiency --as-of VALUE --mode VALUE --target-efficiency-bp VALUE --min-saving-cents VALUE --style-code VALUE --status VALUE --top VALUE`
+  Cut-efficiency board, or fabric waste in fabric_waste mode. Permission: read.
 - `stitchledger planning dispatch-board --as-of VALUE --efficiency-bp VALUE`
   Open orders ranked by critical ratio, most urgent first. Permission: read.
 - `stitchledger planning dispatch-sequence --as-of VALUE --rule VALUE --efficiency-bp VALUE --extra-operators VALUE --overtime-minutes VALUE --exclude-line VALUE`
@@ -989,8 +989,8 @@ Leaf commands: 510
   create sewing-line record. Permission: production; mutation.
 - `stitchledger sewing-line efficiency --key VALUE* --as-of VALUE`
   One line-day: produced, DHU and efficiency against style SMV. Permission: read.
-- `stitchledger sewing-line efficiency-trend --as-of VALUE --window-days VALUE`
-  Sewing-line output trend: recent window against the one before. Permission: production.
+- `stitchledger sewing-line efficiency-trend --as-of VALUE --window-days VALUE --mode VALUE --horizon-days VALUE --target-efficiency-pct VALUE`
+  Line efficiency trend, or its learning forecast in forecast mode. Permission: production.
 - `stitchledger sewing-line hourly --key VALUE* --as-of VALUE`
   sewing-line hourly. Permission: read.
 - `stitchledger sewing-line list --status VALUE --search VALUE --limit VALUE --offset VALUE`
