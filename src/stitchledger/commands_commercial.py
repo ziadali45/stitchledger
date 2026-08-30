@@ -5,7 +5,8 @@ from __future__ import annotations
 from stitchledger.command_types import Arg, Command, req
 from stitchledger.commands_common import KEY, command_table, finance_read_rows
 from stitchledger.domain_amendments import amendment_impact, apply_amendment, approve_amendment
-from stitchledger.domain_buyer_econ import buyer_payment_profile, buyer_risk_board, credit_headroom
+from stitchledger.domain_buyer_econ import buyer_risk_board, credit_headroom
+from stitchledger.domain_buyer_lifetime import buyer_profitability
 from stitchledger.domain_certification import certification_board, renew_certification
 from stitchledger.domain_incentives import (
     approve_payout,
@@ -14,12 +15,13 @@ from stitchledger.domain_incentives import (
     payout_summary,
     scheme_simulation,
 )
-from stitchledger.domain_margin import buyer_profitability, margin_bridge, order_margin
+from stitchledger.domain_margin import margin_bridge, order_margin
 from stitchledger.domain_outsourcing import (
     process_yield_board,
     subcontract_exposure_board,
     vendor_scorecard_board,
 )
+from stitchledger.domain_payment_behaviour import buyer_payment_profile
 from stitchledger.domain_penalty import (
     accrue_penalties,
     penalty_exposure,
@@ -81,7 +83,9 @@ def margin_commands() -> list[Command]:
         ("purchase-order margin", order_margin, {"unless": "healthy"}),
         ("buyer profitability", buyer_profitability, {"unless": "healthy"}),
         ("finance buyer-risk-board", buyer_risk_board, {"unless": "calm"}),
-        ("buyer payment-profile", buyer_payment_profile, ("severe_overdue", "overdue_present")),
+        ("buyer payment-profile", buyer_payment_profile,
+         ("severe_overdue", "overdue_present", "payment_poor",
+          "payment_critical", "payment_no_history")),
         ("buyer credit-headroom", credit_headroom, ("over_limit", "proposed_exceeds")),
         ("purchase-order margin-bridge", margin_bridge, {"unless": "already_at_target"}),
     )
