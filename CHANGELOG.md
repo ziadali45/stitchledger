@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0
+
+Final depth: risk, forecast, ageing, lifetime, health, profit,
+carbon, efficiency, waste, payment and compliance analysis modes
+on existing commands, with exact Decimal money per currency and
+no writes from simulations. Modules split at real seams so every
+source module is under 500 lines except the frozen migration DDL.
+Duplication extra remains above the 800 ceiling and is stated
+plainly; the baseline was never raised.
+
+
 All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.

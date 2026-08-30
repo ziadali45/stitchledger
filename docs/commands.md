@@ -713,7 +713,7 @@ Leaf commands: 510
   Completed maintenance downtime by machine kind, Pareto ordered. Permission: production.
 - `stitchledger planning maintenance-overdue --as-of VALUE`
   Scheduled maintenance past its date, grouped by job kind. Permission: production.
-- `stitchledger planning order-board --as-of VALUE --limit VALUE`
+- `stitchledger planning order-board --as-of VALUE --limit VALUE --order-book-months VALUE`
   Every open order with stage percentages, soonest ship first. Permission: read.
 - `stitchledger planning order-risk --as-of VALUE --risk --delay-days VALUE --defect-rate-shock-bp VALUE`
   Open orders scored by time, production, packing and TNA slippage. Permission: read.
