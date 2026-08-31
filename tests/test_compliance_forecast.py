@@ -2,36 +2,15 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate
+from tests.conftest import Cli, certificate, certify_operator
 
 AS_OF = "2026-03-20"
 AUDIT = "2026-06-30"
 
 
-def _operator(factory: Cli, code: str, skill: str, issued: str, expiry: str) -> None:
-    factory.operator_certification(
-        code,
-        operator_code=code,
-        skill=skill,
-        level="advanced",
-        issued_date=issued,
-        expiry_date=expiry,
-    )
-
-
-def _forecast(factory: Cli, **fields: object) -> dict:
-    stated: dict[str, object] = {
-        "as_of": AS_OF,
-        "mode": "forecast",
-        "audit_date": AUDIT,
-        "horizon_days": 179,
-        "bucket_days": 30,
-        "renewal_lead_days": 45,
-        "required_kinds": "social_audit,quality_system,fire_safety",
-        "required_skills": "sewing,overlock",
-    }
-    stated.update(fields)
-    return factory.negative("certificate expiry", **stated)
+def _forecast(factory: Cli, *, ok: bool = False, **fields: object) -> dict:
+    run = factory.ok if ok else factory.negative
+    return run("certificate expiry", as_of=AS_OF, mode="forecast", **fields)
 
 
 def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
@@ -49,9 +28,10 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     factory.ok("certificate transition", key="CHEM-1", to="expired")
     certificate(factory, "REC-1", "recycled", "2026-04-01", issued="2025-04-01")
     factory.ok("certificate transition", key="REC-1", to="revoked")
-    _operator(factory, "OP-Q", "quality", "2025-03-21", "2026-03-20")
-    _operator(factory, "OP-SEW", "sewing", "2025-05-20", "2026-05-19")
-    _operator(factory, "OP-OVR", "overlock", "2025-09-16", "2026-09-15")
+    certify_operator(factory, "OP-Q", "OP-Q", "quality", "advanced", "2025-03-21", "2026-03-20")
+    certify_operator(factory, "OP-SEW", "OP-SEW", "sewing", "advanced", "2025-05-20", "2026-05-19")
+    certify_operator(factory, "OP-OVR", "OP-OVR", "overlock", "advanced",
+        "2025-09-16", "2026-09-15")
     factory.audit_finding(
         category="safety",
         severity="critical",
@@ -61,7 +41,11 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     factory.capa_action("CAPA-1", action="Clear corridor", owner="Rahim", due_date="2026-06-01")
     factory.capa_action("CAPA-2", action="Exit drill", owner="Rahim", due_date="2026-07-10")
 
-    payload = _forecast(factory)
+    payload = _forecast(
+        factory, audit_date=AUDIT, horizon_days=179, bucket_days=30,
+        renewal_lead_days=45, required_kinds="social_audit,quality_system,fire_safety",
+        required_skills="sewing,overlock",
+    )
     # Hand oracle: as_of + 179 days = 2026-09-15, six 30-day buckets
     # Mar20-Apr18 .. Aug17-Sep15; audit is 102 days out.
     assert payload["verdict"] == "compliance_not_ready"
@@ -174,22 +158,22 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     assert [row["required_skills_covered_at_end"] for row in rows] == [2, 2, 1, 1, 1, 1]
     assert [row["covered_at_end"] for row in rows] == [False] * 6
     # A forecast writes nothing: it repeats identically.
-    assert _forecast(factory) == payload
+    assert _forecast(
+        factory, audit_date=AUDIT, horizon_days=179, bucket_days=30,
+        renewal_lead_days=45, required_kinds="social_audit,quality_system,fire_safety",
+        required_skills="sewing,overlock",
+    ) == payload
 
 
 def test_forecast_ready_touching_renewal_and_watch(factory: Cli) -> None:
     # Successor issued the day after expiry: no gap, coverage merges.
     certificate(factory, "QS-1", "quality_system", "2026-06-30", issued="2025-07-01")
     certificate(factory, "QS-2", "quality_system", "2027-06-30", issued="2026-07-01")
-    _operator(factory, "OP-OVR", "overlock", "2026-01-01", "2027-01-01")
-    ready = factory.ok(
-        "certificate expiry",
-        as_of=AS_OF,
-        mode="forecast",
-        audit_date=AUDIT,
-        horizon_days=179,
-        required_kinds="quality_system",
-        required_skills="overlock",
+    certify_operator(factory, "OP-OVR", "OP-OVR", "overlock", "advanced",
+        "2026-01-01", "2027-01-01")
+    ready = _forecast(
+        factory, ok=True, audit_date=AUDIT, horizon_days=179,
+        required_kinds="quality_system", required_skills="overlock",
     )
     assert ready["verdict"] == "compliance_ready"
     assert ready["blockers"] == [] and ready["watch_reasons"] == []
@@ -202,14 +186,9 @@ def test_forecast_ready_touching_renewal_and_watch(factory: Cli) -> None:
     assert ready["binding_requirement"] == "skill:overlock"
     # Default audit date is the horizon end; widening warn to 120
     # puts overlock cover (108 days past Sep15) on watch.
-    watch = factory.negative(
-        "certificate expiry",
-        as_of=AS_OF,
-        mode="forecast",
-        horizon_days=179,
-        warn_days=120,
-        required_kinds="quality_system",
-        required_skills="overlock",
+    watch = _forecast(
+        factory, horizon_days=179, warn_days=120,
+        required_kinds="quality_system", required_skills="overlock",
     )
     assert watch["verdict"] == "compliance_watch"
     assert watch["audit_date"] == "2026-09-15"
@@ -219,7 +198,7 @@ def test_forecast_ready_touching_renewal_and_watch(factory: Cli) -> None:
 
 
 def test_forecast_no_evidence_and_present_defaults(factory: Cli) -> None:
-    empty = factory.negative("certificate expiry", as_of=AS_OF, mode="forecast")
+    empty = _forecast(factory)
     assert empty["verdict"] == "compliance_no_evidence"
     assert empty["required_kinds"] == [] and empty["required_skills"] == []
     assert empty["required_kinds_source"] == "present_on_file"
@@ -228,8 +207,8 @@ def test_forecast_no_evidence_and_present_defaults(factory: Cli) -> None:
     assert empty["rows"][-1]["start_date"] == empty["rows"][-1]["end_date"] == "2026-09-16"
     assert empty["rows"][-1]["days"] == 1
     certificate(factory, "ORG-1", "organic", "2026-03-01", issued="2025-03-02")
-    _operator(factory, "OP-SEW", "sewing", "2026-01-01", "2027-01-01")
-    payload = factory.negative("certificate expiry", as_of=AS_OF, mode="forecast")
+    certify_operator(factory, "OP-SEW", "OP-SEW", "sewing", "advanced", "2026-01-01", "2027-01-01")
+    payload = _forecast(factory)
     assert payload["verdict"] == "compliance_not_ready"
     assert payload["required_kinds"] == ["organic"]
     assert payload["required_skills"] == ["sewing"]
@@ -262,13 +241,7 @@ def test_default_mode_unchanged_and_refusals(factory: Cli) -> None:
     ):
         factory.refused("certificate expiry", expect=expect, error=code, **{**base, **fields})
     # Forecast parameters in the default mode refuse, not ignore.
-    factory.refused(
-        "certificate expiry", expect=1, error="bad_requirement", as_of=AS_OF, audit_date=AUDIT
-    )
-    factory.refused(
-        "certificate expiry",
-        expect=1,
-        error="bad_requirement",
-        as_of=AS_OF,
-        required_kinds="organic",
-    )
+    for fields in ({"audit_date": AUDIT}, {"required_kinds": "organic"}):
+        factory.refused(
+            "certificate expiry", expect=1, error="bad_requirement", as_of=AS_OF, **fields
+        )

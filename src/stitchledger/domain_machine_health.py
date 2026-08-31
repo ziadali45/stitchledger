@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal, localcontext
 
+from stitchledger import domain_analysis_common as analysis
 from stitchledger import validate as v
 from stitchledger.domain_maintenance import PREVENTIVE_INTERVAL_DAYS, machine_board
 from stitchledger.errors import fail
@@ -49,14 +50,6 @@ WATCH_MIN = Decimal(70)
 AT_RISK_MIN = Decimal(50)
 
 
-def _q2(value: Decimal) -> str:
-    return str(v.quantize(value))
-
-
-def _q4(value: Decimal) -> str:
-    return str(v.quantize(value, "0.0001"))
-
-
 def _capped(raw: Decimal, cap: Decimal) -> Decimal:
     """A declared cap, applied openly: the row states both sides."""
     return min(raw, cap)
@@ -80,16 +73,6 @@ class _Machine:
     open_due: int = 0
     open_future: int = 0
     breakdown_dates: list[date] = field(default_factory=list)
-
-
-def _band(score: Decimal) -> str:
-    if score >= HEALTHY_MIN:
-        return "healthy"
-    if score >= WATCH_MIN:
-        return "watch"
-    if score >= AT_RISK_MIN:
-        return "at_risk"
-    return "critical"
 
 
 def _preventive_penalty(days_until_due: int, horizon: int, interval: int) -> Decimal:
@@ -234,8 +217,8 @@ def _health_board(
                     machine.prior_breakdowns += 1
         machines.append(machine)
 
-    fleet_breakdowns = sum(m.breakdowns for m in machines)
-    fleet_downtime = sum(m.downtime_minutes for m in machines)
+    fleet_breakdowns = analysis.total(machines, "breakdowns")
+    fleet_downtime = analysis.total(machines, "downtime_minutes")
     fleet_mttr = (
         Decimal(fleet_downtime) / fleet_breakdowns if fleet_breakdowns else None
     )
@@ -269,7 +252,8 @@ def _health_board(
                 ),
             }
             score = Decimal(100) - sum(penalties.values(), Decimal(0))
-            band = _band(score)
+            band = analysis.band_of(score, ((HEALTHY_MIN, "healthy"), (WATCH_MIN, "watch"),
+                                   (AT_RISK_MIN, "at_risk")), "critical")
 
             breakdowns_180 = machine.recent_breakdowns + machine.prior_breakdowns
             observed_days = min(TREND_DAYS, exposure)
@@ -324,21 +308,16 @@ def _health_board(
             else:
                 action, service_date = "monitor", None
 
-            reasons = []
-            if machine.recent_breakdowns:
-                reasons.append("recent_breakdowns")
-            if machine.recent_downtime:
-                reasons.append("recent_downtime")
-            if overdue_preventive:
-                reasons.append("preventive_overdue")
-            elif days_until_due <= horizon:
-                reasons.append("preventive_due_in_horizon")
-            if trend_rise:
-                reasons.append("breakdown_trend_rising")
-            if machine.open_overdue:
-                reasons.append("open_backlog_overdue")
-            if exposure < RECENT_DAYS:
-                reasons.append("low_exposure")
+            reasons = [name for applies, name in (
+                (bool(machine.recent_breakdowns), "recent_breakdowns"),
+                (bool(machine.recent_downtime), "recent_downtime"),
+                (overdue_preventive, "preventive_overdue"),
+                (not overdue_preventive and days_until_due <= horizon,
+                 "preventive_due_in_horizon"),
+                (bool(trend_rise), "breakdown_trend_rising"),
+                (bool(machine.open_overdue), "open_backlog_overdue"),
+                (exposure < RECENT_DAYS, "low_exposure"),
+            ) if applies]
 
             scored.append(
                 (
@@ -349,55 +328,35 @@ def _health_board(
                         "kind": machine.kind,
                         "installed_date": machine.installed.isoformat(),
                         "exposure_days": exposure,
-                        "health_score": _q2(score),
+                        "health_score": analysis.decimal_text(score),
                         "band": band,
-                        "penalties": {name: _q2(value) for name, value in penalties.items()},
+                        "penalties": {name: analysis.decimal_text(value)
+                                      for name, value in penalties.items()},
                         "breakdowns": machine.breakdowns,
                         "recent_breakdowns_90d": machine.recent_breakdowns,
                         "prior_breakdowns_90d": machine.prior_breakdowns,
                         "recent_downtime_minutes_90d": machine.recent_downtime,
                         "recent_repair_cost_cents_90d": machine.recent_cost_cents,
                         "inspections_done": machine.inspections_done,
-                        "last_breakdown": (
-                            machine.last_breakdown.isoformat()
-                            if machine.last_breakdown
-                            else None
-                        ),
-                        "last_preventive": (
-                            machine.last_preventive.isoformat()
-                            if machine.last_preventive
-                            else None
-                        ),
+                        "last_breakdown": analysis.date_text(machine.last_breakdown),
+                        "last_preventive": analysis.date_text(machine.last_preventive),
                         "next_preventive_due": next_due.isoformat(),
                         "days_until_preventive_due": days_until_due,
                         "open_jobs_overdue": machine.open_overdue,
                         "open_jobs_due": machine.open_due,
                         "open_jobs_future": machine.open_future,
-                        "breakdown_rate_per_day": _q4(rate) if rate is not None else None,
-                        "expected_breakdowns_horizon": (
-                            _q4(expected) if expected is not None else None
-                        ),
-                        "mttr_minutes": _q2(own_mttr) if own_mttr is not None else None,
-                        "mttr_used_minutes": (
-                            _q2(mttr_used) if mttr_used is not None else None
-                        ),
+                        "breakdown_rate_per_day": analysis.decimal_text(rate, "0.0001"),
+                        "expected_breakdowns_horizon": analysis.decimal_text(expected, "0.0001"),
+                        "mttr_minutes": analysis.decimal_text(own_mttr),
+                        "mttr_used_minutes": analysis.decimal_text(mttr_used),
                         "mttr_source": mttr_source,
-                        "expected_downtime_minutes_horizon": (
-                            _q2(expected_downtime)
-                            if expected_downtime is not None
-                            else None
-                        ),
-                        "days_to_expected_failure": (
-                            _q2(days_to_failure) if days_to_failure is not None else None
-                        ),
-                        "predicted_next_breakdown_date": (
-                            predicted_date.isoformat() if predicted_date else None
-                        ),
+                        "expected_downtime_minutes_horizon": analysis.decimal_text(
+                            expected_downtime),
+                        "days_to_expected_failure": analysis.decimal_text(days_to_failure),
+                        "predicted_next_breakdown_date": analysis.date_text(predicted_date),
                         "forecast_confidence": _confidence(exposure, breakdowns_180),
                         "recommended_action": action,
-                        "recommended_service_date": (
-                            service_date.isoformat() if service_date else None
-                        ),
+                        "recommended_service_date": analysis.date_text(service_date),
                         "reasons": reasons,
                     },
                 )
@@ -406,21 +365,15 @@ def _health_board(
     rows = [row for _, _, row in scored]
     bands = {name: sum(1 for row in rows if row["band"] == name)
              for name in ("healthy", "watch", "at_risk", "critical")}
-    if not rows:
-        verdict = "no_machines"
-    elif bands["critical"]:
-        verdict = "critical_present"
-    elif bands["at_risk"]:
-        verdict = "at_risk_present"
-    elif bands["watch"]:
-        verdict = "watch_present"
-    else:
-        verdict = "healthy"
-    mean_score = (
-        sum((score for score, _, _ in scored), Decimal(0)) / len(scored)
-        if scored
-        else None
+    verdict = analysis.verdict_of(
+        (not rows, "no_machines"),
+        (bool(bands["critical"]), "critical_present"),
+        (bool(bands["at_risk"]), "at_risk_present"),
+        (bool(bands["watch"]), "watch_present"),
+        default="healthy",
     )
+    mean_score = (sum((score for score, _, _ in scored), Decimal(0)) / len(scored)
+                  if scored else None)
     return verdict, {
         "mode": "health",
         "as_of": as_of.isoformat(),
@@ -428,29 +381,30 @@ def _health_board(
         "horizon_end": (as_of + timedelta(days=horizon)).isoformat(),
         "preventive_interval_days": interval,
         "weights": {
-            "failure_cap": _q2(FAILURE_CAP),
-            "failure_points_each_recent_breakdown": _q2(FAILURE_POINTS_EACH),
-            "downtime_cap": _q2(DOWNTIME_CAP),
-            "downtime_minutes_per_point": _q2(DOWNTIME_MINUTES_PER_POINT),
-            "preventive_cap": _q2(PREVENTIVE_CAP),
-            "trend_cap": _q2(TREND_CAP),
-            "trend_points_each_rise": _q2(TREND_POINTS_EACH),
-            "backlog_cap": _q2(BACKLOG_CAP),
+            "failure_cap": analysis.decimal_text(FAILURE_CAP),
+            "failure_points_each_recent_breakdown": analysis.decimal_text(FAILURE_POINTS_EACH),
+            "downtime_cap": analysis.decimal_text(DOWNTIME_CAP),
+            "downtime_minutes_per_point": analysis.decimal_text(DOWNTIME_MINUTES_PER_POINT),
+            "preventive_cap": analysis.decimal_text(PREVENTIVE_CAP),
+            "trend_cap": analysis.decimal_text(TREND_CAP),
+            "trend_points_each_rise": analysis.decimal_text(TREND_POINTS_EACH),
+            "backlog_cap": analysis.decimal_text(BACKLOG_CAP),
             "bands": {
-                "healthy_min": _q2(HEALTHY_MIN),
-                "watch_min": _q2(WATCH_MIN),
-                "at_risk_min": _q2(AT_RISK_MIN),
+                "healthy_min": analysis.decimal_text(HEALTHY_MIN),
+                "watch_min": analysis.decimal_text(WATCH_MIN),
+                "at_risk_min": analysis.decimal_text(AT_RISK_MIN),
             },
         },
         "machines": len(rows),
         "bands": bands,
-        "critical": [row["machine"] for row in rows if row["band"] == "critical"],
-        "at_risk": [row["machine"] for row in rows if row["band"] == "at_risk"],
-        "watch": [row["machine"] for row in rows if row["band"] == "watch"],
-        "mean_health_score": _q2(mean_score) if mean_score is not None else None,
-        "fleet_expected_breakdowns_horizon": _q4(fleet_expected) if rows else None,
+        "critical": analysis.pluck((r for r in rows if r["band"] == "critical"), "machine"),
+        "at_risk": analysis.pluck((r for r in rows if r["band"] == "at_risk"), "machine"),
+        "watch": analysis.pluck((r for r in rows if r["band"] == "watch"), "machine"),
+        "mean_health_score": analysis.decimal_text(mean_score),
+        "fleet_expected_breakdowns_horizon": (
+            analysis.decimal_text(fleet_expected, "0.0001") if rows else None),
         "fleet_expected_downtime_minutes_horizon": (
-            _q2(fleet_expected_downtime) if rows and downtime_known else None
+            analysis.decimal_text(fleet_expected_downtime) if rows and downtime_known else None
         ),
         "excluded": excluded,
         "limits": [

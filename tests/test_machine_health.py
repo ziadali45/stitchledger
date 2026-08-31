@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
-from tests.conftest import Cli, machine
+from tests.conftest import (
+    Cli,
+    assert_fields,
+    column,
+    half_up_fraction,
+    index_by,
+    machine,
+    machine_board,
+    machine_job,
+)
 
 AS_OF = "2026-03-31"
-
-
-def q(value: Fraction, places: str = "0.01") -> str:
-    decimal = Decimal(value.numerator) / Decimal(value.denominator)
-    return str(decimal.quantize(Decimal(places), rounding=ROUND_HALF_UP))
 
 
 def oracle(
@@ -41,31 +44,8 @@ def oracle(
         "backlog": min(Fraction(15), Fraction(5 * open_overdue + open_due)),
     }
     score = Fraction(100) - sum(penalties.values(), Fraction(0))
-    return {name: q(value) for name, value in penalties.items()}, q(score)
-
-
-def job(
-    cli: Cli,
-    code: str,
-    machine_code: str,
-    kind: str,
-    scheduled: str,
-    *,
-    completed: str | None = None,
-    downtime: int = 0,
-    cost: str = "10.00",
-) -> None:
-    cli.maintenance_job(
-        code, machine_id=machine_code, kind=kind, scheduled_date=scheduled
-    )
-    if completed is not None:
-        cli.ok(
-            "maintenance-job complete",
-            key=code,
-            completed_date=completed,
-            downtime_minutes=downtime,
-            cost=cost,
-        )
+    rendered = {name: half_up_fraction(value) for name, value in penalties.items()}
+    return rendered, half_up_fraction(score)
 
 
 def seed_fleet(factory: Cli) -> None:
@@ -76,43 +56,41 @@ def seed_fleet(factory: Cli) -> None:
     factory.ok("machine transition", key="M-OLD", to="retired")
     machine(factory, "M-FUTURE", installed="2026-05-01")
     # M-BAD: one prior breakdown, four recent, preventive long overdue.
-    job(factory, "B-PREV", "M-BAD", "preventive", "2025-09-01", completed="2025-09-01")
-    job(factory, "B-0", "M-BAD", "breakdown", "2025-12-01",
+    machine_job(factory, "B-PREV", "M-BAD", "preventive", "2025-09-01", completed="2025-09-01")
+    machine_job(factory, "B-0", "M-BAD", "breakdown", "2025-12-01",
         completed="2025-12-01", downtime=60)
     for index, (day, downtime) in enumerate(
         (("2026-01-10", 120), ("2026-02-09", 180), ("2026-03-01", 90),
          ("2026-03-20", 210))
     ):
-        job(factory, f"B-{index + 1}", "M-BAD", "breakdown", day,
+        machine_job(factory, f"B-{index + 1}", "M-BAD", "breakdown", day,
             completed=day, downtime=downtime, cost="20.00")
-    job(factory, "B-OPEN-1", "M-BAD", "inspection", "2026-03-01")
-    job(factory, "B-OPEN-2", "M-BAD", "preventive", "2026-03-15")
+    machine_job(factory, "B-OPEN-1", "M-BAD", "inspection", "2026-03-01")
+    machine_job(factory, "B-OPEN-2", "M-BAD", "preventive", "2026-03-15")
     # Completed after as_of: excluded, never scored.
-    job(factory, "B-FUTURE", "M-BAD", "breakdown", "2026-04-10",
+    machine_job(factory, "B-FUTURE", "M-BAD", "breakdown", "2026-04-10",
         completed="2026-04-10", downtime=999)
     # Retired machine's breakdown stays out of fleet MTTR.
-    job(factory, "OLD-1", "M-OLD", "breakdown", "2026-03-01",
+    machine_job(factory, "OLD-1", "M-OLD", "breakdown", "2026-03-01",
         completed="2026-03-01", downtime=999)
     # M-OK: fresh preventive, no breakdowns.
-    job(factory, "OK-PREV", "M-OK", "preventive", "2026-03-01", completed="2026-03-01")
+    machine_job(factory, "OK-PREV", "M-OK", "preventive", "2026-03-01", completed="2026-03-01")
     # M-MID: young machine, one recent breakdown, preventive due soon,
     # one job due today, and a completion before install (excluded).
-    job(factory, "MID-EARLY", "M-MID", "breakdown", "2026-01-01",
+    machine_job(factory, "MID-EARLY", "M-MID", "breakdown", "2026-01-01",
         completed="2026-01-01", downtime=500)
-    job(factory, "MID-1", "M-MID", "breakdown", "2026-03-10",
+    machine_job(factory, "MID-1", "M-MID", "breakdown", "2026-03-10",
         completed="2026-03-10", downtime=45)
-    job(factory, "MID-OPEN", "M-MID", "inspection", AS_OF)
-    job(factory, "MID-LATER", "M-MID", "preventive", "2026-04-15")
+    machine_job(factory, "MID-OPEN", "M-MID", "inspection", AS_OF)
+    machine_job(factory, "MID-LATER", "M-MID", "preventive", "2026-04-15")
 
 
 def test_health_score_matches_oracle_and_forecast(factory: Cli) -> None:
     seed_fleet(factory)
-    result = factory.negative("machine board", as_of=AS_OF, mode="health")
-    assert result["verdict"] == "critical_present"
-    assert result["mode"] == "health"
-    assert result["machines"] == 3
-    assert result["bands"] == {"healthy": 1, "watch": 1, "at_risk": 0, "critical": 1}
-    assert result["critical"] == ["M-BAD"] and result["watch"] == ["M-MID"]
+    result = machine_board(factory, AS_OF, outcome="negative", mode="health")
+    assert_fields(result, verdict="critical_present", mode="health", machines=3,
+                  bands={"healthy": 1, "watch": 1, "at_risk": 0, "critical": 1},
+                  critical=["M-BAD"], watch=["M-MID"])
     assert result["excluded"] == {
         "machines_not_active": 1,
         "machines_not_yet_installed": 1,
@@ -120,9 +98,9 @@ def test_health_score_matches_oracle_and_forecast(factory: Cli) -> None:
         "before_install_jobs": 1,
         "undated_completed_jobs": 0,
     }
-    assert [row["machine"] for row in result["rows"]] == ["M-BAD", "M-MID", "M-OK"]
+    assert column(result["rows"], "machine") == ["M-BAD", "M-MID", "M-OK"]
 
-    rows = {row["machine"]: row for row in result["rows"]}
+    rows = index_by(result["rows"], "machine")
     expected = {
         "M-BAD": oracle(recent=4, prior=1, recent_downtime=600,
                         days_until_due=-121, open_overdue=2, open_due=0),
@@ -137,45 +115,40 @@ def test_health_score_matches_oracle_and_forecast(factory: Cli) -> None:
     assert rows["M-BAD"]["health_score"] == "11.00"
     assert rows["M-MID"]["health_score"] == "84.00"
     assert rows["M-OK"]["health_score"] == "100.00"
-    assert result["mean_health_score"] == q(Fraction(11 + 84 + 100, 3))
+    assert result["mean_health_score"] == half_up_fraction(Fraction(11 + 84 + 100, 3))
 
     bad = rows["M-BAD"]
-    assert bad["band"] == "critical"
-    assert bad["recommended_action"] == "immediate_service"
-    assert bad["recommended_service_date"] == AS_OF
-    assert bad["next_preventive_due"] == "2025-11-30"
-    assert bad["recent_repair_cost_cents_90d"] == 8000
+    assert_fields(bad, band="critical", recommended_action="immediate_service",
+                  recommended_service_date=AS_OF, next_preventive_due="2025-11-30",
+                  recent_repair_cost_cents_90d=8000)
     # Rate oracle: 5 breakdowns in 180 days over a 30-day horizon.
-    assert bad["breakdown_rate_per_day"] == q(Fraction(5, 180), "0.0001")
-    assert bad["expected_breakdowns_horizon"] == q(Fraction(5, 180) * 30, "0.0001")
-    assert bad["mttr_minutes"] == q(Fraction(660, 5))
-    assert bad["expected_downtime_minutes_horizon"] == q(Fraction(5, 6) * 132)
-    assert bad["days_to_expected_failure"] == q(Fraction(180, 5))
+    assert bad["breakdown_rate_per_day"] == half_up_fraction(Fraction(5, 180), "0.0001")
+    assert bad["expected_breakdowns_horizon"] == half_up_fraction(Fraction(5, 180) * 30, "0.0001")
+    assert bad["mttr_minutes"] == half_up_fraction(Fraction(660, 5))
+    assert bad["expected_downtime_minutes_horizon"] == half_up_fraction(Fraction(5, 6) * 132)
+    assert bad["days_to_expected_failure"] == half_up_fraction(Fraction(180, 5))
     assert bad["predicted_next_breakdown_date"] == "2026-05-06"
-    assert bad["forecast_confidence"] == "higher"
+    assert_fields(bad, forecast_confidence="higher")
     assert "preventive_overdue" in bad["reasons"]
     assert "breakdown_trend_rising" in bad["reasons"]
 
     mid = rows["M-MID"]
-    assert mid["band"] == "watch" and mid["exposure_days"] == 75
-    assert mid["forecast_confidence"] == "low"
-    assert mid["expected_breakdowns_horizon"] == q(Fraction(1, 75) * 30, "0.0001")
-    assert mid["expected_downtime_minutes_horizon"] == q(Fraction(2, 5) * 45)
-    assert mid["recommended_action"] == "plan_preventive"
-    assert mid["recommended_service_date"] == "2026-04-15"
+    assert_fields(mid, band="watch", exposure_days=75, forecast_confidence="low")
+    assert mid["expected_breakdowns_horizon"] == half_up_fraction(Fraction(1, 75) * 30, "0.0001")
+    assert mid["expected_downtime_minutes_horizon"] == half_up_fraction(Fraction(2, 5) * 45)
+    assert_fields(mid, recommended_action="plan_preventive",
+                  recommended_service_date="2026-04-15")
     assert "low_exposure" in mid["reasons"]
 
     ok = rows["M-OK"]
-    assert ok["band"] == "healthy" and ok["recommended_action"] == "monitor"
-    assert ok["recommended_service_date"] is None
-    assert ok["expected_breakdowns_horizon"] == "0.0000"
-    assert ok["mttr_source"] == "fleet"
-    assert ok["expected_downtime_minutes_horizon"] == "0.00"
+    assert_fields(ok, band="healthy", recommended_action="monitor",
+                  recommended_service_date=None, expected_breakdowns_horizon="0.0000",
+                  mttr_source="fleet", expected_downtime_minutes_horizon="0.00")
 
-    assert result["fleet_expected_breakdowns_horizon"] == q(
+    assert result["fleet_expected_breakdowns_horizon"] == half_up_fraction(
         Fraction(5, 6) + Fraction(2, 5), "0.0001"
     )
-    assert result["fleet_expected_downtime_minutes_horizon"] == q(
+    assert result["fleet_expected_downtime_minutes_horizon"] == half_up_fraction(
         Fraction(110 + 18)
     )
 
@@ -186,9 +159,9 @@ def test_window_boundaries_and_custom_interval(factory: Cli) -> None:
     # before: prior window. On as_of: recent window.
     for code, day in (("J-180", "2025-10-02"), ("J-90", "2025-12-31"),
                       ("J-0", AS_OF)):
-        job(factory, code, "M-1", "breakdown", day, completed=day, downtime=30)
-    job(factory, "J-PREV", "M-1", "preventive", "2026-03-01", completed="2026-03-01")
-    result = factory.ok("machine board", as_of=AS_OF, mode="health")
+        machine_job(factory, code, "M-1", "breakdown", day, completed=day, downtime=30)
+    machine_job(factory, "J-PREV", "M-1", "preventive", "2026-03-01", completed="2026-03-01")
+    result = machine_board(factory, AS_OF, mode="health")
     row = result["rows"][0]
     assert row["breakdowns"] == 3
     assert row["recent_breakdowns_90d"] == 1
@@ -200,9 +173,8 @@ def test_window_boundaries_and_custom_interval(factory: Cli) -> None:
 
     # A 10-day preventive interval makes the same machine overdue:
     # due 2026-03-11, twenty days overdue, preventive penalty capped.
-    tight = factory.negative(
-        "machine board", as_of=AS_OF, mode="health", preventive_interval_days=10
-    )
+    tight = machine_board(factory, AS_OF, outcome="negative", mode="health",
+                          preventive_interval_days=10)
     tight_row = tight["rows"][0]
     penalties, score = oracle(recent=1, prior=1, recent_downtime=30,
                               days_until_due=-20, open_overdue=0, open_due=0,
@@ -215,28 +187,26 @@ def test_window_boundaries_and_custom_interval(factory: Cli) -> None:
 
 def test_board_mode_unchanged_and_inputs_refused(factory: Cli) -> None:
     seed_fleet(factory)
-    board = factory.negative("machine board", as_of=AS_OF)
+    board = machine_board(factory, AS_OF, outcome="negative")
     assert board["verdict"] == "maintenance_due"
     assert "mode" not in board and "health_score" not in board["rows"][0]
-    explicit = factory.negative("machine board", as_of=AS_OF, mode="board")
+    explicit = machine_board(factory, AS_OF, outcome="negative", mode="board")
     assert explicit == board
-    factory.refused("machine board", as_of=AS_OF, horizon_days=60,
-                    expect=2, error="health_requires_mode")
-    factory.refused("machine board", as_of=AS_OF, preventive_interval_days=30,
-                    expect=2, error="health_requires_mode")
-    factory.refused("machine board", as_of=AS_OF, mode="guess",
-                    expect=2, error="bad_choice")
-    factory.refused("machine board", as_of=AS_OF, mode="health", horizon_days=0,
-                    expect=2, error="out_of_range")
-    factory.refused("machine board", as_of=AS_OF, mode="health", horizon_days=366,
-                    expect=2, error="out_of_range")
-    factory.refused("machine board", as_of=AS_OF, mode="health",
-                    preventive_interval_days=0, expect=2, error="out_of_range")
+    machine_board(factory, AS_OF, outcome="refused", horizon_days=60,
+                  expect=2, error="health_requires_mode")
+    machine_board(factory, AS_OF, outcome="refused", preventive_interval_days=30,
+                  expect=2, error="health_requires_mode")
+    machine_board(factory, AS_OF, outcome="refused", mode="guess",
+                  expect=2, error="bad_choice")
+    machine_board(factory, AS_OF, outcome="refused", mode="health", horizon_days=0,
+                  expect=2, error="out_of_range")
+    machine_board(factory, AS_OF, outcome="refused", mode="health", horizon_days=366,
+                  expect=2, error="out_of_range")
+    machine_board(factory, AS_OF, outcome="refused", mode="health",
+                  preventive_interval_days=0, expect=2, error="out_of_range")
 
 
 def test_no_machines_health_board(factory: Cli) -> None:
-    result = factory.ok("machine board", as_of=AS_OF, mode="health")
-    assert result["verdict"] == "no_machines"
-    assert result["rows"] == [] and result["machines"] == 0
-    assert result["mean_health_score"] is None
-    assert result["fleet_expected_breakdowns_horizon"] is None
+    result = machine_board(factory, AS_OF, mode="health")
+    assert_fields(result, verdict="no_machines", rows=[], machines=0,
+                  mean_health_score=None, fleet_expected_breakdowns_horizon=None)

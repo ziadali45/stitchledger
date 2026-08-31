@@ -8,13 +8,14 @@ the seeded lay CP-1 is a 6.5 m marker over 80 plies at 8200 bp for
 
 from __future__ import annotations
 
-from tests.conftest import Cli, cut_plan
+from tests.conftest import Cli, cut_plan, only_row
 
 AS_OF = "2026-03-20"
 
 
-def _waste(factory: Cli, **fields: object) -> dict:
-    return factory.negative("planning cut-efficiency", as_of=AS_OF, mode="fabric_waste", **fields)
+def _waste(factory: Cli, *, ok: bool = False, **fields: object) -> dict:
+    run = factory.ok if ok else factory.negative
+    return run("planning cut-efficiency", as_of=AS_OF, mode="fabric_waste", **fields)
 
 
 def _second_style(factory: Cli) -> None:
@@ -57,17 +58,12 @@ def test_seeded_marker_waste_and_saving_exact(factory: Cli) -> None:
     assert payload["largest_saving_marker"] == "CP-1"
     assert payload["worst_efficiency_marker"] == "CP-1"
     assert payload["pareto_styles"] == ["ST-100"]
-    (row,) = payload["rows"]
-    assert row["rank"] == 1
-    assert row["state"] == "below_target"
-    assert row["fabric_price_cents_per_m"] == "200.0000"
-    assert row["waste_cost_cents"] == 18720
-    assert row["saving_cents"] == 3671
-    assert row["saving_share_pct"] == "100.00"
-    assert row["saving_cents_per_garment"] == "3.6706"
-    assert row["marker_m_per_garment"] == "0.5200"
-    assert row["bom_allowance_m_per_garment"] == "1.2360"
-    assert row["allowance_variance_pct"] == "-57.93"
+    row = only_row(
+        payload, rank=1, state="below_target", fabric_price_cents_per_m="200.0000",
+        waste_cost_cents=18720, saving_cents=3671, saving_share_pct="100.00",
+        saving_cents_per_garment="3.6706", marker_m_per_garment="0.5200",
+        bom_allowance_m_per_garment="1.2360", allowance_variance_pct="-57.93",
+    )
     assert row["over_allowance"] is False
     (style,) = payload["styles"]
     assert style["style"] == "ST-100"
@@ -129,17 +125,17 @@ def test_blended_fabric_price_is_consumption_weighted(factory: Cli) -> None:
     payload = _waste(factory)
     # (1.20x200 + 0.60x500) / 1.80 = 300 cents/m exactly; waste
     # 93.6 m costs 28080, saving 18.3529 m is 5505.88 -> 5506.
-    (row,) = payload["rows"]
-    assert row["fabric_codes"] == ["FAB-1", "FAB-9"]
-    assert row["fabric_price_cents_per_m"] == "300.0000"
-    assert row["bom_allowance_m_per_garment"] == "1.8540"
+    only_row(
+        payload, fabric_codes=["FAB-1", "FAB-9"], fabric_price_cents_per_m="300.0000",
+        bom_allowance_m_per_garment="1.8540",
+    )
     assert payload["waste_cost_cents"] == 28080
     assert payload["saving_cents"] == 5506
 
 
 def test_meets_target_and_materiality_floor_are_minimal(factory: Cli) -> None:
     cut_plan(factory, efficiency_bp=9000)
-    payload = factory.ok("planning cut-efficiency", as_of=AS_OF, mode="fabric_waste")
+    payload = _waste(factory, ok=True)
     assert payload["verdict"] == "fabric_waste_minimal"
     assert payload["saving_cents"] == 0
     assert payload["meets_target_plans"] == 1
@@ -147,9 +143,7 @@ def test_meets_target_and_materiality_floor_are_minimal(factory: Cli) -> None:
     assert payload["largest_saving_marker"] is None
     # A real saving under the stated floor is minimal, not hidden.
     cut_plan(factory, "CP-2", efficiency_bp=7000)
-    floored = factory.ok(
-        "planning cut-efficiency", as_of=AS_OF, mode="fabric_waste", min_saving_cents=10**9
-    )
+    floored = _waste(factory, ok=True, min_saving_cents=10**9)
     assert floored["verdict"] == "fabric_waste_minimal"
     assert floored["saving_cents"] > 0
 
@@ -170,11 +164,10 @@ def test_unpriced_style_states_metres_not_cents(factory: Cli) -> None:
     assert payload["saving_m"] == "17.6471"
     assert payload["priced_saving_m"] == "0.0000"
     assert payload["saving_cents"] == 0
-    (row,) = payload["rows"]
-    assert row["state"] == "unpriced"
-    assert row["unpriced_reason"] == "no_fabric_bom"
-    assert row["rank"] is None
-    assert row["saving_cents"] is None
+    row = only_row(
+        payload, state="unpriced", unpriced_reason="no_fabric_bom", rank=None,
+        saving_cents=None,
+    )
     assert row["below_target"] is True
     assert payload["styles"][0]["saving_cents"] is None
 
@@ -184,7 +177,7 @@ def test_exclusions_unmeasured_and_over_allowance(factory: Cli) -> None:
     # against the 1.2360 allowance is +29.45%, over allowance.
     cut_plan(factory, marker_length_m="20")
     cut_plan(factory, "CP-2", efficiency_bp=0)
-    factory.cut_plan("CP-3", marker_length_m="6.5", plies=80, efficiency_bp=7000, planned_qty=100)
+    cut_plan(factory, "CP-3", efficiency_bp=7000, planned_qty=100)
     factory.ok("cut-plan transition", key="CP-3", to="cancelled")
     factory.purchase_order("PO-9", quantity=10)
     factory.ok("purchase-order transition", key="PO-9", to="cancelled")
@@ -205,16 +198,14 @@ def test_exclusions_unmeasured_and_over_allowance(factory: Cli) -> None:
     assert unmeasured["waste_m"] is None
     assert unmeasured["rank"] is None
     # The status filter counts what it leaves out.
-    cutting = factory.ok(
-        "planning cut-efficiency", as_of=AS_OF, mode="fabric_waste", status="cutting"
-    )
+    cutting = _waste(factory, ok=True, status="cutting")
     assert cutting["verdict"] == "fabric_waste_no_plans"
     assert cutting["filtered_plans"] == 2
     assert cutting["rows"] == []
 
 
 def test_no_plans_and_default_mode_unchanged(factory: Cli) -> None:
-    payload = factory.ok("planning cut-efficiency", as_of=AS_OF, mode="fabric_waste")
+    payload = _waste(factory, ok=True)
     assert payload["verdict"] == "fabric_waste_no_plans"
     assert payload["rows"] == []
     assert payload["saving_cents"] == 0
@@ -226,37 +217,14 @@ def test_no_plans_and_default_mode_unchanged(factory: Cli) -> None:
 
 def test_refusals_name_the_bad_parameter(factory: Cli) -> None:
     cut_plan(factory)
-    factory.refused("planning cut-efficiency", as_of=AS_OF, mode="waste", error="bad_requirement")
-    factory.refused(
-        "planning cut-efficiency", as_of=AS_OF, target_efficiency_bp=8000, error="bad_requirement"
-    )
-    factory.refused(
-        "planning cut-efficiency",
-        as_of=AS_OF,
-        mode="fabric_waste",
-        status="done",
-        error="bad_requirement",
-    )
-    factory.refused(
-        "planning cut-efficiency",
-        as_of=AS_OF,
-        mode="fabric_waste",
-        target_efficiency_bp=0,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "planning cut-efficiency",
-        as_of=AS_OF,
-        mode="fabric_waste",
-        target_efficiency_bp=10001,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "planning cut-efficiency",
-        as_of=AS_OF,
-        mode="fabric_waste",
-        style_code="ST-404",
-        error="not_found",
-    )
+    for fields, code, expect in (
+        ({"mode": "waste"}, "bad_requirement", 1),
+        ({"target_efficiency_bp": 8000}, "bad_requirement", 1),
+        ({"mode": "fabric_waste", "status": "done"}, "bad_requirement", 1),
+        ({"mode": "fabric_waste", "target_efficiency_bp": 0}, "out_of_range", 2),
+        ({"mode": "fabric_waste", "target_efficiency_bp": 10001}, "out_of_range", 2),
+        ({"mode": "fabric_waste", "style_code": "ST-404"}, "not_found", 1),
+    ):
+        factory.refused(
+            "planning cut-efficiency", as_of=AS_OF, expect=expect, error=code, **fields
+        )

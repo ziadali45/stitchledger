@@ -8,6 +8,8 @@ import io
 import json
 import sqlite3
 from collections.abc import Callable
+from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from pathlib import Path
 from typing import ClassVar
 
@@ -725,6 +727,92 @@ def report(cli: Cli, name: str, as_of: str = "2026-03-20") -> dict:
     return cli.ok("report run", name=name, as_of=as_of)
 
 
+def column(rows: list[dict], field: str) -> list[object]:
+    """One field from each row, in row order, for column asserts."""
+    return [row[field] for row in rows]
+
+
+def index_by(rows: list[dict], field: str) -> dict[object, dict]:
+    """Rows keyed by one field, for by-code and by-kind asserts."""
+    return {row[field]: row for row in rows}
+
+
+def assert_fields(payload: dict, **expected: object) -> dict:
+    """Pin the stated fields of one payload or row; return it."""
+    for field, value in expected.items():
+        assert payload[field] == value, field
+    return payload
+
+
+def half_up_fraction(value: Fraction, places: str = "0.01") -> str:
+    """An exact fraction rendered half-up, for score/rate oracles."""
+    scaled = Decimal(value.numerator) / Decimal(value.denominator)
+    return str(scaled.quantize(Decimal(places), rounding=ROUND_HALF_UP))
+
+
+def outcome_run(cli: Cli, outcome: str) -> Callable[..., dict]:
+    """The Cli runner an outcome names: ok, negative or refused."""
+    runners = {"ok": cli.ok, "negative": cli.negative, "refused": cli.refused}
+    return runners[outcome]
+
+
+def buyer_profit(cli: Cli, key: str = "B-01", *, outcome: str = "ok", **fields: object) -> dict:
+    """The buyer-profitability leaf for one buyer, in the stated outcome."""
+    return outcome_run(cli, outcome)("buyer profitability", key=key, **fields)
+
+
+def eur_buyer_order(cli: Cli, order_date: str, ship_date: str, recorded_date: str) -> None:
+    """Euro buyer B-EUR: a 10-unit order and a USD 100.01 cost actual."""
+    cli.buyer("B-EUR", name="Euro Buyer", currency="EUR")
+    cli.purchase_order("PO-EUR", buyer_id="B-EUR", quantity=10,
+                       order_date=order_date, ship_date=ship_date)
+    cli.create("cost-actual", po_id="PO-EUR", amount_cents="100.01",
+               recorded_date=recorded_date)
+
+
+def ship_order(cli: Cli, code: str) -> None:
+    """Move one purchase order through production to shipped."""
+    cli.ok("purchase-order transition", key=code, to="in_production")
+    cli.ok("purchase-order transition", key=code, to="shipped")
+
+
+def machine_board(cli: Cli, as_of: str, *, outcome: str = "ok", **fields: object) -> dict:
+    """The machine board at a stated as-of, in the stated outcome."""
+    return outcome_run(cli, outcome)("machine board", as_of=as_of, **fields)
+
+
+def machine_job(cli: Cli, code: str, machine_code: str, kind: str, scheduled: str,
+                *, completed: str | None = None, downtime: int = 0,
+                cost: str = "10.00") -> None:
+    """One maintenance job, completed on the stated date when given."""
+    cli.maintenance_job(code, machine_id=machine_code, kind=kind, scheduled_date=scheduled)
+    if completed is not None:
+        cli.ok("maintenance-job complete", key=code, completed_date=completed,
+               downtime_minutes=downtime, cost=cost)
+
+
+def carbon_plan(cli: Cli, as_of: str, *, outcome: str = "ok", **fields: object) -> dict:
+    """Planning utility-cost in carbon-plan mode, in the stated outcome.
+
+    Refusals state ``expect``/``error`` alongside the command fields;
+    a stated ``mode`` overrides the carbon-plan default.
+    """
+    mode = fields.pop("mode", "carbon_plan")
+    return outcome_run(cli, outcome)("planning utility-cost", as_of=as_of, mode=mode, **fields)
+
+
+def meter_readings(cli: Cli, code: str, first: tuple[str, str], second: tuple[str, str],
+                   second_date: str, **meter_fields: object) -> None:
+    """One utility meter with opening and closing readings.
+
+    Each reading states its code and value; the opening reading
+    lands on the shared default date, the closing one as stated.
+    """
+    cli.utility_meter(code, **meter_fields)
+    cli.meter_reading(first[0], meter_id=code, value=first[1])
+    cli.meter_reading(second[0], meter_id=code, reading_date=second_date, value=second[1])
+
+
 def only_row(payload: dict, **expected: object) -> dict:
     """The single row of a board/report payload, with stated fields.
 
@@ -733,9 +821,7 @@ def only_row(payload: dict, **expected: object) -> dict:
     the payload and the fields that matter.
     """
     (row,) = payload["rows"]
-    for field, value in expected.items():
-        assert row[field] == value, field
-    return row
+    return assert_fields(row, **expected)
 
 
 def rows(cli: Cli, name: str, as_of: str = "2026-03-31") -> list[dict]:

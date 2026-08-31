@@ -48,9 +48,9 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
 from fractions import Fraction
 
+from stitchledger import domain_analysis_common as analysis
 from stitchledger import validate as v
 from stitchledger.domain_supply_boards import utility_cost_board
 from stitchledger.errors import refuse
@@ -68,20 +68,6 @@ _CARBON_DEFAULTS: dict[str, object] = {
     "budget_cents": 0,
     "lifetime_years": 5,
 }
-
-
-def _text(value: Fraction, places: str) -> str:
-    """Exact rational as display text, half-up at stated places."""
-    scaled = Fraction(Decimal(places))
-    units = value / scaled
-    # Half-up on the exact value: floor(x + 1/2) for either sign is
-    # half-up only for positives, so round the magnitude and re-sign.
-    magnitude = abs(units)
-    whole = magnitude.numerator // magnitude.denominator
-    if magnitude - whole >= Fraction(1, 2):
-        whole += 1
-    rounded = Decimal(whole) * Decimal(places)
-    return str(-rounded if units < 0 else rounded)
 
 
 def _factors(spec: str) -> dict[str, Fraction]:
@@ -205,11 +191,10 @@ def carbon_plan(
     window_by_kind: dict[str, Fraction] = {}
     source_rows: list[Payload] = []
     unfactored: list[str] = []
-    total_readings = 0
+    total_readings = analysis.total(rows, "readings")
     for row in rows:
         kind, unit = str(row["utility_kind"]), str(row["unit"])
         consumption = row_decimal(row, "consumption")
-        total_readings += row_int(row, "readings")
         factor = factor_by_kind.get(kind)
         if factor is None:
             if kind not in unfactored:
@@ -226,17 +211,17 @@ def carbon_plan(
                 "unit": unit,
                 "meters": row_int(row, "meters"),
                 "readings": row_int(row, "readings"),
-                "consumption": str(v.quantize(consumption, "0.0001")),
+                "consumption": analysis.decimal_text(consumption, "0.0001"),
                 "cost_cents": row_int(row, "cost_cents"),
-                "factor_kg_per_unit": _text(factor, "0.000001") if factor is not None else None,
-                "window_kg_co2e": _text(window_kg, "0.001") if window_kg is not None else None,
-                "annual_kg_co2e": _text(annual_kg, "0.001") if annual_kg is not None else None,
+                "factor_kg_per_unit": analysis.fraction_text(factor, "0.000001"),
+                "window_kg_co2e": analysis.fraction_text(window_kg, "0.001"),
+                "annual_kg_co2e": analysis.fraction_text(annual_kg, "0.001"),
             }
         )
     for entry in source_rows:
         kind = str(entry["utility_kind"])
         annual = annual_by_kind.get(kind)
-        entry["source_annual_kg_co2e"] = _text(annual, "0.001") if annual is not None else None
+        entry["source_annual_kg_co2e"] = analysis.fraction_text(annual, "0.001")
     source_rows.sort(
         key=lambda entry: (
             -(annual_by_kind.get(str(entry["utility_kind"]), Fraction(-1))),
@@ -248,11 +233,9 @@ def carbon_plan(
     total_window = sum(window_by_kind.values(), Fraction(0))
     for entry in source_rows:
         kind = str(entry["utility_kind"])
-        entry["share_pct"] = (
-            _text(annual_by_kind[kind] * 100 / total_annual, "0.01")
-            if kind in annual_by_kind and total_annual
-            else None
-        )
+        entry["share_pct"] = analysis.fraction_text(
+            annual_by_kind[kind] * 100 / total_annual
+            if kind in annual_by_kind and total_annual else None, "0.01")
 
     target = stated_kg if stated_kg is not None else total_annual * target_pct / 100
 
@@ -293,26 +276,24 @@ def carbon_plan(
             {
                 "option": option.name,
                 "utility_kind": option.kind,
-                "reduction_pct": _text(option.reduction_pct, "0.01"),
-                "standalone_annual_kg": _text(standalone, "0.001"),
-                "marginal_annual_kg": _text(taken, "0.001"),
+                "reduction_pct": analysis.fraction_text(option.reduction_pct, "0.01"),
+                "standalone_annual_kg": analysis.fraction_text(standalone, "0.001"),
+                "marginal_annual_kg": analysis.fraction_text(taken, "0.001"),
                 "cost_cents": option.cost_cents,
                 "annual_saving_cents": option.annual_saving_cents,
                 "net_cost_cents": net,
-                "cost_per_kg_cents": _text(per_kg, "0.0001") if per_kg is not None else None,
-                "marginal_cost_per_kg_cents": (
-                    _text(Fraction(net) / (taken * lifetime), "0.0001") if taken else None
-                ),
+                "cost_per_kg_cents": analysis.fraction_text(per_kg, "0.0001"),
+                "marginal_cost_per_kg_cents": analysis.fraction_text(
+                    Fraction(net) / (taken * lifetime) if taken else None, "0.0001"),
                 "status": status,
             }
         )
 
-    if not total_annual:
-        verdict = "carbon_no_emissions"
-    elif selected_kg >= target:
-        verdict = "carbon_target_met"
-    else:
-        verdict = "carbon_target_unmet"
+    verdict = analysis.verdict_of(
+        (not total_annual, "carbon_no_emissions"),
+        (selected_kg >= target, "carbon_target_met"),
+        default="carbon_target_unmet",
+    )
     return board_payload(
         as_of,
         source_rows,
@@ -322,22 +303,23 @@ def carbon_plan(
         readings=total_readings,
         sources=len(source_rows),
         unfactored_kinds=sorted(unfactored),
-        window_kg_co2e=_text(total_window, "0.001"),
-        annual_kg_co2e=_text(total_annual, "0.001"),
-        target_kg_co2e=_text(target, "0.001"),
-        target_reduction_pct=_text(target_pct, "0.01") if stated_kg is None else None,
-        selected_annual_kg=_text(selected_kg, "0.001"),
-        shortfall_kg=_text(max(target - selected_kg, Fraction(0)), "0.001"),
-        achieved_reduction_pct=(
-            _text(selected_kg * 100 / total_annual, "0.01") if total_annual else None
-        ),
-        remaining_annual_kg=_text(total_annual - selected_kg, "0.001"),
+        window_kg_co2e=analysis.fraction_text(total_window, "0.001"),
+        annual_kg_co2e=analysis.fraction_text(total_annual, "0.001"),
+        target_kg_co2e=analysis.fraction_text(target, "0.001"),
+        target_reduction_pct=(analysis.fraction_text(target_pct, "0.01")
+                              if stated_kg is None else None),
+        selected_annual_kg=analysis.fraction_text(selected_kg, "0.001"),
+        shortfall_kg=analysis.fraction_text(max(target - selected_kg, Fraction(0)), "0.001"),
+        achieved_reduction_pct=analysis.fraction_text(
+            selected_kg * 100 / total_annual if total_annual else None, "0.01"),
+        remaining_annual_kg=analysis.fraction_text(total_annual - selected_kg, "0.001"),
         budget_cents=budget,
         lifetime_years=lifetime,
         gross_cost_cents=gross_cost,
         lifetime_saving_cents=lifetime_saving,
         net_cost_cents=gross_cost - lifetime_saving,
-        selected_options=[str(row["option"]) for row in option_rows if row["status"] == "selected"],
+        selected_options=analysis.pluck(
+            (row for row in option_rows if row["status"] == "selected"), "option"),
         options=option_rows,
     )
 
