@@ -19,6 +19,9 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import least_squares
+from stitchledger.domain_analysis_common import q2 as _q2
+from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_supplier import supplier_scorecard
 from stitchledger.errors import fail, out_of_range
 from stitchledger.render import Payload
@@ -43,18 +46,10 @@ _MAX_HORIZON = 12
 # composite reaches risk sooner when several dimensions drift together.
 _RISK_CHANGE_PCT = Decimal(10)
 _RISK_COMPOSITE_PCT = Decimal(5)
-# Normal-approximation multiplier for the prediction interval. It is
-# stated, not hidden: with few periods the interval is indicative,
-# and the residual scale beside it shows how noisy the fit was.
-_INTERVAL_Z = Decimal("1.96")
 
 
-def _q4(value: Decimal) -> str:
-    return str(v.quantize(value, "0.0001"))
 
 
-def _q2(value: Decimal) -> str:
-    return str(v.quantize(value))
 
 
 @dataclass(frozen=True)
@@ -156,31 +151,14 @@ def _fit(
     the overshoot itself is the warning.
     """
     n = len(values)
+    future = [n - 1 + offset for offset in range(1, horizon + 1)]
+    fit = least_squares(list(range(n)), list(values), future)
+    slope = fit.slope
+    intercept = fit.intercept
+    forecasts = fit.forecasts
     with localcontext() as ctx:
         ctx.prec = 50
-        x_mean = Decimal(n - 1) / 2
         mean = sum(values, Decimal(0)) / n
-        sxx = sum((Decimal(i) - x_mean) ** 2 for i in range(n))
-        sxy = sum((Decimal(i) - x_mean) * (value - mean) for i, value in enumerate(values))
-        slope = sxy / sxx
-        intercept = mean - slope * x_mean
-        residuals = tuple(value - (intercept + slope * i) for i, value in enumerate(values))
-        ss_res = sum((residual**2 for residual in residuals), Decimal(0))
-        ss_tot = sum(((value - mean) ** 2 for value in values), Decimal(0))
-        # A constant series is fitted perfectly; R-squared is declared
-        # 1 there rather than dividing by a zero total variance.
-        r_squared = Decimal(1) - ss_res / ss_tot if ss_tot else Decimal(1)
-        # Residual standard error with n-2 degrees of freedom drives
-        # the prediction interval; RMSE (over n) is the plainer
-        # typical miss reported beside it.
-        std_error = (ss_res / (n - 2)).sqrt()
-        forecasts: list[tuple[Decimal, Decimal, Decimal]] = []
-        for offset in range(1, horizon + 1):
-            x = Decimal(n - 1 + offset)
-            point = intercept + slope * x
-            leverage = (Decimal(1) + Decimal(1) / n + (x - x_mean) ** 2 / sxx).sqrt()
-            half = _INTERVAL_Z * std_error * leverage
-            forecasts.append((point, point - half, point + half))
         last = values[-1]
         change = (forecasts[-1][0] - last) * 100 / last if last != 0 else None
         periods_to_worse: int | None = None
@@ -203,10 +181,10 @@ def _fit(
             mean=mean,
             slope=slope,
             intercept=intercept,
-            r_squared=r_squared,
-            residual_rmse=(ss_res / n).sqrt(),
-            max_abs_residual=max(abs(residual) for residual in residuals),
-            forecasts=tuple(forecasts),
+            r_squared=fit.r_squared,
+            residual_rmse=fit.residual_rmse,
+            max_abs_residual=fit.max_abs_residual,
+            forecasts=forecasts,
             change_vs_last_pct=change,
             periods_to_ten_pct_worse=periods_to_worse,
             out_of_range_forecast=out_of_range,

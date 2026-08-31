@@ -23,6 +23,8 @@ from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import q2 as _q2
+from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_booking_risk import booking_cutoff_board
 from stitchledger.domain_penalty import DEFAULT_CAP_BP, accrual_amount
 from stitchledger.errors import fail, not_found, out_of_range, refuse
@@ -46,12 +48,8 @@ _RISK_P90_LATE_DAYS = 14
 _WATCH_LATE_PCT = Decimal(20)
 
 
-def _q4(value: Decimal) -> str:
-    return str(v.quantize(value, "0.0001"))
 
 
-def _q2(value: Decimal) -> str:
-    return str(v.quantize(value))
 
 
 def _pct(part: int, whole: int) -> Decimal:

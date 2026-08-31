@@ -11,8 +11,9 @@ places, and an absent leg renders as ``None``, never as zero.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 from fractions import Fraction
 from typing import TypeVar
 
@@ -120,3 +121,92 @@ def verdict_of(*checks: tuple[bool, str], default: str) -> str:
             return verdict
     return default
 
+
+
+def q2(value: Decimal) -> str:
+    """Exact Decimal as display text at two places, half-up."""
+    return str(v.quantize(value))
+
+
+def q4(value: Decimal) -> str:
+    """Exact Decimal as display text at four places, half-up."""
+    return str(v.quantize(value, "0.0001"))
+
+
+# Normal-approximation multiplier for the prediction interval. It is
+# stated, not hidden: with few periods the interval is indicative,
+# and the residual scale beside it shows how noisy the fit was.
+_INTERVAL_Z = Decimal("1.96")
+
+
+@dataclass(frozen=True)
+class Fit:
+    """One series' least-squares trend and horizon projection."""
+
+    slope: Decimal
+    intercept: Decimal
+    r_squared: Decimal
+    residual_rmse: Decimal
+    max_abs_residual: Decimal
+    forecasts: tuple[tuple[Decimal, Decimal, Decimal], ...]
+
+    @property
+    def direction(self) -> str:
+        if self.slope > 0:
+            return "rising"
+        if self.slope < 0:
+            return "falling"
+        return "flat"
+
+    def summary(self) -> dict[str, object]:
+        return {
+            "slope_per_bucket": q4(self.slope),
+            "intercept": q4(self.intercept),
+            "r_squared": q4(self.r_squared),
+            "residual_rmse": q4(self.residual_rmse),
+            "max_abs_residual": q4(self.max_abs_residual),
+            "direction": self.direction,
+        }
+
+
+def least_squares(xs: list[int], ys: list[Decimal], future_xs: list[int]) -> Fit:
+    """Least-squares trend over stated x positions, exact Decimal.
+
+    ``xs`` need not be contiguous: an absent bucket keeps its
+    neighbours at their true distance. A constant series is fitted
+    perfectly; R-squared is declared 1 there rather than dividing
+    by a zero total variance. Residual standard error with n-2
+    degrees of freedom drives the prediction interval; RMSE (over
+    n) is the plainer typical miss reported beside it.
+    """
+    n = len(xs)
+    with localcontext() as ctx:
+        ctx.prec = 50
+        x_mean = Decimal(sum(xs)) / n
+        y_mean = sum(ys, Decimal(0)) / n
+        sxx = sum(((Decimal(x) - x_mean) ** 2 for x in xs), Decimal(0))
+        sxy = sum(
+            ((Decimal(x) - x_mean) * (y - y_mean) for x, y in zip(xs, ys, strict=True)),
+            Decimal(0),
+        )
+        slope = sxy / sxx
+        intercept = y_mean - slope * x_mean
+        residuals = [y - (intercept + slope * x) for x, y in zip(xs, ys, strict=True)]
+        ss_res = sum((residual**2 for residual in residuals), Decimal(0))
+        ss_tot = sum(((y - y_mean) ** 2 for y in ys), Decimal(0))
+        r_squared = Decimal(1) - ss_res / ss_tot if ss_tot else Decimal(1)
+        std_error = (ss_res / (n - 2)).sqrt() if n > 2 else Decimal(0)
+        forecasts: list[tuple[Decimal, Decimal, Decimal]] = []
+        for x in future_xs:
+            point = intercept + slope * x
+            leverage = (Decimal(1) + Decimal(1) / n + (Decimal(x) - x_mean) ** 2 / sxx).sqrt()
+            half = _INTERVAL_Z * std_error * leverage
+            forecasts.append((point, point - half, point + half))
+        return Fit(
+            slope=slope,
+            intercept=intercept,
+            r_squared=r_squared,
+            residual_rmse=(ss_res / n).sqrt(),
+            max_abs_residual=max(abs(residual) for residual in residuals),
+            forecasts=tuple(forecasts),
+        )

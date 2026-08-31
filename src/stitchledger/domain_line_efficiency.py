@@ -45,6 +45,8 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import q2 as _q2
+from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_trend_boards import line_efficiency_trend
 from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
@@ -64,12 +66,8 @@ PLAUSIBLE_MAX_PCT = Decimal(200)
 _FORECAST_DEFAULTS: dict[str, object] = {"horizon_days": 14, "target_efficiency_pct": "85"}
 
 
-def _q2(value: Decimal) -> str:
-    return str(v.quantize(value))
 
 
-def _q4(value: Decimal) -> str:
-    return str(v.quantize(value, "0.0001"))
 
 
 def _fraction_text(value: Fraction, places: str = "0.01") -> str:

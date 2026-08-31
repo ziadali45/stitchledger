@@ -14,11 +14,14 @@ a projection below zero is flagged, never clamped. Nothing writes.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import Fit as _Fit
+from stitchledger.domain_analysis_common import least_squares as _fit
+from stitchledger.domain_analysis_common import q2 as _q2
+from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_quality import defect_pareto
 from stitchledger.errors import fail, out_of_range
 from stitchledger.render import Payload
@@ -34,86 +37,11 @@ _DHU_WATCH_CHANGE_PCT = Decimal(10)
 _CONCENTRATION_SHARE_PCT = Decimal(50)
 _SHARE_GAIN_WATCH_PP = Decimal(5)
 _VITAL_FEW_SHARE_PCT = Decimal(80)
-_INTERVAL_Z = Decimal("1.96")
 _MIN_DHU_BUCKETS = 3
 
 
-def _q4(value: Decimal) -> str:
-    return str(v.quantize(value, "0.0001"))
 
 
-def _q2(value: Decimal) -> str:
-    return str(v.quantize(value))
-
-
-@dataclass(frozen=True)
-class _Fit:
-    """One bucket series' least-squares trend and projection."""
-
-    slope: Decimal
-    intercept: Decimal
-    r_squared: Decimal
-    residual_rmse: Decimal
-    max_abs_residual: Decimal
-    forecasts: tuple[tuple[Decimal, Decimal, Decimal], ...]
-
-    @property
-    def direction(self) -> str:
-        if self.slope > 0:
-            return "rising"
-        if self.slope < 0:
-            return "falling"
-        return "flat"
-
-    def summary(self) -> Payload:
-        return {
-            "slope_per_bucket": _q4(self.slope),
-            "intercept": _q4(self.intercept),
-            "r_squared": _q4(self.r_squared),
-            "residual_rmse": _q4(self.residual_rmse),
-            "max_abs_residual": _q4(self.max_abs_residual),
-            "direction": self.direction,
-        }
-
-
-def _fit(xs: list[int], ys: list[Decimal], future_xs: list[int]) -> _Fit:
-    """Least-squares trend over bucket index, exact Decimal.
-
-    ``xs`` need not be contiguous: a DHU bucket with no production
-    is absent, keeping neighbours at their true distance.
-    """
-    n = len(xs)
-    with localcontext() as ctx:
-        ctx.prec = 50
-        x_mean = Decimal(sum(xs)) / n
-        y_mean = sum(ys, Decimal(0)) / n
-        sxx = sum(((Decimal(x) - x_mean) ** 2 for x in xs), Decimal(0))
-        sxy = sum(
-            ((Decimal(x) - x_mean) * (y - y_mean) for x, y in zip(xs, ys, strict=True)), Decimal(0)
-        )
-        slope = sxy / sxx
-        intercept = y_mean - slope * x_mean
-        residuals = [y - (intercept + slope * x) for x, y in zip(xs, ys, strict=True)]
-        ss_res = sum((residual**2 for residual in residuals), Decimal(0))
-        ss_tot = sum(((y - y_mean) ** 2 for y in ys), Decimal(0))
-        # A constant series is fitted perfectly; R-squared is declared
-        # 1 there rather than dividing by a zero total variance.
-        r_squared = Decimal(1) - ss_res / ss_tot if ss_tot else Decimal(1)
-        std_error = (ss_res / (n - 2)).sqrt() if n > 2 else Decimal(0)
-        forecasts: list[tuple[Decimal, Decimal, Decimal]] = []
-        for x in future_xs:
-            point = intercept + slope * x
-            leverage = (Decimal(1) + Decimal(1) / n + (Decimal(x) - x_mean) ** 2 / sxx).sqrt()
-            half = _INTERVAL_Z * std_error * leverage
-            forecasts.append((point, point - half, point + half))
-        return _Fit(
-            slope=slope,
-            intercept=intercept,
-            r_squared=r_squared,
-            residual_rmse=(ss_res / n).sqrt(),
-            max_abs_residual=max(abs(residual) for residual in residuals),
-            forecasts=tuple(forecasts),
-        )
 
 
 def _bucket_index(day: date, as_of: date, bucket_days: int, buckets: int) -> int:
