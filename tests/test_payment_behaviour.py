@@ -11,6 +11,12 @@ import pytest
 from tests.conftest import Cli
 
 
+def _profile(factory: Cli, key: str = "B-01", *, negative: bool = False,
+             **fields: object) -> dict:
+    run = factory.negative if negative else factory.ok
+    return run("buyer payment-profile", key=key, as_of="2026-04-10", **fields)
+
+
 def _book(factory: Cli) -> None:
     # INV-A 100000 settled on 30-day terms; INV-B 200000 on 45-day
     # terms, 50000 paid, 14 days overdue at 2026-04-10; INV-C 50000
@@ -34,9 +40,7 @@ def _book(factory: Cli) -> None:
 
 def test_behaviour_score_dso_and_forecast_legs(factory: Cli) -> None:
     _book(factory)
-    result = factory.ok(
-        "buyer payment-profile", key="B-01", as_of="2026-04-10",
-        behaviour_forecast_days=90)
+    result = _profile(factory, behaviour_forecast_days=90)
     assert result["mode"] == "payment_behaviour"
     assert result["verdict"] == "payment_watch"
     assert (result["currency"], result["payment_terms_days"]) == ("USD", 30)
@@ -93,27 +97,24 @@ def test_behaviour_score_dso_and_forecast_legs(factory: Cli) -> None:
     # INV-B expected 2026-03-27+7 (already past: immediate) and
     # INV-C 2026-04-19+7=2026-04-26, both in the first 30-day leg.
     assert [leg["expected_cents"] for leg in forecast["legs"]] == [200000, 0, 0]
-    assert forecast["legs"][0]["from_date"] == "2026-04-10"
-    assert forecast["legs"][0]["to_date"] == "2026-05-09"
-    assert forecast["legs"][0]["cumulative_pct"] == "100.00"
+    leg = forecast["legs"][0]
+    assert (leg["from_date"], leg["to_date"], leg["cumulative_pct"]) == (
+        "2026-04-10", "2026-05-09", "100.00")
     assert forecast["within_horizon_cents"] == 200000
     assert (forecast["beyond_horizon_cents"], forecast["remaining_cents"]) == (0, 0)
     assert forecast["forecast_dso_days"] == "0.0"
-    assert forecast["next_expected_date"] == "2026-04-10"
-    assert forecast["last_expected_date"] == "2026-04-26"
+    assert (forecast["next_expected_date"], forecast["last_expected_date"]) == (
+        "2026-04-10", "2026-04-26")
     # Plain leaf delegates unchanged: ageing, no mode key.
-    plain = factory.negative(
-        "buyer payment-profile", key="B-01", as_of="2026-04-10")
+    plain = _profile(factory, negative=True)
     assert "mode" not in plain and plain["verdict"] == "overdue_present"
     assert plain["ageing_cents"]["1_30"] == 150000
 
 
 def test_stated_delay_pushes_collections_beyond_horizon(factory: Cli) -> None:
     _book(factory)
-    result = factory.ok(
-        "buyer payment-profile", key="B-01", as_of="2026-04-10",
-        behaviour_forecast_days=90, behaviour_window_days=180,
-        expected_delay_days=200)
+    result = _profile(factory, behaviour_forecast_days=90,
+                      behaviour_window_days=180, expected_delay_days=200)
     assert result["window_days"] == 180
     assert (result["expected_delay"]["days"],
             result["expected_delay"]["source"]) == (200, "stated")
@@ -125,8 +126,8 @@ def test_stated_delay_pushes_collections_beyond_horizon(factory: Cli) -> None:
     assert forecast["within_horizon_cents"] == 0
     assert (forecast["beyond_horizon_cents"],
             forecast["beyond_horizon_invoices"]) == (200000, 2)
-    assert forecast["next_expected_date"] == "2026-10-13"
-    assert forecast["last_expected_date"] == "2026-11-05"
+    assert (forecast["next_expected_date"], forecast["last_expected_date"]) == (
+        "2026-10-13", "2026-11-05")
     # Nothing collected and no new invoicing: DSO stands at
     # 200000/350000x180 = 102.9 on the 180-day trailing base.
     assert result["dso"]["dso_days"] == "102.9"
@@ -140,9 +141,7 @@ def test_critical_eur_buyer_and_unstated_dso(factory: Cli) -> None:
     factory.invoice("INV-E", buyer_id="B-EUR", po_id="PO-EUR",
                     amount_cents="1000.00", issued_date="2025-01-01",
                     due_date="2025-01-31")
-    result = factory.negative(
-        "buyer payment-profile", key="B-EUR", as_of="2026-04-10",
-        behaviour_forecast_days=30)
+    result = _profile(factory, "B-EUR", negative=True, behaviour_forecast_days=30)
     assert result["verdict"] == "payment_critical"
     assert result["currency"] == "EUR"
     assert result["totals"]["outstanding_amount"] == "1000.00"
@@ -170,9 +169,7 @@ def test_exemplary_settled_and_no_history(factory: Cli) -> None:
                     amount_cents="1000.00", issued_date="2026-01-10",
                     due_date="2026-02-09")
     factory.ok("invoice pay", key="INV-G", amount="1000.00")
-    result = factory.ok(
-        "buyer payment-profile", key="B-GOOD", as_of="2026-04-10",
-        behaviour_forecast_days=60)
+    result = _profile(factory, "B-GOOD", behaviour_forecast_days=60)
     assert result["verdict"] == "payment_exemplary"
     assert result["score"]["score"] == "100.0"
     assert result["dso"]["dso_days"] == "0.0"
@@ -181,9 +178,7 @@ def test_exemplary_settled_and_no_history(factory: Cli) -> None:
     assert result["open"]["largest_invoice"] is None
 
     factory.buyer("B-NEW", name="New Buyer")
-    empty = factory.negative(
-        "buyer payment-profile", key="B-NEW", as_of="2026-04-10",
-        behaviour_forecast_days=60)
+    empty = _profile(factory, "B-NEW", negative=True, behaviour_forecast_days=60)
     assert empty["verdict"] == "payment_no_history"
     assert empty["score"] == {"score": None, "band": None,
                               "components": empty["score"]["components"]}
