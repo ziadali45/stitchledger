@@ -21,6 +21,7 @@ from collections.abc import Sequence
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_balancing_optimise import (
     GRADE_RANK,
     AssignmentProposal,
@@ -48,8 +49,6 @@ def style_operations(session: Session, style_id: int) -> list[Payload]:
     return _operations_rows
 
 
-def _q2(value: Decimal) -> str:
-    return str(v.quantize(value, "0.01"))
 
 
 def wip_queueing_payload(
