@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from fractions import Fraction
 
-from tests.conftest import Cli, fabric_roll, inspect_roll_ok
+from tests.conftest import Cli, fabric_roll, inspect_roll_ok, trend_oracle
+from tests.conftest import half_up_fraction as q
 
 SERIES = {
     "delivery_days": "10,11,12,13",
@@ -19,33 +20,8 @@ WEIGHTS = {
 }
 
 
-def oracle(values: list[int], horizon: int = 3) -> dict[str, object]:
-    """Independent least-squares recomputation in exact rationals."""
-    n = len(values)
-    x_mean = Fraction(n - 1, 2)
-    mean = Fraction(sum(values), n)
-    sxx = sum((Fraction(i) - x_mean) ** 2 for i in range(n))
-    sxy = sum((Fraction(i) - x_mean) * (value - mean) for i, value in enumerate(values))
-    slope = sxy / sxx
-    intercept = mean - slope * x_mean
-    residuals = [value - (intercept + slope * i) for i, value in enumerate(values)]
-    ss_res = sum(residual**2 for residual in residuals)
-    ss_tot = sum((value - mean) ** 2 for value in values)
-    forecasts = [intercept + slope * (n - 1 + offset) for offset in range(1, horizon + 1)]
-    return {
-        "mean": mean,
-        "slope": slope,
-        "intercept": intercept,
-        "r_squared": 1 - ss_res / ss_tot if ss_tot else Fraction(1),
-        "max_abs_residual": max(abs(residual) for residual in residuals),
-        "forecasts": forecasts,
-        "change_vs_last_pct": (forecasts[-1] - values[-1]) * 100 / values[-1],
-    }
-
-
-def q(value: Fraction, places: str) -> str:
-    decimal = Decimal(value.numerator) / Decimal(value.denominator)
-    return str(decimal.quantize(Decimal(places), rounding=ROUND_HALF_UP))
+def trend_oracle_h3(values: list[int]) -> dict[str, object]:
+    return trend_oracle(values, 3)
 
 
 def seed(factory: Cli, supplier: str = "Acme Textiles") -> None:
@@ -74,7 +50,7 @@ def test_forecast_matches_fraction_oracle(factory: Cli) -> None:
     composite = Fraction(0)
     rows = {row["dimension"]: row for row in result["rows"]}
     for field, text in SERIES.items():
-        expected = oracle([int(part) for part in text.split(",")])
+        expected = trend_oracle_h3([int(part) for part in text.split(",")])
         composite += WEIGHTS[field] * expected["change_vs_last_pct"]  # type: ignore[operator]
         row = rows[field]
         assert row["mean"] == q(expected["mean"], "0.0001")  # type: ignore[arg-type]

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
-from fractions import Fraction
+from decimal import Decimal
 
-from tests.conftest import Cli, close, open_final, produce, second_order
+from tests.conftest import Cli, close, open_final, produce, second_order, trend_oracle
+from tests.conftest import half_up_fraction as q
 
 ENDS = ("2026-03-08", "2026-03-15", "2026-03-22", "2026-03-29")
 SERIES = {
@@ -22,30 +22,8 @@ FORECAST = {
 }
 
 
-def oracle(values: list[int], horizon: int = 2) -> dict[str, object]:
-    """Independent least-squares recomputation in exact rationals."""
-    n = len(values)
-    x_mean = Fraction(n - 1, 2)
-    mean = Fraction(sum(values), n)
-    sxx = sum((Fraction(i) - x_mean) ** 2 for i in range(n))
-    sxy = sum((Fraction(i) - x_mean) * (value - mean) for i, value in enumerate(values))
-    slope = sxy / sxx
-    intercept = mean - slope * x_mean
-    residuals = [value - (intercept + slope * i) for i, value in enumerate(values)]
-    ss_res = sum(residual**2 for residual in residuals)
-    ss_tot = sum((value - mean) ** 2 for value in values)
-    return {
-        "slope": slope,
-        "intercept": intercept,
-        "r_squared": 1 - ss_res / ss_tot if ss_tot else Fraction(1),
-        "max_abs_residual": max(abs(residual) for residual in residuals),
-        "forecasts": [intercept + slope * (n - 1 + offset) for offset in range(1, horizon + 1)],
-    }
-
-
-def q(value: Fraction, places: str = "0.0001") -> str:
-    decimal = Decimal(value.numerator) / Decimal(value.denominator)
-    return str(decimal.quantize(Decimal(places), rounding=ROUND_HALF_UP))
+def trend_oracle_h2(values: list[int]) -> dict[str, object]:
+    return trend_oracle(values, 2)
 
 
 def seed_buckets(
@@ -115,14 +93,14 @@ def test_forecast_matches_oracle_and_dhu_limit(factory: Cli) -> None:
 
     rows = {row["defect_code"]: row for row in result["rows"]}
     for code, (_, counts) in SERIES.items():
-        expected = oracle(counts)
+        expected = trend_oracle_h2(counts)
         row = rows[code]
         assert row["observed_counts"] == counts
-        assert row["slope_per_bucket"] == q(expected["slope"])  # type: ignore[arg-type]
-        assert row["intercept"] == q(expected["intercept"])  # type: ignore[arg-type]
-        assert row["r_squared"] == q(expected["r_squared"])  # type: ignore[arg-type]
+        assert row["slope_per_bucket"] == q(expected["slope"], "0.0001")  # type: ignore[arg-type]
+        assert row["intercept"] == q(expected["intercept"], "0.0001")  # type: ignore[arg-type]
+        assert row["r_squared"] == q(expected["r_squared"], "0.0001")  # type: ignore[arg-type]
         assert [entry["forecast"] for entry in row["forecasts"]] == [
-            q(point)
+            q(point, "0.0001")
             for point in expected["forecasts"]  # type: ignore[union-attr]
         ]
         # Perfect fits: the prediction interval collapses to the point.
@@ -139,9 +117,9 @@ def test_forecast_matches_oracle_and_dhu_limit(factory: Cli) -> None:
     assert rows["stain"]["direction"] == "falling"
 
     dhu = result["dhu"]
-    expected_dhu = oracle([2, 3, 4, 5])
+    expected_dhu = trend_oracle_h2([2, 3, 4, 5])
     assert [bucket["dhu"] for bucket in dhu["buckets"]] == ["2.0000", "3.0000", "4.0000", "5.0000"]
-    assert dhu["trend"]["slope_per_bucket"] == q(expected_dhu["slope"])  # type: ignore[arg-type]
+    assert dhu["trend"]["slope_per_bucket"] == q(expected_dhu["slope"], "0.0001")  # type: ignore[arg-type]
     assert [entry["forecast_dhu"] for entry in dhu["forecasts"]] == ["6.0000", "7.0000"]
     assert [entry["bucket_end"] for entry in dhu["forecasts"]] == ["2026-04-05", "2026-04-12"]
     assert [entry["expected_defects_at_mean_produced"] for entry in dhu["forecasts"]] == [
