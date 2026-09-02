@@ -750,6 +750,30 @@ def half_up_fraction(value: Fraction, places: str = "0.01") -> str:
     return str(scaled.quantize(Decimal(places), rounding=ROUND_HALF_UP))
 
 
+def trend_oracle(values: list[int], horizon: int) -> dict[str, object]:
+    """Independent least-squares recomputation in exact rationals."""
+    n = len(values)
+    x_mean = Fraction(n - 1, 2)
+    mean = Fraction(sum(values), n)
+    sxx = sum((Fraction(i) - x_mean) ** 2 for i in range(n))
+    sxy = sum((Fraction(i) - x_mean) * (value - mean) for i, value in enumerate(values))
+    slope = sxy / sxx
+    intercept = mean - slope * x_mean
+    residuals = [value - (intercept + slope * i) for i, value in enumerate(values)]
+    ss_res = sum(residual**2 for residual in residuals)
+    ss_tot = sum((value - mean) ** 2 for value in values)
+    forecasts = [intercept + slope * (n - 1 + offset) for offset in range(1, horizon + 1)]
+    return {
+        "mean": mean,
+        "slope": slope,
+        "intercept": intercept,
+        "r_squared": 1 - ss_res / ss_tot if ss_tot else Fraction(1),
+        "max_abs_residual": max(abs(residual) for residual in residuals),
+        "forecasts": forecasts,
+        "change_vs_last_pct": (forecasts[-1] - values[-1]) * 100 / values[-1],
+    }
+
+
 def outcome_run(cli: Cli, outcome: str) -> Callable[..., dict]:
     """The Cli runner an outcome names: ok, negative or refused."""
     runners = {"ok": cli.ok, "negative": cli.negative, "refused": cli.refused}
