@@ -18,6 +18,7 @@ from fractions import Fraction
 from typing import TypeVar
 
 from stitchledger import validate as v
+from stitchledger.errors import refuse
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -209,4 +210,20 @@ def least_squares(xs: list[int], ys: list[Decimal], future_xs: list[int]) -> Fit
             residual_rmse=(ss_res / n).sqrt(),
             max_abs_residual=max(abs(residual) for residual in residuals),
             forecasts=tuple(forecasts),
+        )
+
+
+def refuse_mode_parameters(
+    stated: Mapping[str, object], defaults: Mapping[str, object], mode: str
+) -> None:
+    """Refuse parameters stated for the other mode, never ignore them.
+
+    A mistyped mode must not answer the wrong question: any stated
+    value differing from its declared default names the mode it
+    needs, in stated order.
+    """
+    ignored = [name for name, value in stated.items() if value != defaults[name]]
+    if ignored:
+        refuse(
+            "bad_requirement", f"{', '.join(ignored)} need mode={mode}", parameters=ignored
         )

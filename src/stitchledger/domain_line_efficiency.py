@@ -47,6 +47,7 @@ from fractions import Fraction
 from stitchledger import validate as v
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
+from stitchledger.domain_analysis_common import refuse_mode_parameters
 from stitchledger.domain_trend_boards import line_efficiency_trend
 from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
@@ -448,21 +449,11 @@ def line_efficiency_trend_or_forecast(
     """
     stated = {"horizon_days": horizon_days, "target_efficiency_pct": target_efficiency_pct}
     if mode == "trend":
-        ignored = [name for name, value in stated.items() if value != _FORECAST_DEFAULTS[name]]
-        if ignored:
-            refuse(
-                "bad_requirement", f"{', '.join(ignored)} need mode=forecast", parameters=ignored
-            )
+        refuse_mode_parameters(stated, _FORECAST_DEFAULTS, "forecast")
         return line_efficiency_trend(session, as_of=as_of, window_days=window_days)
     if mode != "forecast":
         refuse("bad_requirement", f"mode must be trend or forecast, got {mode!r}")
-    return line_efficiency_forecast(
-        session,
-        as_of=as_of,
-        window_days=window_days,
-        horizon_days=horizon_days,
-        target_efficiency_pct=target_efficiency_pct,
-    )
+    return line_efficiency_forecast(session, as_of=as_of, window_days=window_days, **stated)
 
 
 __all__ = ["line_efficiency_forecast", "line_efficiency_trend_or_forecast"]

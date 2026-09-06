@@ -352,25 +352,11 @@ def utility_cost_or_carbon(
         "lifetime_years": lifetime_years,
     }
     if mode == "cost":
-        ignored = [name for name, value in stated.items() if value != _CARBON_DEFAULTS[name]]
-        if ignored:
-            refuse(
-                "bad_requirement", f"{', '.join(ignored)} need mode=carbon_plan", parameters=ignored
-            )
+        analysis.refuse_mode_parameters(stated, _CARBON_DEFAULTS, "carbon_plan")
         return utility_cost_board(session, as_of=as_of, days=days)
     if mode != "carbon_plan":
         refuse("bad_requirement", f"mode must be cost or carbon_plan, got {mode!r}")
-    return carbon_plan(
-        session,
-        as_of=as_of,
-        days=days,
-        factors=factors,
-        options=options,
-        target_reduction_pct=target_reduction_pct,
-        target_kg=target_kg,
-        budget_cents=budget_cents,
-        lifetime_years=lifetime_years,
-    )
+    return carbon_plan(session, as_of=as_of, days=days, **stated)
 
 
 __all__ = ["carbon_plan", "utility_cost_or_carbon"]

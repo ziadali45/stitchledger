@@ -52,6 +52,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import refuse_mode_parameters
 from stitchledger.domain_assurance import certificate_expiry
 from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
@@ -475,24 +476,12 @@ def certificate_expiry_or_forecast(
         "required_skills": required_skills,
     }
     if mode == "expiry":
-        ignored = [name for name, value in stated.items() if value != _FORECAST_DEFAULTS[name]]
-        if ignored:
-            refuse(
-                "bad_requirement", f"{', '.join(ignored)} need mode=forecast", parameters=ignored
-            )
+        refuse_mode_parameters(stated, _FORECAST_DEFAULTS, "forecast")
         return certificate_expiry(session, as_of=as_of, warn_days=warn_days)
     if mode != "forecast":
         refuse("bad_requirement", f"mode must be expiry or forecast, got {mode!r}")
     return compliance_forecast(
-        session,
-        as_of=as_of,
-        warn_days=warn_days,
-        audit_date=audit_date,
-        horizon_days=horizon_days,
-        bucket_days=bucket_days,
-        renewal_lead_days=renewal_lead_days,
-        required_kinds=required_kinds,
-        required_skills=required_skills,
+        session, as_of=as_of, warn_days=warn_days, **stated
     )
 
 

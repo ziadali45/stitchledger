@@ -38,6 +38,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import refuse_mode_parameters
 from stitchledger.domain_coverage import cross_training_plan
 from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
@@ -338,27 +339,11 @@ def cross_training_or_workforce(
         "training_cost_cents": training_cost_cents,
     }
     if mode == "cross_training":
-        ignored = [name for name, value in stated.items() if value != _WORKFORCE_DEFAULTS[name]]
-        if ignored:
-            refuse(
-                "bad_requirement", f"{', '.join(ignored)} need mode=workforce", parameters=ignored
-            )
+        refuse_mode_parameters(stated, _WORKFORCE_DEFAULTS, "workforce")
         return cross_training_plan(session, as_of=as_of, target_per_skill=target_per_skill)
     if mode != "workforce":
         refuse("bad_requirement", f"mode must be cross_training or workforce, got {mode!r}")
-    return workforce_plan(
-        session,
-        as_of=as_of,
-        target_per_skill=target_per_skill,
-        demand=demand,
-        horizon_weeks=horizon_weeks,
-        trainer_capacity=trainer_capacity,
-        training_weeks=training_weeks,
-        hires_per_week=hires_per_week,
-        hire_lead_weeks=hire_lead_weeks,
-        hire_cost_cents=hire_cost_cents,
-        training_cost_cents=training_cost_cents,
-    )
+    return workforce_plan(session, as_of=as_of, target_per_skill=target_per_skill, **stated)
 
 
 __all__ = ["cross_training_or_workforce", "workforce_plan"]
