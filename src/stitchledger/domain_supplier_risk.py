@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import least_squares
+from stitchledger.domain_analysis_common import Fit, least_squares
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_supplier import supplier_scorecard
@@ -61,12 +61,7 @@ class _Trend:
     weight: Decimal
     values: tuple[Decimal, ...]
     mean: Decimal
-    slope: Decimal
-    intercept: Decimal
-    r_squared: Decimal
-    residual_rmse: Decimal
-    max_abs_residual: Decimal
-    forecasts: tuple[tuple[Decimal, Decimal, Decimal], ...]
+    fit: Fit
     change_vs_last_pct: Decimal | None
     periods_to_ten_pct_worse: int | None
     out_of_range_forecast: bool
@@ -76,9 +71,9 @@ class _Trend:
         # Every dimension is lower-is-better, so a positive slope is
         # adverse by definition; materiality is judged on the
         # forecast change, not by rounding the slope away here.
-        if self.slope > 0:
+        if self.fit.slope > 0:
             return "adverse"
-        if self.slope < 0:
+        if self.fit.slope < 0:
             return "improving"
         return "flat"
 
@@ -91,12 +86,14 @@ class _Trend:
             "mean": _q4(self.mean),
             "first": _q4(self.values[0]),
             "last": _q4(self.values[-1]),
-            "slope_per_period": _q4(self.slope),
-            "intercept": _q4(self.intercept),
-            "slope_pct_of_mean": (_q2(self.slope * 100 / self.mean) if self.mean != 0 else None),
-            "r_squared": _q4(self.r_squared),
-            "residual_rmse": _q4(self.residual_rmse),
-            "max_abs_residual": _q4(self.max_abs_residual),
+            "slope_per_period": _q4(self.fit.slope),
+            "intercept": _q4(self.fit.intercept),
+            "slope_pct_of_mean": (
+                _q2(self.fit.slope * 100 / self.mean) if self.mean != 0 else None
+            ),
+            "r_squared": _q4(self.fit.r_squared),
+            "residual_rmse": _q4(self.fit.residual_rmse),
+            "max_abs_residual": _q4(self.fit.max_abs_residual),
             "direction": self.direction,
             "forecasts": [
                 {
@@ -105,9 +102,9 @@ class _Trend:
                     "lower_95": _q4(lower),
                     "upper_95": _q4(upper),
                 }
-                for offset, (point, lower, upper) in enumerate(self.forecasts, start=1)
+                for offset, (point, lower, upper) in enumerate(self.fit.forecasts, start=1)
             ],
-            "forecast_end": _q4(self.forecasts[-1][0]),
+            "forecast_end": _q4(self.fit.forecasts[-1][0]),
             "change_vs_last_pct": (
                 _q2(self.change_vs_last_pct) if self.change_vs_last_pct is not None else None
             ),
@@ -179,12 +176,7 @@ def _fit(
             weight=weight,
             values=values,
             mean=mean,
-            slope=slope,
-            intercept=intercept,
-            r_squared=fit.r_squared,
-            residual_rmse=fit.residual_rmse,
-            max_abs_residual=fit.max_abs_residual,
-            forecasts=forecasts,
+            fit=fit,
             change_vs_last_pct=change,
             periods_to_ten_pct_worse=periods_to_worse,
             out_of_range_forecast=out_of_range,
@@ -255,7 +247,7 @@ def supplier_scorecard_risk(
     zero_base = [
         trend.field
         for trend in trends
-        if trend.change_vs_last_pct is None and trend.forecasts[-1][0] > 0
+        if trend.change_vs_last_pct is None and trend.fit.forecasts[-1][0] > 0
     ]
     composite = sum(
         (
