@@ -171,29 +171,12 @@ def test_line_balance_depth_refusals(factory: Cli) -> None:
         "style line-balance", key="ST-100", line_id="L-1", error="no_active_operators"
     )
     add_operator(factory, "OP-1", "B")
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        line_id="L-1",
-        error="operator_count_mismatch",
-    )
-    factory.refused(
-        "style line-balance", key="ST-100", expect=2, error="operators_required"
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        target_output=0,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        target_output=960,
-        efficiency_bp=0,
-        error="zero_efficiency",
-    )
+    for fields, expect, error in (
+        ({"operators": 25, "line_id": "L-1"}, 1, "operator_count_mismatch"),
+        ({}, 2, "operators_required"),
+        ({"operators": 25, "target_output": 0}, 2, "out_of_range"),
+        ({"operators": 25, "target_output": 960, "efficiency_bp": 0}, 1, "zero_efficiency"),
+    ):
+        factory.refused(
+            "style line-balance", key="ST-100", expect=expect, error=error, **fields
+        )
