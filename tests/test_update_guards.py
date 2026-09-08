@@ -36,14 +36,14 @@ def test_invoice_buyer_must_match_order_buyer(factory: Cli) -> None:
 
 def test_order_quantity_and_price_floors_from_invoice(factory: Cli) -> None:
     make_invoice(factory)  # 625000 cents against 1000 pieces at 625
-    by_price = factory.refused(
-        "purchase-order update", key="PO-1", unit_price_cents="5.00", error="update_guard"
-    )
-    assert by_price["details"]["field"] == "unit_price_cents"
-    by_quantity = factory.refused(
-        "purchase-order update", key="PO-1", quantity=900, error="update_guard"
-    )
-    assert by_quantity["details"]["field"] == "quantity"
+    for fields, expect, error, detail_field in (
+        ({"unit_price_cents": "5.00"}, 1, "update_guard", "unit_price_cents"),
+        ({"quantity": 900}, 1, "update_guard", "quantity"),
+    ):
+        refused = factory.refused(
+            "purchase-order update", key="PO-1", expect=expect, error=error, **fields
+        )
+        assert refused["details"]["field"] == detail_field
     raised = factory.ok("purchase-order update", key="PO-1", unit_price_cents="6.50")
     assert raised["unit_price_cents"] == 650
 
@@ -63,14 +63,14 @@ def test_order_buyer_and_style_locked_by_dependents(factory: Cli) -> None:
     factory.buyer("B-02", name="Second Buyer", country="FR")
     factory.style("ST-200", name="Other style")
     make_invoice(factory, amount="100.00")
-    buyer_refused = factory.refused(
-        "purchase-order update", key="PO-1", buyer_id="B-02", error="update_guard"
-    )
-    assert buyer_refused["details"]["field"] == "buyer_id"
-    style_refused = factory.refused(
-        "purchase-order update", key="PO-1", style_id="ST-200", error="update_guard"
-    )
-    assert style_refused["details"]["field"] == "style_id"
+    for fields, expect, error, detail_field in (
+        ({"buyer_id": "B-02"}, 1, "update_guard", "buyer_id"),
+        ({"style_id": "ST-200"}, 1, "update_guard", "style_id"),
+    ):
+        refused = factory.refused(
+            "purchase-order update", key="PO-1", expect=expect, error=error, **fields
+        )
+        assert refused["details"]["field"] == detail_field
 
 
 def test_roll_length_cannot_drop_below_reserved_or_inspected(factory: Cli) -> None:

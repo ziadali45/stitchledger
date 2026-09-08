@@ -166,11 +166,12 @@ def test_pareto_mode_unchanged_and_inputs_refused(factory: Cli) -> None:
     assert plain["total_defects"] == 128
     assert "verdict" not in plain and "mode" not in plain
     assert plain["rows"][0]["defect_code"] == "stain"
-    factory.refused("defect pareto", po="PO-1", buckets=4, expect=2, error="forecast_requires_mode")
-    factory.refused(
-        "defect pareto", po="PO-1", dhu_limit="5", expect=2, error="forecast_requires_mode"
-    )
-    factory.refused("defect pareto", po="PO-1", mode="guess", expect=2, error="bad_choice")
+    for fields, expect, error in (
+        ({"buckets": 4}, 2, "forecast_requires_mode"),
+        ({"dhu_limit": "5"}, 2, "forecast_requires_mode"),
+        ({"mode": "guess"}, 2, "bad_choice"),
+    ):
+        factory.refused("defect pareto", po="PO-1", expect=expect, error=error, **fields)
 
 
 def test_no_data_and_forecast_refusals(factory: Cli) -> None:

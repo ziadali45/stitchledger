@@ -98,22 +98,15 @@ def test_peak_cap_simulation_reachable_and_unreachable(factory: Cli) -> None:
 def test_load_shift_refusals_and_empty(factory: Cli) -> None:
     seed(factory)
     base = ("energy", "load-shift", "--period", "2026-03")
-    inverted = factory.refused(*base, "--peak-rate-cents-per-kwh", "10",
-                               "--offpeak-rate-cents-per-kwh", "10")
-    assert inverted["error"] == "tariff_window_inverted"
-    empty_window = factory.refused(
-        *base, "--peak-rate-cents-per-kwh", "30",
-        "--offpeak-rate-cents-per-kwh", "10",
-        "--peak-start-hour", "21", "--peak-end-hour", "17")
-    assert empty_window["error"] == "peak_window_empty"
-    bad_share = factory.refused(*base, "--peak-rate-cents-per-kwh", "30",
-                                "--offpeak-rate-cents-per-kwh", "10",
-                                "--shiftable-bp", "10001", expect=2)
-    assert bad_share["error"] == "out_of_range"
-    bad_cap = factory.refused(*base, "--peak-rate-cents-per-kwh", "30",
-                              "--offpeak-rate-cents-per-kwh", "10",
-                              "--peak-cap-kw", "0", expect=2)
-    assert bad_cap["error"] == "out_of_range"
+    rates = {"peak_rate_cents_per_kwh": "30", "offpeak_rate_cents_per_kwh": "10"}
+    for fields, expect, error in (
+        ({"peak_rate_cents_per_kwh": "10", "offpeak_rate_cents_per_kwh": "10"},
+         1, "tariff_window_inverted"),
+        ({**rates, "peak_start_hour": "21", "peak_end_hour": "17"}, 1, "peak_window_empty"),
+        ({**rates, "shiftable_bp": "10001"}, 2, "out_of_range"),
+        ({**rates, "peak_cap_kw": "0"}, 2, "out_of_range"),
+    ):
+        factory.refused(*base, expect=expect, error=error, **fields)
     none = factory.negative("energy", "load-shift", "--period", "2026-01",
                             "--peak-rate-cents-per-kwh", "30",
                             "--offpeak-rate-cents-per-kwh", "10")
