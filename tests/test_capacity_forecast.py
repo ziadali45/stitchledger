@@ -150,20 +150,15 @@ def test_forecast_overdue_beyond_and_finished(factory: Cli) -> None:
 
 
 def test_forecast_refusals(factory: Cli) -> None:
-    factory.refused(
-        "schedule capacity-forecast",
-        as_of="2026-03-30",
-        horizon_months=0,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "schedule capacity-forecast",
-        as_of="2026-03-30",
-        forecast="-1",
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "schedule capacity-forecast", as_of="2026-03-30", efficiency_bp=0, error="zero_efficiency"
-    )
+    for fields, expect, error in (
+        ({"horizon_months": 0}, 2, "out_of_range"),
+        ({"forecast": "-1"}, 2, "out_of_range"),
+        ({"efficiency_bp": 0}, 1, "zero_efficiency"),
+    ):
+        factory.refused(
+            "schedule capacity-forecast",
+            as_of="2026-03-30",
+            expect=expect,
+            error=error,
+            **fields,
+        )

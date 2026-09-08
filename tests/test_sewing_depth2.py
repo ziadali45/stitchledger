@@ -178,57 +178,16 @@ def test_line_balance_queueing_zero_wip(factory: Cli) -> None:
 
 
 def test_line_balance_queueing_refusals(factory: Cli) -> None:
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        release_rate_per_hour=150,
-        expect=2,
-        error="wip_required",
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        queue_horizon_minutes=120,
-        expect=2,
-        error="wip_required",
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        wip_pieces=-1,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        wip_pieces=10,
-        release_rate_per_hour=0,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        wip_pieces=10,
-        queue_horizon_minutes=0,
-        expect=2,
-        error="out_of_range",
-    )
-    factory.refused(
-        "style line-balance",
-        key="ST-100",
-        operators=25,
-        efficiency_bp=0,
-        wip_pieces=10,
-        error="zero_efficiency",
-    )
-    # One operator leaves Join shoulders unmanned: no forecast fiction.
-    factory.refused(
-        "style line-balance", key="ST-100", operators=1, wip_pieces=10, error="unmanned_operation"
-    )
+    for fields, expect, error in (
+        ({"operators": 25, "release_rate_per_hour": 150}, 2, "wip_required"),
+        ({"operators": 25, "queue_horizon_minutes": 120}, 2, "wip_required"),
+        ({"operators": 25, "wip_pieces": -1}, 2, "out_of_range"),
+        ({"operators": 25, "wip_pieces": 10, "release_rate_per_hour": 0}, 2, "out_of_range"),
+        ({"operators": 25, "wip_pieces": 10, "queue_horizon_minutes": 0}, 2, "out_of_range"),
+        ({"operators": 25, "efficiency_bp": 0, "wip_pieces": 10}, 1, "zero_efficiency"),
+        # One operator leaves Join shoulders unmanned: no forecast fiction.
+        ({"operators": 1, "wip_pieces": 10}, 1, "unmanned_operation"),
+    ):
+        factory.refused(
+            "style line-balance", key="ST-100", expect=expect, error=error, **fields
+        )

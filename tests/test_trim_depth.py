@@ -130,29 +130,18 @@ def test_shortage_kept_when_covering_costs_more_than_penalty(factory: Cli) -> No
 
 def test_optimise_terms_refused_without_flag_or_penalty(factory: Cli) -> None:
     trim_stock(factory, 600)
-    factory.refused(
-        "fabric trim-queue",
-        item_code="LBL-1",
-        optimise=True,
-        expect=2,
-        error="optimisation_needs_penalty",
-    )
-    factory.refused(
-        "fabric trim-queue",
-        item_code="LBL-1",
-        shortage_penalty_cents=50,
-        expect=2,
-        error="optimisation_terms_without_optimise",
-    )
-    factory.refused(
-        "fabric trim-queue",
-        item_code="LBL-1",
-        optimise=True,
-        shortage_penalty_cents=50,
-        incoming_lead_days=-1,
-        expect=2,
-        error="out_of_range",
-    )
+    for fields, expect, error in (
+        ({"optimise": True}, 2, "optimisation_needs_penalty"),
+        ({"shortage_penalty_cents": 50}, 2, "optimisation_terms_without_optimise"),
+        (
+            {"optimise": True, "shortage_penalty_cents": 50, "incoming_lead_days": -1},
+            2,
+            "out_of_range",
+        ),
+    ):
+        factory.refused(
+            "fabric trim-queue", item_code="LBL-1", expect=expect, error=error, **fields
+        )
 
 
 def test_optimise_writes_nothing_and_absent_without_flag(factory: Cli) -> None:

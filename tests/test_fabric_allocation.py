@@ -192,28 +192,19 @@ def test_allocation_states_unmet_demand_and_exits_one(
 
 def test_allocation_refuses_bad_demand(factory: Cli, roll_inspected: Cli) -> None:
     base = {"fabric_code": "FAB-1", "colour": "navy", "mode": "allocation"}
-    factory.refused(
-        "fabric shade-plan", **base, required_m="0", expect=2, error="out_of_range"
-    )
-    factory.refused(
-        "fabric shade-plan", **base, required_m="abc", expect=2, error="bad_decimal"
-    )
-    factory.refused(
-        "fabric shade-plan",
-        **base,
-        required_m="100",
-        shade_lot="S1",
-        allow_mixed_shade=True,
-        error="bad_requirement",
-    )
-    factory.refused(
-        "fabric shade-plan",
-        fabric_code="FAB-1",
-        colour="",
-        required_m="100",
-        mode="allocation",
-        error="bad_requirement",
-    )
+    for fields, expect, error in (
+        ({"required_m": "0"}, 2, "out_of_range"),
+        ({"required_m": "abc"}, 2, "bad_decimal"),
+        (
+            {"required_m": "100", "shade_lot": "S1", "allow_mixed_shade": True},
+            1,
+            "bad_requirement",
+        ),
+        ({"colour": "", "required_m": "100"}, 1, "bad_requirement"),
+    ):
+        factory.refused(
+            "fabric shade-plan", expect=expect, error=error, **{**base, **fields}
+        )
     # An unknown mode is a usage error, never a silent shade plan.
     factory.unusable(
         "fabric shade-plan",

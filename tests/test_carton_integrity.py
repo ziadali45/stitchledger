@@ -133,12 +133,18 @@ def test_unlink_refusals(factory: Cli) -> None:
     factory.carton("CTN-2", size_mix="M", quantity=400)
     _shipment(factory, 1000)
     _link(factory, "CTN-1")
-    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
-        unlink=True, expect=2, error="blank_field")
-    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-2",
-        reason="not linking", expect=2, error="reason_without_unlink")
-    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-2",
-        unlink=True, reason="not on list", error="carton_not_linked")
+    for fields, expect, error in (
+        ({"carton_codes": "CTN-1", "unlink": True}, 2, "blank_field"),
+        ({"carton_codes": "CTN-2", "reason": "not linking"}, 2, "reason_without_unlink"),
+        (
+            {"carton_codes": "CTN-2", "unlink": True, "reason": "not on list"},
+            1,
+            "carton_not_linked",
+        ),
+    ):
+        factory.refused(
+            "shipment link-cartons", key="SHP-1", expect=expect, error=error, **fields
+        )
     factory.ok("shipment transition", key="SHP-1", to="loaded")
     factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
         unlink=True, reason="too late", error="bad_transition")
