@@ -93,7 +93,7 @@ def export_report_csv(
 ) -> Payload:
     """Run one declared report and write its rows as CSV."""
     report_name = v.require_text(name, "name", max_len=100)
-    cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
+    cap = v.int_range(limit, "limit", 1, 500)
     role = str(require_actor(session, actor, "read")["role"])
     result = run_report(session, report_name, as_of=as_of, limit=cap,
         permissions=ROLE_PERMISSIONS.get(role, frozenset()))
@@ -139,8 +139,8 @@ def export_audit_csv(
     segment can be chain-checked outside the database. Legacy
     pre-chain rows export with empty hashes, exactly as stored.
     """
-    cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 5000)
-    page_offset = v.require_range(v.parse_int(offset, "offset"), "offset", 0, 1_000_000)
+    cap = v.int_range(limit, "limit", 1, 5000)
+    page_offset = v.int_range(offset, "offset", 0, 1_000_000)
     entity_name = v.optional_text(entity_filter, "entity_filter", max_len=100)
     actor_name = v.optional_text(actor_filter, "actor_filter", max_len=100)
     action_name = v.optional_text(action, "action", max_len=100)
@@ -149,7 +149,7 @@ def export_audit_csv(
     entity_ref = (
         None
         if entity_id is None
-        else v.require_range(v.parse_int(entity_id, "entity_id"), "entity_id", 0, 10**15)
+        else v.int_range(entity_id, "entity_id", 0, 10**15)
     )
     where, params = audit_filter(
         actor=actor_name,

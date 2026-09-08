@@ -31,8 +31,8 @@ def receive_subcontract(
     over-delivery is a counting error or another order's pieces, and
     either way it is refused before it corrupts the payable.
     """
-    received_qty = v.require_range(v.parse_int(received, "received"), "received", 0, 10_000_000)
-    rejected_qty = v.require_range(v.parse_int(rejected, "rejected"), "rejected", 0, 10_000_000)
+    received_qty = v.int_range(received, "received", 0, 10_000_000)
+    rejected_qty = v.int_range(rejected, "rejected", 0, 10_000_000)
     if received_qty + rejected_qty == 0:
         refuse("empty_receipt", "a receipt must account for at least one piece")
     with session.transaction():

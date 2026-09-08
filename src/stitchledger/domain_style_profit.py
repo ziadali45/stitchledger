@@ -416,7 +416,7 @@ def buyer_profitability(
     arguments without ``rank_styles`` refuse rather than being
     silently ignored.
     """
-    top = v.require_range(v.parse_int(top, "top"), "top", 0, _MAX_TOP)
+    top = v.int_range(top, "top", 0, _MAX_TOP)
     rank_by = v.require_choice(rank_by, "rank_by", _RANK_BY)
     if not rank_styles:
         if top or rank_by != "margin":

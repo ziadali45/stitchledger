@@ -116,7 +116,7 @@ _WEEK_OF = ( "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) 
 
 def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
     """Derive the cash-forecast window and per-currency edge totals."""
-    week_count = v.require_range(v.parse_int(weeks, "weeks"), "weeks", 1, 52)
+    week_count = v.int_range(weeks, "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
     edge_rows = session.fetchall(declared_sql("WITH items AS (", _CASH_ITEMS, ")",
@@ -331,11 +331,9 @@ def cash_forecast(
     # the full meaningful span: a 10000bp shock or haircut wipes
     # the value out exactly, a negative shock appreciates, and a
     # delay past the longest horizon only empties the weeks.
-    fx_shock = v.require_range(
-        v.parse_int(fx_shock_bp, "fx_shock_bp"), "fx_shock_bp", -10_000, 10_000
-    )
-    delay = v.require_range(v.parse_int(delay_weeks, "delay_weeks"), "delay_weeks", 0, 52)
-    haircut = v.require_range(v.parse_int(haircut_bp, "haircut_bp"), "haircut_bp", 0, 10_000)
+    fx_shock = v.int_range(fx_shock_bp, "fx_shock_bp", -10_000, 10_000)
+    delay = v.int_range(delay_weeks, "delay_weeks", 0, 52)
+    haircut = v.int_range(haircut_bp, "haircut_bp", 0, 10_000)
     payload = _cash_forecast_board(session, as_of=as_of, weeks=weeks)
     if payload.get("truncated"):
         # The scenario reuses the emitted baseline rows; a capped

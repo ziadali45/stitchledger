@@ -21,7 +21,7 @@ from stitchledger.store import Session, row_int
 
 
 def horizon_date(as_of: date, horizon_days: int) -> date:
-    days = v.require_range(v.parse_int(horizon_days, "horizon_days"), "horizon_days", 0, 365)
+    days = v.int_range(horizon_days, "horizon_days", 0, 365)
     return as_of + timedelta(days=days)
 
 

@@ -120,7 +120,7 @@ def reservation_continuity_board(
     # simulation is never mistaken for a computed answer.
     lost_roll = v.require_code(lose_roll, "lose_roll") if lose_roll else ""
     lost_supplier = v.optional_text(lose_supplier, "lose_supplier")
-    delay = v.require_range(v.parse_int(delay_days, "delay_days"), "delay_days", 0, 365)
+    delay = v.int_range(delay_days, "delay_days", 0, 365)
     reservation_continuity_rows = session.fetchall(
         declared_sql("SELECT po.code AS po, fr.shade_lot,"
         " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"

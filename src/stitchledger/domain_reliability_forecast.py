@@ -236,9 +236,7 @@ def reliability_forecast_board(
     with forecast fields null and the refusal named. Breakdowns after the as-of date,
     before install, or undated are excluded and counted, as are same-day intervals.
     """
-    horizon = v.require_range(
-        v.parse_int(horizon_days, "horizon_days"), "horizon_days", 1, MAX_HORIZON_DAYS
-    )
+    horizon = v.int_range(horizon_days, "horizon_days", 1, MAX_HORIZON_DAYS)
     machine_rows = session.fetchall(
         "SELECT id, code, kind, installed_date FROM machines WHERE status = 'active' ORDER BY code",
         (),

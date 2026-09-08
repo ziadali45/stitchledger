@@ -381,12 +381,8 @@ def line_efficiency_forecast(
     target_efficiency_pct: str = "85",
 ) -> Payload:
     """Learning-curve forecast per sewing line; writes nothing."""
-    window = v.require_range(
-        v.parse_int(window_days, "window_days"), "window_days", MIN_WINDOW_DAYS, MAX_WINDOW_DAYS
-    )
-    horizon = v.require_range(
-        v.parse_int(horizon_days, "horizon_days"), "horizon_days", 1, MAX_HORIZON_DAYS
-    )
+    window = v.int_range(window_days, "window_days", MIN_WINDOW_DAYS, MAX_WINDOW_DAYS)
+    horizon = v.int_range(horizon_days, "horizon_days", 1, MAX_HORIZON_DAYS)
     target_pct = v.decimal_range(target_efficiency_pct, "target_efficiency_pct", "0", "200")
     window_start = as_of - timedelta(days=window - 1)
     forecast = [

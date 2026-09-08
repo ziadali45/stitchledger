@@ -201,11 +201,8 @@ def process_yield_board(
     rate with a high reject rate stops looking cheap.
     """
     yield_period = validate_period(period)
-    handling = v.require_range(
-        v.parse_int(reject_handling_cents_per_piece, "reject_handling_cents_per_piece"),
-        "reject_handling_cents_per_piece",
-        0,
-        100_000,
+    handling = v.int_range(
+        reject_handling_cents_per_piece, "reject_handling_cents_per_piece", 0, 100_000
     )
     process_yield_rows = session.fetchall(
         "SELECT process, COUNT(*) AS orders, SUM(quantity) AS sent,"
