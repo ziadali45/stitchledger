@@ -356,9 +356,7 @@ def buyer_profitability(
     docstring for the exact semantics.  Forecast arguments without
     ``forecast_months`` refuse rather than being silently ignored.
     """
-    months = v.require_range(
-        v.parse_int(forecast_months, "forecast_months"), "forecast_months", 0, _MAX_MONTHS
-    )
+    months = v.int_range(forecast_months, "forecast_months", 0, _MAX_MONTHS)
     if not months:
         if forecast_from.strip() or fx_scenarios.strip():
             raise out_of_range(

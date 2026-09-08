@@ -237,7 +237,7 @@ def booking_cutoff_delay_risk(
             "horizon_days belongs to the cutoff board, not delay-risk mode",
             field="horizon_days",
         )
-    grace = v.require_range(v.parse_int(grace_days, "grace_days"), "grace_days", 0, _MAX_GRACE_DAYS)
+    grace = v.int_range(grace_days, "grace_days", 0, _MAX_GRACE_DAYS)
     delays = _parse_delays(delay_days)
     row = _booking(session, v.require_code(booking, "booking"))
     eta = v.parse_date(row_text(row, "eta"), "eta")

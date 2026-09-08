@@ -102,9 +102,7 @@ def capacity_forecast(
     first month's capacity counts business days from ``as_of``
     itself; later months count their whole month.
     """
-    horizon = v.require_range(
-        v.parse_int(horizon_months, "horizon_months"), "horizon_months", 1, 24
-    )
+    horizon = v.int_range(horizon_months, "horizon_months", 1, 24)
     forecast_minutes = v.decimal_range(forecast, "forecast", "0", "1000000000000", allow_zero=True)
     capacity, line_count = daily_capacity(session, efficiency_bp)
     first = _month_start(as_of)

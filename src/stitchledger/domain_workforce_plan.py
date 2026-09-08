@@ -127,28 +127,14 @@ def workforce_plan(
     training_cost_cents: int = 0,
 ) -> Payload:
     """Weekly supply vs demand per skill, with the closing pipeline."""
-    target = v.require_range(
-        v.parse_int(target_per_skill, "target_per_skill"), "target_per_skill", 0, 50
-    )
-    horizon = v.require_range(v.parse_int(horizon_weeks, "horizon_weeks"), "horizon_weeks", 1, 52)
-    trainers = v.require_range(
-        v.parse_int(trainer_capacity, "trainer_capacity"), "trainer_capacity", 0, 100
-    )
-    training = v.require_range(
-        v.parse_int(training_weeks, "training_weeks"), "training_weeks", 1, 52
-    )
-    hires_cap = v.require_range(
-        v.parse_int(hires_per_week, "hires_per_week"), "hires_per_week", 0, 100
-    )
-    lead = v.require_range(
-        v.parse_int(hire_lead_weeks, "hire_lead_weeks"), "hire_lead_weeks", 0, 52
-    )
-    hire_cost = v.require_range(
-        v.parse_int(hire_cost_cents, "hire_cost_cents"), "hire_cost_cents", 0, 10**9
-    )
-    training_cost = v.require_range(
-        v.parse_int(training_cost_cents, "training_cost_cents"), "training_cost_cents", 0, 10**9
-    )
+    target = v.int_range(target_per_skill, "target_per_skill", 0, 50)
+    horizon = v.int_range(horizon_weeks, "horizon_weeks", 1, 52)
+    trainers = v.int_range(trainer_capacity, "trainer_capacity", 0, 100)
+    training = v.int_range(training_weeks, "training_weeks", 1, 52)
+    hires_cap = v.int_range(hires_per_week, "hires_per_week", 0, 100)
+    lead = v.int_range(hire_lead_weeks, "hire_lead_weeks", 0, 52)
+    hire_cost = v.int_range(hire_cost_cents, "hire_cost_cents", 0, 10**9)
+    training_cost = v.int_range(training_cost_cents, "training_cost_cents", 0, 10**9)
     wanted = _demand(demand, target)
     roster = _roster(session)
     certs = _certificates(session)

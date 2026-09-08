@@ -207,10 +207,8 @@ def load_shift_plan(
     plan writes nothing.
     """
     plan_period = validate_period(period)
-    start = v.require_range(v.parse_int(peak_start_hour, "peak_start_hour"),
-                            "peak_start_hour", 0, 23)
-    end = v.require_range(v.parse_int(peak_end_hour, "peak_end_hour"),
-                          "peak_end_hour", 1, 24)
+    start = v.int_range(peak_start_hour, "peak_start_hour", 0, 23)
+    end = v.int_range(peak_end_hour, "peak_end_hour", 1, 24)
     if end <= start:
         refuse("peak_window_empty",
                f"peak window {start}:00-{end}:00 is empty; state end after start",

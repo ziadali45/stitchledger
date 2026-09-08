@@ -91,6 +91,11 @@ def require_range(value: int, field: str, low: int, high: int) -> int:
     return value
 
 
+def int_range(value: object, field: str, low: int, high: int) -> int:
+    """Parse an integer parameter and range-check it in one home."""
+    return require_range(parse_int(value, field), field, low, high)
+
+
 def positive_int(value: object, field: str, *, high: int = 10_000_000) -> int:
     return require_range(parse_int(value, field), field, 1, high)
 

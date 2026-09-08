@@ -250,9 +250,7 @@ def order_board(session: Session, *, as_of: date, limit: int = 50,
     beside a summary refuses rather than being silently ignored.
     See the module docstring.
     """
-    months = v.require_range(
-        v.parse_int(order_book_months, "order_book_months"),
-        "order_book_months", 0, _MAX_MONTHS)
+    months = v.int_range(order_book_months, "order_book_months", 0, _MAX_MONTHS)
     if not months:
         return _board(session, as_of=as_of, limit=limit)
     if v.parse_int(limit, "limit") != 50:

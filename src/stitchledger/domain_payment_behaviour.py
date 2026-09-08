@@ -374,15 +374,9 @@ def buyer_payment_profile(
     arguments without a forecast horizon refuse rather than being
     silently ignored.  See the module docstring.
     """
-    forecast = v.require_range(
-        v.parse_int(behaviour_forecast_days, "behaviour_forecast_days"),
-        "behaviour_forecast_days", 0, _MAX_FORECAST)
-    window = v.require_range(
-        v.parse_int(behaviour_window_days, "behaviour_window_days"),
-        "behaviour_window_days", 0, _MAX_WINDOW)
-    delay = v.require_range(
-        v.parse_int(expected_delay_days, "expected_delay_days"),
-        "expected_delay_days", -1, _MAX_DELAY)
+    forecast = v.int_range(behaviour_forecast_days, "behaviour_forecast_days", 0, _MAX_FORECAST)
+    window = v.int_range(behaviour_window_days, "behaviour_window_days", 0, _MAX_WINDOW)
+    delay = v.int_range(expected_delay_days, "expected_delay_days", -1, _MAX_DELAY)
     if not forecast:
         if window or delay >= 0:
             raise out_of_range(

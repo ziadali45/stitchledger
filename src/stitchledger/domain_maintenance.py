@@ -29,9 +29,7 @@ def complete_job(session: Session,
     actor: str) -> Payload:
     """Complete a scheduled or in-progress job with downtime and cost."""
     day = v.parse_date(completed_date, "completed_date")
-    downtime = v.require_range(
-        v.parse_int(downtime_minutes, "downtime_minutes"), "downtime_minutes", 0, 100_000
-    )
+    downtime = v.int_range(downtime_minutes, "downtime_minutes", 0, 100_000)
     cost_cents = v.money_range(cost, "cost", allow_zero=True)
     with session.transaction():
         job = fetch_record(session, "maintenance-job", job_id)

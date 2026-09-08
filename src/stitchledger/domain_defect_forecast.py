@@ -111,11 +111,9 @@ def defect_pareto_forecast(
             )
         return defect_pareto(session, po_id)
 
-    width = v.require_range(v.parse_int(bucket_days, "bucket_days"), "bucket_days", 1, 31)
-    count = v.require_range(v.parse_int(buckets, "buckets"), "buckets", 3, 26)
-    horizon = v.require_range(
-        v.parse_int(horizon_buckets, "horizon_buckets"), "horizon_buckets", 1, 12
-    )
+    width = v.int_range(bucket_days, "bucket_days", 1, 31)
+    count = v.int_range(buckets, "buckets", 3, 26)
+    horizon = v.int_range(horizon_buckets, "horizon_buckets", 1, 12)
     end = v.parse_date(as_of, "as_of") if str(as_of).strip() else date.today()
     limit: Decimal | None = None
     if str(dhu_limit).strip():

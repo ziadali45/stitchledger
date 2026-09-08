@@ -80,7 +80,7 @@ def wip_value(session: Session, po_id: int) -> BoardResult:
 
 def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
     """Open orders with bundle pieces pivoted by stage."""
-    cap = v.require_range(v.parse_int(limit, "limit"), "limit", 1, 500)
+    cap = v.int_range(limit, "limit", 1, 500)
     stage_sums = ", ".join(
         f"COALESCE(SUM(CASE WHEN b.stage = '{stage}' THEN b.quantity ELSE 0 END), 0)"
         f" AS {stage}_pieces"

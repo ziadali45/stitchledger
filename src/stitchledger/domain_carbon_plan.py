@@ -150,11 +150,9 @@ def carbon_plan(
     lifetime_years: int = 5,
 ) -> Payload:
     """Emissions by source and the cheapest abatement closing target."""
-    window = v.require_range(v.parse_int(days, "days"), "days", 1, 366)
-    budget = v.require_range(v.parse_int(budget_cents, "budget_cents"), "budget_cents", 0, 10**12)
-    lifetime = v.require_range(
-        v.parse_int(lifetime_years, "lifetime_years"), "lifetime_years", 1, 50
-    )
+    window = v.int_range(days, "days", 1, 366)
+    budget = v.int_range(budget_cents, "budget_cents", 0, 10**12)
+    lifetime = v.int_range(lifetime_years, "lifetime_years", 1, 50)
     if (
         target_kg.strip()
         and target_reduction_pct.strip() != _CARBON_DEFAULTS["target_reduction_pct"]

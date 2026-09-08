@@ -260,13 +260,9 @@ def fabric_waste(
     top: int = 0,
 ) -> Payload:
     """Waste and target saving per marker, rolled up by style."""
-    target_bp = v.require_range(
-        v.parse_int(target_efficiency_bp, "target_efficiency_bp"), "target_efficiency_bp", 1, 10000
-    )
-    floor_cents = v.require_range(
-        v.parse_int(min_saving_cents, "min_saving_cents"), "min_saving_cents", 0, 10**12
-    )
-    limit = v.require_range(v.parse_int(top, "top"), "top", 0, 500)
+    target_bp = v.int_range(target_efficiency_bp, "target_efficiency_bp", 1, 10000)
+    floor_cents = v.int_range(min_saving_cents, "min_saving_cents", 0, 10**12)
+    limit = v.int_range(top, "top", 0, 500)
     if status not in _STATUSES:
         refuse(
             "bad_requirement",

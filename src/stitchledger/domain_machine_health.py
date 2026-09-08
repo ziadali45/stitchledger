@@ -105,14 +105,9 @@ def machine_board_mode(
 ) -> BoardResult:
     """Machine board, or health-score mode with --mode health."""
     chosen = v.require_choice(mode, "mode", ("board", "health"))
-    horizon = v.require_range(
-        v.parse_int(horizon_days, "horizon_days"), "horizon_days", 1, MAX_HORIZON_DAYS
-    )
-    interval = v.require_range(
-        v.parse_int(preventive_interval_days, "preventive_interval_days"),
-        "preventive_interval_days",
-        1,
-        MAX_INTERVAL_DAYS,
+    horizon = v.int_range(horizon_days, "horizon_days", 1, MAX_HORIZON_DAYS)
+    interval = v.int_range(
+        preventive_interval_days, "preventive_interval_days", 1, MAX_INTERVAL_DAYS
     )
     if chosen == "board":
         supplied = [

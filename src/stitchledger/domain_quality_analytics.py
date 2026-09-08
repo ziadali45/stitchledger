@@ -52,7 +52,7 @@ from stitchledger.store import Session
 
 
 def _window(as_of: date, window_days: int) -> tuple[date, date]:
-    days = v.require_range(v.parse_int(window_days, "window_days"), "window_days", 1, 730)
+    days = v.int_range(window_days, "window_days", 1, 730)
     return as_of - timedelta(days=days), as_of - timedelta(days=2 * days)
 
 

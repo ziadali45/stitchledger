@@ -219,9 +219,7 @@ def supplier_scorecard_risk(
             )
         return supplier_scorecard(session, supplier=supplier)
 
-    horizon = v.require_range(
-        v.parse_int(horizon_periods, "horizon_periods"), "horizon_periods", 1, _MAX_HORIZON
-    )
+    horizon = v.int_range(horizon_periods, "horizon_periods", 1, _MAX_HORIZON)
     series = {
         field: _parse_series(stated[field], field, low, high, inclusive)
         for field, _unit, low, high, inclusive, _weight in _DIMENSIONS

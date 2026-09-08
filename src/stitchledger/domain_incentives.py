@@ -231,9 +231,7 @@ def scheme_simulation(
 ) -> BoardResult:
     """Project payout total at a different piece rate without persisting."""
     simulation_period = validate_period(period)
-    multiplier = v.require_range(
-        v.parse_int(rate_multiplier_bp, "rate_multiplier_bp"), "rate_multiplier_bp", 0, 100_000
-    )
+    multiplier = v.int_range(rate_multiplier_bp, "rate_multiplier_bp", 0, 100_000)
     scheme = fetch_record(session, "incentive-scheme", scheme_id)
     line_id = resolve_ref(session, "sewing_lines", line, "line")
     totals = _line_period_totals(session, line_id, simulation_period)

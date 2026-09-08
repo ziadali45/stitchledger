@@ -368,12 +368,8 @@ def buyer_profitability(
     and lifetime arguments without ``lifetime_as_of`` refuse rather
     than being silently ignored.  See the module docstring.
     """
-    horizon = v.require_range(
-        v.parse_int(lifetime_horizon_months, "lifetime_horizon_months"),
-        "lifetime_horizon_months", 0, _MAX_HORIZON)
-    retention = v.require_range(
-        v.parse_int(annual_retention_bp, "annual_retention_bp"),
-        "annual_retention_bp", -1, 10_000)
+    horizon = v.int_range(lifetime_horizon_months, "lifetime_horizon_months", 0, _MAX_HORIZON)
+    retention = v.int_range(annual_retention_bp, "annual_retention_bp", -1, 10_000)
     discount = v.bp_range(annual_discount_bp, "annual_discount_bp")
     if not lifetime_as_of.strip():
         if horizon or retention >= 0 or discount:

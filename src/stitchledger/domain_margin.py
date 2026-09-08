@@ -186,9 +186,7 @@ def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int,
     is stated both as a per-garment price increase and as the cost
     reduction that would reach the same margin at the current price.
     """
-    target_bp = v.require_range(
-        v.parse_int(target_margin_bp, "target_margin_bp"), "target_margin_bp", 0, 9999
-    )
+    target_bp = v.int_range(target_margin_bp, "target_margin_bp", 0, 9999)
     margin_bridge_margin = wrap_board_result(order_margin(session, po_id, fx_rate=fx_rate))
     revenue = row_int(margin_bridge_margin, "revenue_cents")
     if margin_bridge_margin["actual_cents"] is None:

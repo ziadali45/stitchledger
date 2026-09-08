@@ -268,12 +268,10 @@ def compliance_forecast(
     required_skills: str = "",
 ) -> Payload:
     """Expiry timeline and audit readiness at an exact audit date."""
-    warn = v.require_range(v.parse_int(warn_days, "warn_days"), "warn_days", 1, 730)
-    horizon = v.require_range(v.parse_int(horizon_days, "horizon_days"), "horizon_days", 1, 730)
-    bucket = v.require_range(v.parse_int(bucket_days, "bucket_days"), "bucket_days", 1, 365)
-    lead = v.require_range(
-        v.parse_int(renewal_lead_days, "renewal_lead_days"), "renewal_lead_days", 0, 365
-    )
+    warn = v.int_range(warn_days, "warn_days", 1, 730)
+    horizon = v.int_range(horizon_days, "horizon_days", 1, 730)
+    bucket = v.int_range(bucket_days, "bucket_days", 1, 365)
+    lead = v.int_range(renewal_lead_days, "renewal_lead_days", 0, 365)
     horizon_end = as_of + timedelta(days=horizon)
     audit = v.parse_date(audit_date, "audit_date") if audit_date.strip() else horizon_end
     if audit < as_of or audit > horizon_end:
