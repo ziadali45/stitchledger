@@ -88,11 +88,8 @@ def _preventive_penalty(days_until_due: int, horizon: int, interval: int) -> Dec
 
 
 def _confidence(exposure_days: int, breakdowns_180: int) -> str:
-    if exposure_days >= TREND_DAYS and breakdowns_180 >= 3:
-        return "higher"
-    if exposure_days >= RECENT_DAYS:
-        return "moderate"
-    return "low"
+    return analysis.verdict_of((exposure_days >= TREND_DAYS and breakdowns_180 >= 3, "higher"),
+                               (exposure_days >= RECENT_DAYS, "moderate"), default="low")
 
 
 def machine_board_mode(
@@ -110,20 +107,11 @@ def machine_board_mode(
         preventive_interval_days, "preventive_interval_days", 1, MAX_INTERVAL_DAYS
     )
     if chosen == "board":
-        supplied = [
-            name
-            for name, value, default in (
-                ("horizon_days", horizon, 30),
-                ("preventive_interval_days", interval, PREVENTIVE_INTERVAL_DAYS),
-            )
-            if value != default
-        ]
-        if supplied:
-            fail(
-                "health_requires_mode",
-                "horizon and preventive interval need mode=health",
-                fields=supplied,
-            )
+        analysis.fail_if_supplied((("horizon_days", horizon != 30),
+                                   ("preventive_interval_days",
+                                    interval != PREVENTIVE_INTERVAL_DAYS)),
+                                  "health_requires_mode",
+                                  "horizon and preventive interval need mode=health")
         return machine_board(session, as_of=as_of)
     return _health_board(session, as_of=as_of, horizon=horizon, interval=interval)
 

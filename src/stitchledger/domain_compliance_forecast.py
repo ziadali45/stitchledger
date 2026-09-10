@@ -52,9 +52,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import refuse_mode_parameters
+from stitchledger.domain_analysis_common import mode_result, refuse_bad_requirement
 from stitchledger.domain_assurance import certificate_expiry
-from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session
 
@@ -123,11 +122,8 @@ def _required(spec: str, allowed: tuple[str, ...], field: str) -> list[str] | No
         return None
     names = [part.strip() for part in spec.split(",")]
     if any(not name or name not in allowed for name in names) or len(set(names)) != len(names):
-        refuse(
-            "bad_requirement",
-            f"{field} must name each of {', '.join(allowed)} at most once",
-            **{field: spec},
-        )
+        refuse_bad_requirement(f"{field} must name each of {', '.join(allowed)} at most once",
+                               **{field: spec})
     return names
 
 
@@ -275,13 +271,10 @@ def compliance_forecast(
     horizon_end = as_of + timedelta(days=horizon)
     audit = v.parse_date(audit_date, "audit_date") if audit_date.strip() else horizon_end
     if audit < as_of or audit > horizon_end:
-        refuse(
-            "bad_requirement",
+        refuse_bad_requirement(
             f"audit_date {audit.isoformat()} must fall in the forecast window"
             f" {as_of.isoformat()}..{horizon_end.isoformat()}; widen horizon_days",
-            audit_date=audit.isoformat(),
-            horizon_end=horizon_end.isoformat(),
-        )
+            audit_date=audit.isoformat(), horizon_end=horizon_end.isoformat())
     kinds_stated = _required(required_kinds, KINDS, "required_kinds")
     skills_stated = _required(required_skills, SKILLS, "required_skills")
     certificates, cert_revoked = _evidence(session, _CERT_SQL)
@@ -473,14 +466,10 @@ def certificate_expiry_or_forecast(
         "required_kinds": required_kinds,
         "required_skills": required_skills,
     }
-    if mode == "expiry":
-        refuse_mode_parameters(stated, _FORECAST_DEFAULTS, "forecast")
-        return certificate_expiry(session, as_of=as_of, warn_days=warn_days)
-    if mode != "forecast":
-        refuse("bad_requirement", f"mode must be expiry or forecast, got {mode!r}")
-    return compliance_forecast(
-        session, as_of=as_of, warn_days=warn_days, **stated
-    )
+    return mode_result(
+        mode, default="expiry", other="forecast", stated=stated, defaults=_FORECAST_DEFAULTS,
+        run_default=lambda: certificate_expiry(session, as_of=as_of, warn_days=warn_days),
+        run_other=lambda: compliance_forecast(session, as_of=as_of, warn_days=warn_days, **stated))
 
 
 __all__ = ["certificate_expiry_or_forecast", "compliance_forecast"]

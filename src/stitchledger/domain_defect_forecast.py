@@ -19,11 +19,12 @@ from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
 from stitchledger.domain_analysis_common import Fit as _Fit
+from stitchledger.domain_analysis_common import fail_if_supplied, supplied_value
 from stitchledger.domain_analysis_common import least_squares as _fit
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_quality import defect_pareto
-from stitchledger.errors import fail, out_of_range
+from stitchledger.errors import out_of_range
 from stitchledger.render import Payload
 from stitchledger.store import Session, row_int
 
@@ -92,23 +93,13 @@ def defect_pareto_forecast(
     if chosen == "pareto":
         # Forecast inputs without forecast mode would otherwise be
         # silently ignored; refuse so the caller sees the mismatch.
-        supplied = [
-            name
-            for name, raw, default in (
-                ("as_of", as_of, ""),
-                ("bucket_days", bucket_days, 7),
-                ("buckets", buckets, 6),
-                ("horizon_buckets", horizon_buckets, 3),
-                ("dhu_limit", dhu_limit, ""),
-            )
-            if raw != default and str(raw).strip() != str(default)
-        ]
-        if supplied:
-            fail(
-                "forecast_requires_mode",
-                "bucket, horizon, as-of and DHU limit need mode=forecast",
-                fields=supplied,
-            )
+        fail_if_supplied((("as_of", supplied_value(as_of, "")),
+                          ("bucket_days", supplied_value(bucket_days, 7)),
+                          ("buckets", supplied_value(buckets, 6)),
+                          ("horizon_buckets", supplied_value(horizon_buckets, 3)),
+                          ("dhu_limit", supplied_value(dhu_limit, ""))),
+                         "forecast_requires_mode",
+                         "bucket, horizon, as-of and DHU limit need mode=forecast")
         return defect_pareto(session, po_id)
 
     width = v.int_range(bucket_days, "bucket_days", 1, 31)
@@ -409,16 +400,16 @@ def _verdict(
         for r in rows
     ):
         watch.append("vital_few_share_gaining")
-    if risk:
-        return "defect_risk", risk + watch
-    if watch:
-        return "defect_watch", watch
     total_falling = total_fit is not None and total_fit.slope < 0
     dhu_falling = dhu_fit is not None and dhu_fit.slope < 0
-    if (
+    improving = (
         (total_falling or dhu_falling)
         and (total_falling or not total_observed)
         and (dhu_falling or dhu_fit is None)
-    ):
-        return "improving", ["trends_falling"]
-    return "stable", []
+    )
+    outcomes = (
+        (bool(risk), ("defect_risk", risk + watch)),
+        (bool(watch), ("defect_watch", watch)),
+        (improving, ("improving", ["trends_falling"])),
+    )
+    return next((outcome for applies, outcome in outcomes if applies), ("stable", []))

@@ -17,6 +17,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import band_of
 from stitchledger.domain_risk_boards import order_risk_scoreboard
 from stitchledger.errors import fail
 from stitchledger.render import Payload
@@ -84,11 +85,7 @@ def _quality(defects: int, produced: int, rejected: int, closed: int, shock_bp: 
 
 def _band(composite: Decimal) -> str:
     """Composite bands, aligned with the base board's thresholds."""
-    if composite >= 70:
-        return "critical"
-    if composite >= 45:
-        return "watch"
-    return "steady"
+    return band_of(composite, ((70, "critical"), (45, "watch")), "steady")
 
 
 def _driver(late: Decimal, payment: Decimal, quality: Decimal) -> str:
