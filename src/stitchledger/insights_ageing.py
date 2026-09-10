@@ -18,8 +18,8 @@ from stitchledger.report_types import (
 
 AGEING_REPORTS: tuple[Report, ...] = reports(
     "order-ageing-by-buyer | Open order age and value by buyer | SELECT "
-    "b.code AS buyer, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
+    "b.code AS buyer, COUNT(po.id) AS orders, "
+    "SUM(po.quantity) AS pieces, " + rt.ORDER_VALUE_SUM_COMMA +
     "MAX(CAST(julianday(:as_of) - julianday(po.order_date) AS INTEGER)) AS oldest_days "
     + rt.BUYER_ORDER_FROM + OPEN_ORDER_FILTER +
     "GROUP BY b.code ORDER BY oldest_days DESC, buyer",
@@ -33,8 +33,8 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "FROM defect_records d JOIN inspections i ON i.id = d.inspection_id "
     "WHERE i.inspected_date != '' GROUP BY month, d.severity "
     "ORDER BY month DESC, defects DESC",
-    "carton-status-ageing | Cartons and pieces by status with oldest age | SELECT "
-    "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
+    "carton-status-ageing | Cartons and pieces by "
+    "status with oldest age | SELECT " + rt.CARTON_STATUS_PIECES
     + rt.OLDEST_CREATED_DAYS + "FROM cartons GROUP BY status ORDER BY oldest_days DESC, status",
     "invoice-paid-share-by-buyer | Invoiced and paid share by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, SUM(i.amount_cents) AS billed_cents, "
@@ -73,9 +73,8 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "WHEN CAST(julianday(:as_of) - julianday(m.installed_date) AS INTEGER) < 1825 "
     "THEN '1_to_5y' ELSE 'over_5y' END AS age_band, "
     "COUNT(DISTINCT m.id) AS machines, "
-    "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes "
-    "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
-    "GROUP BY age_band ORDER BY downtime_minutes DESC",
+    "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes " +
+    rt.MACHINE_MAINTENANCE_LEFT_FROM + "GROUP BY age_band ORDER BY downtime_minutes DESC",
     "meter-consumption-share-by-kind | Meter consumption and cost share by kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, "
     "dec_round(dec_sum(mr.consumption), 2) AS consumption, " + rt.METER_COST_SUM +
@@ -84,7 +83,7 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "po.code AS order_code, b.code AS buyer, s.code AS style, po.quantity, "
     "po.quantity * po.unit_price_cents AS value_cents, "
     "po.ship_date, po.status " + ORDER_BUYER_FROM +
-    "JOIN styles s ON s.id = po.style_id " + OPEN_ORDER_FILTER +
+    rt.STYLE_JOIN + OPEN_ORDER_FILTER +
     "ORDER BY value_cents DESC, order_code",
     "worst-defect-inspections | Inspections with most defects found | SELECT "
     "i.code AS inspection, i.kind, i.result, i.sample_size, i.defects_found, "
@@ -104,8 +103,8 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') "
     "ORDER BY outstanding_cents DESC, invoice",
     "highest-value-styles | Styles by open order value | SELECT b.currency, "
-    "s.code AS style, s.category, COUNT(po.id) AS orders, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + STYLE_ORDER_FROM +
+    "s.code AS style, s.category, COUNT(po.id) AS orders, " +
+    rt.ORDER_VALUE_SUM + STYLE_ORDER_FROM +
     "JOIN buyers b ON b.id=po.buyer_id WHERE po.status NOT IN ('closed', 'cancelled') "
     "GROUP BY b.currency, s.code, s.category ORDER BY value_cents DESC, style",
     "longest-available-rolls | Longest available fabric rolls | SELECT "

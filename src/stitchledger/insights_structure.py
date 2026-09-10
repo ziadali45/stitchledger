@@ -69,24 +69,21 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "FROM certificates GROUP BY expiry_year, kind ORDER BY expiry_year, kind",
     "maintenance-cost-share-by-machine | "
     "Maintenance cost and downtime by machine | SELECT " + rt.MACHINE_JOB_COUNT +
-    "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents "
-    "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
-    "GROUP BY m.code, m.kind ORDER BY cost_cents DESC, machine",
+    "SUM(mj.downtime_minutes) AS downtime_minutes, SUM(mj.cost_cents) AS cost_cents " +
+    rt.MACHINE_MAINTENANCE_LEFT_FROM + "GROUP BY m.code, m.kind ORDER BY cost_cents DESC, machine",
     "meter-reading-count-by-kind | Meter readings and cost by meter kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, COUNT(mr.id) AS readings, " + rt.METER_COST_SUM +
     rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
     "buyer-style-matrix | Orders and value by buyer and style | SELECT "
     "b.code AS buyer, s.code AS style, s.category, COUNT(po.id) AS orders, "
-    "SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + rt.BUYER_ORDER_FROM +
-    "JOIN styles s ON s.id = po.style_id "
+    "SUM(po.quantity) AS pieces, " +
+    rt.ORDER_VALUE_SUM + rt.BUYER_ORDER_FROM + rt.STYLE_JOIN +
     "GROUP BY b.code, s.code, s.category ORDER BY value_cents DESC, buyer, style",
     "line-style-output | Production by line and style | SELECT "
     "sl.code AS line, s.code AS style, SUM(pe.produced) AS produced, "
     "SUM(pe.defects) AS defects, COUNT(DISTINCT pe.entry_date) "
     "AS production_days " + PRODUCTION_LINE_FROM +
-    "JOIN purchase_orders po ON po.id = pe.po_id "
-    "JOIN styles s ON s.id = po.style_id "
+    "JOIN purchase_orders po ON po.id = pe.po_id " + rt.STYLE_JOIN +
     "GROUP BY sl.code, s.code ORDER BY produced DESC, line, style",
     "inspection-order-defects | Defects by inspection kind and order | SELECT "
     "i.kind, po.code AS order_code, COUNT(i.id) AS inspections, "
@@ -152,8 +149,7 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_min(mr.consumption), 2) AS min_consumption, " + rt.METER_COST_SUM +
     rt.METER_READING_FROM + rt.METER_KIND_GROUP,
     "order-status-pipeline | Orders and value by status pipeline stage | SELECT b.currency, "
-    "po.status, COUNT(*) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
+    "po.status, COUNT(*) AS orders, SUM(po.quantity) AS pieces, " + rt.ORDER_VALUE_SUM_COMMA +
     "MIN(po.ship_date) AS earliest_ship, MAX(po.ship_date) AS latest_ship "
     "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, po.status "
     "ORDER BY value_cents DESC, po.status",
@@ -165,8 +161,8 @@ STRUCTURE_REPORTS: tuple[Report, ...] = reports(
     "inspection-kind-result-flow | Inspections by kind and result flow | SELECT "
     "kind, result, COUNT(*) AS inspections, SUM(sample_size) AS sampled, " + rt.DEFECT_SUM_FROM +
     "GROUP BY kind, result ORDER BY kind, inspections DESC",
-    "carton-status-flow | Cartons by status with pieces and weight | SELECT "
-    "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
+    "carton-status-flow | Cartons by status with "
+    "pieces and weight | SELECT " + rt.CARTON_STATUS_PIECES
     + rt.GROSS_KG_SUM + "FROM cartons GROUP BY status ORDER BY pieces DESC, status",
     "invoice-status-flow | Invoices by status with billed and paid | SELECT b.currency, "
     "i.status, COUNT(*) AS invoices, SUM(i.amount_cents) AS billed_cents, "

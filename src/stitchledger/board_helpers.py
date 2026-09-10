@@ -348,22 +348,24 @@ def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, ke
         set(MODEL_HELPERS) | set(_helpers(date.min)) | set(_entry_helpers([]))
     )
     seen: set[str] = set()
+
+    def validate(expr: str) -> None:
+        validate_model_expr(
+            expr, seen, open_names=True, callables=callables, code="bad_board_row"
+        )
+
     for name, expr in model_assignments(fields):
         if not name.replace("_", "a").isalnum() or name in seen:
             fail("bad_board_row", f"board field {name!r} is malformed or repeated")
         seen.add(name)
-        validate_model_expr( expr, seen, open_names=True, callables=callables, code="bad_board_row"
-        )
+        validate(expr)
     for expr in (verdict, sort_by, keep):
         if expr:
-            validate_model_expr(
-                expr, seen, open_names=True, callables=callables, code="bad_board_row"
-            )
+            validate(expr)
     for name, expr in model_assignments(counts):
         if not name.replace("_", "a").isalnum() or name in _CAP_KEYS:
             fail(
                 "bad_board_row",
                 f"board count {name!r} is not a name or states the row cap",
             )
-        validate_model_expr( expr, seen, open_names=True, callables=callables, code="bad_board_row"
-        )
+        validate(expr)

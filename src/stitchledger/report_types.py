@@ -66,6 +66,24 @@ OLDEST_CREATED_DAYS = (
     "MAX(CAST(julianday(:as_of) - julianday(date(created_at)) AS INTEGER)) AS oldest_days "
 )
 GROSS_KG_SUM = "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg "
+ORDER_PIECES_VALUE_SUM = (
+    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+)
+ORDER_VALUE_SUM = "SUM(po.quantity * po.unit_price_cents) AS value_cents "
+ORDER_VALUE_SUM_COMMA = "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
+CARTON_STATUS_PIECES = "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
+MACHINE_MAINTENANCE_LEFT_FROM = (
+    "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
+)
+INVOICE_OUTSTANDING_SUM_COMMA = "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
+METER_COST_READING_FROM = "SUM(mr.cost_cents) AS cost_cents FROM meter_readings mr "
+# Spaced twin of CONFIRMED_ORDER_FILTER: report SQL text is stated
+# exactly, so the two spellings keep separate homes.
+CONFIRMED_ORDER_WHERE = "WHERE po.status IN ('confirmed', 'in_production') "
+OWNER_OR_UNASSIGNED = "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
+STYLE_JOIN = "JOIN styles s ON s.id = po.style_id "
+SEWING_LINE_JOIN = "JOIN sewing_lines sl ON sl.id = pe.line_id "
+WASH_GARMENT_KG_SUM = "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
 
 # Shared board/domain SQL fragments: one home for the joins,
 # filters and subqueries board and domain queries repeat, so a

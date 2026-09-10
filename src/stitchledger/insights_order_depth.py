@@ -16,14 +16,13 @@ from stitchledger.report_types import Report, reports
 ORDER_DEPTH_REPORTS: tuple[Report, ...] = ( reports(
         "ord-currency-status-book | Orders, pieces and value by buyer currency and status | "
         "SELECT b.currency, po.status, COUNT(DISTINCT b.id) AS buyers, "
-        "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-        "SUM(po.quantity * po.unit_price_cents) AS value_cents "
+        "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, " + rt.ORDER_VALUE_SUM +
         "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
         "GROUP BY b.currency, po.status ORDER BY b.currency, po.status",
         "ord-ship-month-status | Orders, pieces and value by ship month and status | SELECT "
         "b.currency, "
-        "substr(po.ship_date, 1, 7) AS ship_month, po.status, COUNT(*) AS orders, "
-        "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+        "substr(po.ship_date, 1, 7) AS ship_month, "
+        "po.status, COUNT(*) AS orders, " + rt.ORDER_PIECES_VALUE_SUM +
         "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, "
         "ship_month, po.status ORDER BY ship_month, po.status",
         "ord-lead-time-band | Orders and mean unit price by order lead-time band | SELECT "
@@ -58,14 +57,12 @@ ORDER_DEPTH_REPORTS: tuple[Report, ...] = ( reports(
         "SUM(po.quantity * po.unit_price_cents) AS open_value_cents, "
         "dec_round(dec_div(SUM(po.quantity * po.unit_price_cents * b.payment_terms_days), "
         "SUM(po.quantity * po.unit_price_cents)), 2) AS weighted_terms_days "
-        "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id "
-        "WHERE po.status IN ('confirmed','in_production') "
+        "FROM buyers b JOIN purchase_orders po ON po.buyer_id = b.id " + rt.CONFIRMED_ORDER_FILTER +
         "GROUP BY b.currency ORDER BY open_value_cents DESC, b.currency",
         "buy-category-mix | Orders, pieces and value by buyer and style category | SELECT "
-        "b.code AS buyer, s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-        "SUM(po.quantity * po.unit_price_cents) AS value_cents "
-        "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id "
-        "JOIN styles s ON s.id = po.style_id "
+        "b.code AS buyer, s.category, COUNT(po.id) AS "
+        "orders, SUM(po.quantity) AS pieces, " + rt.ORDER_VALUE_SUM +
+        "FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id " + rt.STYLE_JOIN +
         "GROUP BY b.code, s.category ORDER BY b.code, value_cents DESC, s.category",
         "buy-order-span | First and last order, span and book by buyer | SELECT "
         "b.code AS buyer, MIN(po.order_date) AS first_order, MAX(po.order_date) AS last_order, "

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "supply-roll-cover-by-fabric | Live roll length and inspected share by fabric | SELECT "
@@ -85,14 +86,14 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "AS reserved_m FROM fabric_rolls fr "
     "WHERE fr.status IN ('inspected', 'reserved', 'issued') "
     "GROUP BY fr.fabric_code ORDER BY inspected_m COLLATE DEC DESC, fr.fabric_code",
-    "supply-order-fabric-gap | BOM fabric need against reserved metres by order | SELECT "
+    declared_sql("supply-order-fabric-gap | BOM fabric need against "
+    "reserved metres by order | SELECT "
     "po.code AS po, dec_round(dec_sum(dec_mul(bom.consumption, po.quantity)), 1) AS need_m, "
     "dec_round(COALESCE((SELECT dec_sum(r.metres) FROM reservations r "
     "WHERE r.po_id = po.id AND r.status IN ('held', 'issued')), '0'), 1) AS reserved_m "
     "FROM purchase_orders po JOIN bom_lines bom ON bom.style_id = po.style_id "
-    "AND bom.item_kind = 'fabric' "
-    "WHERE po.status IN ('confirmed', 'in_production') "
-    "GROUP BY po.id ORDER BY po.code",
+    "AND bom.item_kind = 'fabric' ", rt.CONFIRMED_ORDER_WHERE,
+    "GROUP BY po.id ORDER BY po.code"),
     "supply-trim-demand-cover | Open-order trim demand against stock on hand | SELECT "
     "bom.item_code, dec_round(dec_sum(dec_mul(bom.consumption, po.quantity)), 1) "
     "AS demand_units, COALESCE((SELECT SUM(ts.quantity) FROM trim_stock ts "

@@ -13,8 +13,8 @@ from stitchledger.sql_fragments import declared_sql
 
 OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "buyer-ship-month-value | Open order value by buyer and ship month | SELECT b.code AS "
-    "buyer, substr(po.ship_date, 1, 7) AS ship_month, COUNT(po.id) AS orders, "
-    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "buyer, substr(po.ship_date, 1, 7) AS "
+    "ship_month, COUNT(po.id) AS orders, " + rt.ORDER_PIECES_VALUE_SUM
     + rt.BUYER_ORDER_FROM + CONFIRMED_ORDER_FILTER +
     "GROUP BY b.code, ship_month ORDER BY ship_month, value_cents DESC",
     "style-smv-load-open | Open standard-minute load by style | SELECT s.code AS style, "
@@ -103,8 +103,8 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY overdue DESC, severity",
     "invoice-collection-by-month | Invoiced, collected and outstanding by issue month | "
     "SELECT b.currency, substr(i.issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
-    "SUM(i.amount_cents) AS invoiced_cents, SUM(i.paid_cents) AS collected_cents, "
-    "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
+    "SUM(i.amount_cents) AS invoiced_cents, "
+    "SUM(i.paid_cents) AS collected_cents, " + rt.INVOICE_OUTSTANDING_SUM_COMMA
     + rt.pct("SUM(i.paid_cents)", "SUM(i.amount_cents)", "collected_pct")
     + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id "
     "GROUP BY b.currency, issue_month ORDER BY issue_month DESC",
@@ -167,8 +167,8 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "FROM penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id "
     "JOIN buyers b ON b.id = po.buyer_id GROUP BY b.code "
     "ORDER BY accrued_cents DESC",
-    declared_sql("tna-owner-completion | TNA task completion and overdue load by owner | SELECT "
-    "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
+    declared_sql("tna-owner-completion | TNA task completion and "
+    "overdue load by owner | SELECT " + rt.OWNER_OR_UNASSIGNED +
     "COUNT(*) AS tasks, SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_tasks, ",
     rt.pct("SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END)", "COUNT(*)", "done_pct"),
     ", "

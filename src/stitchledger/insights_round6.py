@@ -75,12 +75,12 @@ ROUND6_REPORTS: tuple[Report, ...] = reports(
     "ELSE 'under_60' END AS band, COUNT(*) AS operators FROM line_operators "
     "WHERE status = 'active' GROUP BY skill_grade, band "
     "ORDER BY skill_grade, band",
-    "production-operator-productivity | Produced pieces per operator present by line | SELECT "
+    declared_sql("production-operator-productivity | Produced pieces per "
+    "operator present by line | SELECT "
     "sl.code AS line, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
     "ROUND(SUM(pe.produced) * 1.0 / NULLIF(SUM(pe.operators_present), 0), 2) "
-    "AS pieces_per_operator_hour FROM production_entries pe "
-    "JOIN sewing_lines sl ON sl.id = pe.line_id "
-    "GROUP BY sl.code ORDER BY pieces_per_operator_hour DESC",
+    "AS pieces_per_operator_hour FROM production_entries pe ", rt.SEWING_LINE_JOIN,
+    "GROUP BY sl.code ORDER BY pieces_per_operator_hour DESC"),
     "inspection-sample-coverage | Sample share of lot by inspection kind and result | SELECT "
     "kind, result, COUNT(*) AS inspections, SUM(lot_size) AS lot_pieces, "
     "SUM(sample_size) AS sampled, "

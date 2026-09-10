@@ -54,15 +54,14 @@ PRODUCTION_DEEP_REPORTS: tuple[Report, ...] = reports(
     "AS INTEGER)) AS shortest_days " + ORDER_BUYER_FROM +
     "GROUP BY b.code ORDER BY avg_lead_days DESC, buyer",
     "buyer-order-mix | Order count, pieces and value by buyer and status | SELECT "
-    "b.code AS buyer, po.status, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + ORDER_BUYER_FROM +
+    "b.code AS buyer, po.status, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, " +
+    rt.ORDER_VALUE_SUM + ORDER_BUYER_FROM +
     "GROUP BY b.code, po.status ORDER BY value_cents DESC, buyer",
     "style-order-value-rank | Styles ranked by open order value | SELECT b.currency, "
-    "st.code AS style, st.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "st.code AS style, st.category, COUNT(po.id) AS "
+    "orders, SUM(po.quantity) AS pieces, " + rt.ORDER_VALUE_SUM +
     "FROM styles st JOIN purchase_orders po ON po.style_id = st.id JOIN buyers b ON "
-    "b.id=po.buyer_id "
-    "WHERE po.status IN ('confirmed', 'in_production') "
+    "b.id=po.buyer_id " + rt.CONFIRMED_ORDER_WHERE +
     "GROUP BY b.currency, st.code, st.category ORDER BY value_cents DESC, style",
     "invoice-collection-by-buyer | Invoiced, paid and outstanding by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, SUM(i.amount_cents) AS invoiced_cents, "

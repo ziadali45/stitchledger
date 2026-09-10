@@ -25,9 +25,8 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         + rt.pct(
             "SUM(CASE WHEN t.status = 'done' THEN 1 ELSE 0 END)", "COUNT(t.id)", "completion_pct"
         )
-        + "FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id "
-        "WHERE po.status IN ('confirmed','in_production') "
-        "GROUP BY po.id ORDER BY overdue DESC, po.ship_date, po.code",
+        + "FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id " +
+        rt.CONFIRMED_ORDER_FILTER + "GROUP BY po.id ORDER BY overdue DESC, po.ship_date, po.code",
         "plan-tna-overdue-ageing | Open milestones bucketed by days overdue | SELECT "
         "CASE WHEN planned_date >= :as_of THEN 'not_due' "
         "WHEN julianday(:as_of) - julianday(planned_date) <= 7 THEN '1-7d_overdue' "
@@ -35,8 +34,8 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "ELSE '31d+_overdue' END AS age_bucket, COUNT(*) AS tasks, "
         "COUNT(DISTINCT po_id) AS orders FROM tna_tasks "
         "WHERE status IN ('pending','blocked') GROUP BY age_bucket ORDER BY age_bucket",
-        "plan-tna-owner-risk | Open, overdue and blocked milestones by owner | SELECT "
-        "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
+        "plan-tna-owner-risk | Open, overdue and blocked "
+        "milestones by owner | SELECT " + rt.OWNER_OR_UNASSIGNED +
         "SUM(CASE WHEN status IN ('pending','blocked') THEN 1 ELSE 0 END) AS open_tasks, "
         "SUM(CASE WHEN status IN ('pending','blocked') AND planned_date < :as_of "
         "THEN 1 ELSE 0 END) AS overdue, "
@@ -80,8 +79,8 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         "FROM purchase_orders po WHERE po.status IN ('confirmed','in_production') "
         "ORDER BY po.ship_date, po.code",
         "plan-ship-horizon-load | Open order pieces and value by ship month | SELECT b.currency, "
-        "substr(po.ship_date, 1, 7) AS ship_month, COUNT(*) AS orders, "
-        "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+        "substr(po.ship_date, 1, 7) AS "
+        "ship_month, COUNT(*) AS orders, " + rt.ORDER_PIECES_VALUE_SUM +
         "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id WHERE po.status IN "
         "('confirmed','in_production') "
         "GROUP BY b.currency, ship_month ORDER BY ship_month",
@@ -104,12 +103,13 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
             "roster_pct",
         )
         , "FROM sewing_lines sl WHERE sl.status = 'active' ORDER BY sl.code"),
-        "plan-booked-minutes-by-style | Open-order booked standard minutes by style | SELECT "
+        declared_sql("plan-booked-minutes-by-style | Open-order booked "
+        "standard minutes by style | SELECT "
         "s.code AS style, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
         "s.smv_minutes, dec_round(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 1) "
-        "AS booked_minutes FROM styles s JOIN purchase_orders po ON po.style_id = s.id "
-        "WHERE po.status IN ('confirmed','in_production') "
-        "GROUP BY s.id ORDER BY booked_minutes COLLATE DEC DESC, s.code",
+        "AS booked_minutes FROM styles s JOIN "
+        "purchase_orders po ON po.style_id = s.id ", rt.CONFIRMED_ORDER_FILTER,
+        "GROUP BY s.id ORDER BY booked_minutes COLLATE DEC DESC, s.code"),
         "plan-capacity-cover-days | Booked minutes against daily line capacity | SELECT "
         "booked_minutes, daily_capacity_minutes, "
         "dec_round(dec_div(booked_minutes, daily_capacity_minutes), 2) AS cover_days "
@@ -161,9 +161,9 @@ PLANNING_REPORTS: tuple[Report, ...] = ( reports(
         )
         , "FROM purchase_orders po WHERE po.status IN ('confirmed','in_production') "
         "ORDER BY po.ship_date, po.code"),
-        "plan-carton-readiness-by-status | Cartons, pieces and gross weight by status | SELECT "
-        "status, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-        "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg FROM cartons "
-        "GROUP BY status ORDER BY status",
+        declared_sql("plan-carton-readiness-by-status | Cartons, pieces and "
+        "gross weight by status | SELECT ",
+        rt.CARTON_STATUS_PIECES, "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg FROM cartons "
+        "GROUP BY status ORDER BY status"),
     )
 )

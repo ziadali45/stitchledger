@@ -78,8 +78,7 @@ COMMERCIAL_DEPTH_REPORTS: tuple[Report, ...] = reports(
     "LEFT JOIN cost_actuals ca ON ca.po_id = po.id "
     "GROUP BY po.id ORDER BY margin_pct, po.code",
     "buyer-terms-weighted-exposure | Outstanding weighted by payment terms | SELECT "
-    "b.code AS buyer, b.payment_terms_days, "
-    "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
+    "b.code AS buyer, b.payment_terms_days, " + rt.INVOICE_OUTSTANDING_SUM_COMMA +
     "dec_round(dec_div(SUM((i.amount_cents - i.paid_cents) * b.payment_terms_days), "
     "SUM(i.amount_cents - i.paid_cents)), 1) AS weighted_terms_days "
     + rt.INVOICE_BUYER_FROM +
@@ -100,8 +99,8 @@ COMMERCIAL_DEPTH_REPORTS: tuple[Report, ...] = reports(
              "WHERE ip2.period = incentive_payouts.period)", "share_pct"),
     "FROM incentive_payouts GROUP BY period, status ORDER BY period DESC, status"),
     declared_sql("open-order-value-by-currency | Open order value by buyer currency | SELECT "
-    "b.currency, COUNT(po.id) AS orders, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents, ",
+    "b.currency, COUNT(po.id) AS orders, " +
+    rt.ORDER_VALUE_SUM_COMMA,
     rt.pct("SUM(po.quantity * po.unit_price_cents)",
              "(SELECT SUM(po2.quantity * po2.unit_price_cents) FROM purchase_orders po2 "
              "WHERE po2.status IN ('confirmed', 'in_production'))", "share_pct"),
