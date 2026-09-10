@@ -45,11 +45,10 @@ from decimal import Decimal, localcontext
 from fractions import Fraction
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import mode_result, verdict_of
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
-from stitchledger.domain_analysis_common import refuse_mode_parameters
 from stitchledger.domain_trend_boards import line_efficiency_trend
-from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -157,11 +156,9 @@ def _slope_pct_per_day(days: list[tuple[int, Fraction]]) -> Fraction:
 
 
 def _confidence(usable_days: int, r_squared: Decimal) -> str:
-    if usable_days >= 10 and r_squared >= Decimal("0.8"):
-        return "higher"
-    if usable_days >= 5 and r_squared >= Decimal("0.5"):
-        return "moderate"
-    return "low"
+    return verdict_of((usable_days >= 10 and r_squared >= Decimal("0.8"), "higher"),
+                      (usable_days >= 5 and r_squared >= Decimal("0.5"), "moderate"),
+                      default="low")
 
 
 def _load_lines(session: Session, as_of: date, window: int) -> list[_Line]:
@@ -444,12 +441,11 @@ def line_efficiency_trend_or_forecast(
     ignoring it, so a mistyped mode cannot answer the wrong question.
     """
     stated = {"horizon_days": horizon_days, "target_efficiency_pct": target_efficiency_pct}
-    if mode == "trend":
-        refuse_mode_parameters(stated, _FORECAST_DEFAULTS, "forecast")
-        return line_efficiency_trend(session, as_of=as_of, window_days=window_days)
-    if mode != "forecast":
-        refuse("bad_requirement", f"mode must be trend or forecast, got {mode!r}")
-    return line_efficiency_forecast(session, as_of=as_of, window_days=window_days, **stated)
+    return mode_result(
+        mode, default="trend", other="forecast", stated=stated, defaults=_FORECAST_DEFAULTS,
+        run_default=lambda: line_efficiency_trend(session, as_of=as_of, window_days=window_days),
+        run_other=lambda: line_efficiency_forecast(session, as_of=as_of,
+                                                  window_days=window_days, **stated))
 
 
 __all__ = ["line_efficiency_forecast", "line_efficiency_trend_or_forecast"]

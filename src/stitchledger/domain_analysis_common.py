@@ -18,7 +18,7 @@ from fractions import Fraction
 from typing import TypeVar
 
 from stitchledger import validate as v
-from stitchledger.errors import refuse
+from stitchledger.errors import fail, refuse
 
 T = TypeVar("T")
 R = TypeVar("R")
@@ -153,11 +153,8 @@ class Fit:
 
     @property
     def direction(self) -> str:
-        if self.slope > 0:
-            return "rising"
-        if self.slope < 0:
-            return "falling"
-        return "flat"
+        return verdict_of((self.slope > 0, "rising"), (self.slope < 0, "falling"),
+                          default="flat")
 
     def summary(self) -> dict[str, object]:
         return {
@@ -213,6 +210,16 @@ def least_squares(xs: list[int], ys: list[Decimal], future_xs: list[int]) -> Fit
         )
 
 
+def refuse_bad_requirement(message: str, **details: object) -> None:
+    """Refuse an unusable requirement, the analysis modes' refusal."""
+    refuse("bad_requirement", message, **details)
+
+
+def spec_entries(spec: str) -> list[str]:
+    """Comma-separated spec entries; an unstated spec has none."""
+    return spec.split(",") if spec.strip() else []
+
+
 def refuse_mode_parameters(
     stated: Mapping[str, object], defaults: Mapping[str, object], mode: str
 ) -> None:
@@ -224,6 +231,50 @@ def refuse_mode_parameters(
     """
     ignored = [name for name, value in stated.items() if value != defaults[name]]
     if ignored:
-        refuse(
-            "bad_requirement", f"{', '.join(ignored)} need mode={mode}", parameters=ignored
-        )
+        refuse_bad_requirement(f"{', '.join(ignored)} need mode={mode}", parameters=ignored)
+
+
+def require_mode(mode: str, default: str, other: str) -> None:
+    """Refuse a mode that is neither the default nor the other mode."""
+    if mode not in (default, other):
+        refuse_bad_requirement(f"mode must be {default} or {other}, got {mode!r}")
+
+
+def mode_result(mode: str, *, default: str, other: str, stated: Mapping[str, object],
+                defaults: Mapping[str, object], run_default: Callable[[], R],
+                run_other: Callable[[], R]) -> R:
+    """Dispatch a two-mode wrapper, refusing other-mode parameters.
+
+    The default mode answers its board unchanged and refuses any
+    stated other-mode parameter rather than silently ignoring it;
+    an unknown mode refuses before either board runs.
+    """
+    if mode == default:
+        refuse_mode_parameters(stated, defaults, other)
+        return run_default()
+    require_mode(mode, default, other)
+    return run_other()
+
+
+def supplied_value(raw: object, default: object) -> bool:
+    """Whether a caller stated a value differing from its default.
+
+    Text stating the default (``"7"`` for ``7``) is not supplied:
+    the CLI hands some parameters through as text either way.
+    """
+    return raw != default and str(raw).strip() != str(default)
+
+
+def fail_if_supplied(
+    checks: Iterable[tuple[str, bool]], code: str, message: str, *, also: bool = False
+) -> None:
+    """Fail when other-mode parameters are stated in the default mode.
+
+    ``checks`` names each parameter and whether it was supplied;
+    ``also`` is an unlisted trigger (a horizon or grace stated
+    beside the named series) that refuses without naming itself
+    in ``fields``, as those boards have always reported it.
+    """
+    supplied = [name for name, is_supplied in checks if is_supplied]
+    if supplied or also:
+        fail(code, message, fields=supplied)

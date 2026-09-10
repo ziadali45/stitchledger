@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import Fit, least_squares
+from stitchledger.domain_analysis_common import Fit, fail_if_supplied, least_squares, verdict_of
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_supplier import supplier_scorecard
@@ -71,11 +71,8 @@ class _Trend:
         # Every dimension is lower-is-better, so a positive slope is
         # adverse by definition; materiality is judged on the
         # forecast change, not by rounding the slope away here.
-        if self.fit.slope > 0:
-            return "adverse"
-        if self.fit.slope < 0:
-            return "improving"
-        return "flat"
+        return verdict_of((self.fit.slope > 0, "adverse"),
+                          (self.fit.slope < 0, "improving"), default="flat")
 
     def row(self) -> Payload:
         return {
@@ -210,13 +207,10 @@ def supplier_scorecard_risk(
     if chosen == "scorecard":
         # Forecast inputs without forecast mode would otherwise be
         # silently ignored; refuse so the caller sees the mismatch.
-        supplied = [name for name, raw in stated.items() if str(raw).strip()]
-        if supplied or horizon_periods != 3:
-            fail(
-                "forecast_requires_mode",
-                "delivery/quality/price series and horizon need mode=forecast",
-                fields=supplied,
-            )
+        fail_if_supplied(((name, bool(str(raw).strip())) for name, raw in stated.items()),
+                         "forecast_requires_mode",
+                         "delivery/quality/price series and horizon need mode=forecast",
+                         also=horizon_periods != 3)
         return supplier_scorecard(session, supplier=supplier)
 
     horizon = v.int_range(horizon_periods, "horizon_periods", 1, _MAX_HORIZON)

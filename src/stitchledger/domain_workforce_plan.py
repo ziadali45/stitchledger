@@ -38,9 +38,8 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import refuse_mode_parameters
+from stitchledger.domain_analysis_common import mode_result, refuse_bad_requirement, spec_entries
 from stitchledger.domain_coverage import cross_training_plan
-from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session
 
@@ -61,17 +60,12 @@ _WORKFORCE_DEFAULTS: dict[str, object] = {
 def _demand(spec: str, target: int) -> dict[str, int]:
     """Stated demand per skill; unnamed skills demand the target."""
     demand = dict.fromkeys(SKILLS, target)
-    if not spec.strip():
-        return demand
     seen: set[str] = set()
-    for entry in spec.split(","):
+    for entry in spec_entries(spec):
         skill, sep, count = entry.strip().partition(":")
         if not sep or skill not in SKILLS or skill in seen:
-            refuse(
-                "bad_requirement",
-                f"demand entry {entry!r} must name one skill once, as skill:count",
-                entry=entry,
-            )
+            refuse_bad_requirement(
+                f"demand entry {entry!r} must name one skill once, as skill:count", entry=entry)
         seen.add(skill)
         demand[skill] = v.require_range(
             v.parse_int(count.strip(), f"demand[{skill}]"), f"demand[{skill}]", 0, 10_000
@@ -324,12 +318,13 @@ def cross_training_or_workforce(
         "hire_cost_cents": hire_cost_cents,
         "training_cost_cents": training_cost_cents,
     }
-    if mode == "cross_training":
-        refuse_mode_parameters(stated, _WORKFORCE_DEFAULTS, "workforce")
-        return cross_training_plan(session, as_of=as_of, target_per_skill=target_per_skill)
-    if mode != "workforce":
-        refuse("bad_requirement", f"mode must be cross_training or workforce, got {mode!r}")
-    return workforce_plan(session, as_of=as_of, target_per_skill=target_per_skill, **stated)
+    return mode_result(
+        mode, default="cross_training", other="workforce", stated=stated,
+        defaults=_WORKFORCE_DEFAULTS,
+        run_default=lambda: cross_training_plan(session, as_of=as_of,
+                                                target_per_skill=target_per_skill),
+        run_other=lambda: workforce_plan(session, as_of=as_of,
+                                         target_per_skill=target_per_skill, **stated))
 
 
 __all__ = ["cross_training_or_workforce", "workforce_plan"]

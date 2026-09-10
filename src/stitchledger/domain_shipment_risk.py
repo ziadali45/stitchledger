@@ -23,6 +23,7 @@ from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import fail_if_supplied
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_booking_risk import booking_cutoff_board
@@ -214,21 +215,12 @@ def booking_cutoff_delay_risk(
     if chosen == "cutoff":
         # Delay inputs without delay-risk mode would otherwise be
         # silently ignored; refuse so the caller sees the mismatch.
-        supplied = [
-            name
-            for name, raw in (
-                ("booking", booking),
-                ("delay_days", delay_days),
-                ("required_date", required_date),
-            )
-            if str(raw).strip()
-        ]
-        if supplied or grace_days != 0:
-            fail(
-                "delay_requires_mode",
-                "booking, delay_days, grace_days and required_date need mode=delay-risk",
-                fields=supplied,
-            )
+        fail_if_supplied((("booking", bool(str(booking).strip())),
+                          ("delay_days", bool(str(delay_days).strip())),
+                          ("required_date", bool(str(required_date).strip()))),
+                         "delay_requires_mode",
+                         "booking, delay_days, grace_days and required_date need mode=delay-risk",
+                         also=grace_days != 0)
         return booking_cutoff_board(session, as_of=as_of, horizon_days=horizon_days)
 
     if horizon_days != 14:

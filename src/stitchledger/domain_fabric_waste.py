@@ -41,8 +41,8 @@ from decimal import Decimal
 from fractions import Fraction
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import mode_result, refuse_bad_requirement, verdict_of
 from stitchledger.domain_cut_efficiency import cut_efficiency_board
-from stitchledger.errors import refuse
 from stitchledger.records import fetch_record
 from stitchledger.render import Payload, board_payload
 from stitchledger.sql_fragments import declared_sql
@@ -169,11 +169,9 @@ class _Marker:
 
     @property
     def state(self) -> str:
-        if not self.measured:
-            return "unmeasured"
-        if self.term.price is None:
-            return "unpriced"
-        return "below_target" if self.below_target else "meets_target"
+        return verdict_of((not self.measured, "unmeasured"),
+                          (self.term.price is None, "unpriced"),
+                          (bool(self.below_target), "below_target"), default="meets_target")
 
     def payload(self, total_saving_cents: int) -> Payload:
         price, planned = self.term.price, self.planned_qty
@@ -264,11 +262,8 @@ def fabric_waste(
     floor_cents = v.int_range(min_saving_cents, "min_saving_cents", 0, 10**12)
     limit = v.int_range(top, "top", 0, 500)
     if status not in _STATUSES:
-        refuse(
-            "bad_requirement",
-            f"status must be one of {', '.join(_STATUSES)}, got {status!r}",
-            field="status",
-        )
+        refuse_bad_requirement(f"status must be one of {', '.join(_STATUSES)}, got {status!r}",
+                               field="status")
     style_id = (
         row_int(fetch_record(session, "style", style_code.strip()), "id")
         if style_code.strip()
@@ -469,26 +464,12 @@ def cut_efficiency_or_waste(
         "status": status,
         "top": top,
     }
-    if mode == "efficiency":
-        ignored = [n for n, value in stated.items() if value != _DEFAULTS[n]]
-        if ignored:
-            refuse(
-                "bad_requirement",
-                f"{', '.join(ignored)} need mode=fabric_waste",
-                parameters=ignored,
-            )
-        return cut_efficiency_board(session, as_of=as_of)
-    if mode != "fabric_waste":
-        refuse("bad_requirement", f"mode must be efficiency or fabric_waste, got {mode!r}")
-    return fabric_waste(
-        session,
-        as_of=as_of,
-        target_efficiency_bp=target_efficiency_bp,
-        min_saving_cents=min_saving_cents,
-        style_code=style_code,
-        status=status,
-        top=top,
-    )
+    return mode_result(
+        mode, default="efficiency", other="fabric_waste", stated=stated, defaults=_DEFAULTS,
+        run_default=lambda: cut_efficiency_board(session, as_of=as_of),
+        run_other=lambda: fabric_waste(
+            session, as_of=as_of, target_efficiency_bp=target_efficiency_bp,
+            min_saving_cents=min_saving_cents, style_code=style_code, status=status, top=top))
 
 
 __all__ = ["cut_efficiency_or_waste", "fabric_waste"]

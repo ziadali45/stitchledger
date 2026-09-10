@@ -18,8 +18,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import refuse_bad_requirement, require_mode
 from stitchledger.domain_remnants import remnant_stock, return_remnant, shade_risk
-from stitchledger.errors import bad_transition, refuse
+from stitchledger.errors import bad_transition
 from stitchledger.records import fetch_record
 from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
@@ -81,12 +82,13 @@ def _fabric_rolls(session: Session, fabric_code: str, colour: str) -> list[_Roll
 
 
 def test_verdict(kind: str, result: Decimal, limit: Decimal) -> str:
-    if kind in HIGHER_IS_BETTER:
-        return "pass" if result >= limit else "fail"
-    if kind == "ph":
-        # pH is a band around neutral: limit is the allowed deviation.
-        return "pass" if abs(result - Decimal("7")) <= limit else "fail"
-    return "pass" if abs(result) <= limit else "fail"
+    # pH is a band around neutral: limit is the allowed deviation.
+    checks = (
+        (kind in HIGHER_IS_BETTER, result >= limit),
+        (kind == "ph", abs(result - Decimal("7")) <= limit),
+    )
+    passed = next((ok for applies, ok in checks if applies), abs(result) <= limit)
+    return "pass" if passed else "fail"
 
 
 def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
@@ -327,15 +329,11 @@ def shade_allocation(session: Session, *, fabric_code: str, colour: str,
     audit rows. A stated shade_lot pins either mode to that lot and
     contradicts allow_mixed_shade.
     """
-    if mode not in {"shade", "allocation"}:
-        refuse("bad_requirement", f"mode must be shade or allocation, got {mode!r}")
+    require_mode(mode, "shade", "allocation")
     if not fabric_code.strip() or not colour.strip():
-        refuse("bad_requirement", "fabric_code and colour must be stated")
+        refuse_bad_requirement("fabric_code and colour must be stated")
     if shade_lot and allow_mixed_shade:
-        refuse(
-            "bad_requirement",
-            "shade_lot pins one lot; it cannot combine with allow_mixed_shade",
-        )
+        refuse_bad_requirement("shade_lot pins one lot; it cannot combine with allow_mixed_shade")
     required = v.decimal_range(required_m, "required_m", "0", "1000000")
     rolls = _fabric_rolls(session, fabric_code, colour)
     if mode == "allocation":
@@ -373,40 +371,36 @@ def shade_allocation(session: Session, *, fabric_code: str, colour: str,
             remaining -= take
         return plan
 
+    def shade_result(verdict: str, *, shade_lots: list[str], mixed_shade: bool,
+                     plan: list[Payload], shortfall_m: str,
+                     extra: Payload | None = None) -> BoardResult:
+        payload: Payload = {"mode": "shade", "fabric_code": fabric_code, "colour": colour,
+                            "required_m": str(required), "shade_lots": shade_lots,
+                            "mixed_shade": mixed_shade, "plan": plan}
+        payload.update(extra or {})
+        payload["shortfall_m"] = shortfall_m
+        return verdict, payload
+
     covering = [lot for lot, free in lot_free.items() if free >= required]
     if covering:
         lot = min(covering, key=lambda name: (lot_free[name], name))
         candidates = sorted(lots[lot], key=lambda roll: -roll.free_m)
-        return "covered", { "mode": "shade", "fabric_code": fabric_code, "colour": colour,
-            "required_m": str(required),
-            "shade_lots": [lot],
-            "mixed_shade": False,
-            "plan": plan_from(candidates),
-            "shortfall_m": "0",
-        }
+        return shade_result("covered", shade_lots=[lot], mixed_shade=False,
+                            plan=plan_from(candidates), shortfall_m="0")
     if allow_mixed_shade and total_free >= required:
         candidates = [ roll
             for lot in sorted(lots)
             for roll in sorted(lots[lot], key=lambda candidate: -candidate.free_m)
         ]
         plan = plan_from(candidates)
-        return "covered", { "mode": "shade", "fabric_code": fabric_code, "colour": colour,
-            "required_m": str(required),
-            "shade_lots": sorted({str(row["shade_lot"]) for row in plan}),
-            "mixed_shade": True,
-            "plan": plan,
-            "shortfall_m": "0",
-        }
+        return shade_result("covered", mixed_shade=True, plan=plan, shortfall_m="0",
+                            shade_lots=sorted({str(row["shade_lot"]) for row in plan}))
     usable = total_free if allow_mixed_shade else max(lot_free.values(), default=Decimal(0))
-    return "short", { "mode": "shade", "fabric_code": fabric_code, "colour": colour,
-        "required_m": str(required),
-        "shade_lots": sorted(lots),
-        "mixed_shade": False,
-        "plan": [],
-        "total_free_m": str(total_free),
-        "largest_lot_m": str(max(lot_free.values(), default=Decimal(0))),
-        "shortfall_m": str(required - usable),
-    }
+    return shade_result("short", shade_lots=sorted(lots), mixed_shade=False, plan=[],
+                        extra={"total_free_m": str(total_free),
+                               "largest_lot_m": str(max(lot_free.values(),
+                                                        default=Decimal(0)))},
+                        shortfall_m=str(required - usable))
 
 
 __all__ = [ "close_fabric_test",

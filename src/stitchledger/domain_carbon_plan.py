@@ -53,7 +53,6 @@ from fractions import Fraction
 from stitchledger import domain_analysis_common as analysis
 from stitchledger import validate as v
 from stitchledger.domain_supply_boards import utility_cost_board
-from stitchledger.errors import refuse
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session, row_decimal, row_int
 
@@ -73,16 +72,12 @@ _CARBON_DEFAULTS: dict[str, object] = {
 def _factors(spec: str) -> dict[str, Fraction]:
     """Stated kg CO2e per metered unit, per utility kind."""
     factors: dict[str, Fraction] = {}
-    if not spec.strip():
-        return factors
-    for entry in spec.split(","):
+    for entry in analysis.spec_entries(spec):
         kind, sep, value = entry.strip().partition(":")
         if not sep or kind not in KINDS or kind in factors:
-            refuse(
-                "bad_requirement",
+            analysis.refuse_bad_requirement(
                 f"factor entry {entry!r} must name one utility kind once, as kind:kg_per_unit",
-                entry=entry,
-            )
+                entry=entry)
         factor = v.decimal_range(value.strip(), f"factors[{kind}]", "0", "1000000", allow_zero=True)
         factors[kind] = Fraction(factor)
     return factors
@@ -100,21 +95,16 @@ class _Option:
 def _options(spec: str) -> list[_Option]:
     """Stated abatement options, each name and source checked."""
     options: list[_Option] = []
-    if not spec.strip():
-        return options
     seen: set[str] = set()
-    for entry in spec.split(","):
+    for entry in analysis.spec_entries(spec):
         parts = [part.strip() for part in entry.strip().split(":")]
         if len(parts) not in (4, 5) or not _NAME_RE.match(parts[0]) or parts[1] not in KINDS:
-            refuse(
-                "bad_requirement",
+            analysis.refuse_bad_requirement(
                 f"option entry {entry!r} must be"
-                " name:kind:reduction_pct:cost_cents[:annual_saving_cents]",
-                entry=entry,
-            )
+                " name:kind:reduction_pct:cost_cents[:annual_saving_cents]", entry=entry)
         name, kind = parts[0], parts[1]
         if name in seen:
-            refuse("bad_requirement", f"option {name!r} is stated twice", entry=entry)
+            analysis.refuse_bad_requirement(f"option {name!r} is stated twice", entry=entry)
         seen.add(name)
         pct = v.decimal_range(parts[2], f"options[{name}].reduction_pct", "0", "100")
         cost = v.require_range(
@@ -157,11 +147,9 @@ def carbon_plan(
         target_kg.strip()
         and target_reduction_pct.strip() != _CARBON_DEFAULTS["target_reduction_pct"]
     ):
-        refuse(
-            "bad_requirement",
+        analysis.refuse_bad_requirement(
             "state target_kg or target_reduction_pct, not both",
-            parameters=["target_kg", "target_reduction_pct"],
-        )
+            parameters=["target_kg", "target_reduction_pct"])
     stated_kg = (
         Fraction(v.decimal_range(target_kg, "target_kg", "0", "1000000000", allow_zero=True))
         if target_kg.strip()
@@ -349,12 +337,10 @@ def utility_cost_or_carbon(
         "budget_cents": budget_cents,
         "lifetime_years": lifetime_years,
     }
-    if mode == "cost":
-        analysis.refuse_mode_parameters(stated, _CARBON_DEFAULTS, "carbon_plan")
-        return utility_cost_board(session, as_of=as_of, days=days)
-    if mode != "carbon_plan":
-        refuse("bad_requirement", f"mode must be cost or carbon_plan, got {mode!r}")
-    return carbon_plan(session, as_of=as_of, days=days, **stated)
+    return analysis.mode_result(
+        mode, default="cost", other="carbon_plan", stated=stated, defaults=_CARBON_DEFAULTS,
+        run_default=lambda: utility_cost_board(session, as_of=as_of, days=days),
+        run_other=lambda: carbon_plan(session, as_of=as_of, days=days, **stated))
 
 
 __all__ = ["carbon_plan", "utility_cost_or_carbon"]
