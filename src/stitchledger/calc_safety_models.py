@@ -3,51 +3,47 @@ margin, audit-finding closure."""
 
 from __future__ import annotations
 
-from stitchledger.engine import model_rows
+from stitchledger.engine import Comparison, comparison_rows
 
-SAFETY_MODEL_CALCS = model_rows("quality",
-    "footwear-toe-cap|toe_cap_force_kn required_kn|"
-    "a:positive:toe_cap_force_kn,b:positive:required_kn|-|toe_cap_held toe_cap_weak a>=b|"
-    "margin_kn=v.quantize(a - b, '0.1')|"
-    "Safety toe cap impact resistance against the requirement.",
-    "martial-glove-weight|glove_weight_oz required_oz|"
-    "a:positive:glove_weight_oz,b:positive:required_oz|-|glove_class_held glove_light a>=b|"
-    "margin_oz=v.quantize(a - b, '0.1')|Sparring glove weight against the class requirement.",
-    "martial-mouthguard|mouthguard_thickness_mm required_mm|"
-    "a:positive:mouthguard_thickness_mm,b:positive:required_mm|-|"
-    "mouthguard_held mouthguard_thin a>=b|margin_mm=v.quantize(a - b, '0.01')|"
-    "Mouthguard thickness against impact requirement.",
-    "martial-shin-guard|shin_guard_length_cm shin_cm|"
-    "a:positive:shin_guard_length_cm,b:positive:shin_cm|-|shin_covered shin_exposed a>=b*1|"
-    "coverage_pct=pct(a, b)|Shin guard coverage of the shin bone.",
-    "martial-headguard|headguard_coverage_bp:bp required_bp:bp|"
-    "a:integer+dec:headguard_coverage_bp,b:integer+dec:required_bp|-|"
-    "headguard_held headguard_gap a>=b|margin_bp=a - b|"
-    "Headguard coverage share against the requirement.",
-    "martial-trouser-stretch|trouser_stretch_bp:bp required_bp:bp|"
-    "a:integer+dec:trouser_stretch_bp,b:integer+dec:required_bp|-|"
-    "kick_free kick_restricted a>=b|margin_bp=a - b|"
-    "Martial trouser stretch against high-kick requirement.",
-    "martial-rashguard|rashguard_compression_bp:bp required_bp:bp|"
-    "a:integer+dec:rashguard_compression_bp,b:integer+dec:required_bp|-|"
-    "rashguard_held rashguard_loose a>=b|margin_bp=a - b|"
-    "Rashguard compression against grappling requirement.",
-    "glove-cuff-coverage|cuff_length_cm wrist_to_elbow_cm|"
-    "a:positive:cuff_length_cm,b:positive:wrist_to_elbow_cm|-|"
-    "cuff_gauntlet cuff_wrist a>=b/2|coverage_pct=pct(a, b)|"
-    "Gauntlet cuff coverage of the forearm.",
-    "footwear-slip-resistance|slip_coefficient required_coefficient|"
-    "a:decimal:slip_coefficient,b:positive:required_coefficient|-|slip_held slip_risk a>=b|"
-    "margin=v.quantize(a - b, '0.001')|"
-    "Sole slip coefficient against the flooring requirement.",
-    "footwear-ankle-support|boot_height_cm ankle_height_cm|"
-    "a:positive:boot_height_cm,b:positive:ankle_height_cm|-|"
-    "ankle_supported ankle_exposed a>b|margin_cm=v.quantize(a - b, '0.1')|"
-    "Boot shaft height above the ankle bone.",
-    "martial-gi-weight|gi_weight_gsm:i required_gsm:i|"
-    "a:positive_int+dec:gi_weight_gsm,b:positive_int+dec:required_gsm|-|"
-    "gi_competition gi_training a>=b|margin_gsm=a - b|"
-    "Gi fabric weight against the competition requirement.",
+SAFETY_MODEL_CALCS = comparison_rows("quality",
+    Comparison(name="footwear-toe-cap", params="toe_cap_force_kn required_kn", held="toe_cap_held",
+        low="toe_cap_weak", test="a>=b", field="margin_kn=v.quantize(a - b, '0.1')",
+        summary="Safety toe cap impact resistance against the requirement."),
+    Comparison(name="martial-glove-weight",
+        params="glove_weight_oz required_oz", held="glove_class_held", low="glove_light",
+        test="a>=b", field="margin_oz=v.quantize(a - b, '0.1')",
+        summary="Sparring glove weight against the class requirement."),
+    Comparison(name="martial-mouthguard", params="mouthguard_thickness_mm required_mm",
+        held="mouthguard_held",
+        low="mouthguard_thin", test="a>=b", field="margin_mm=v.quantize(a - b, '0.01')",
+        summary="Mouthguard thickness against impact requirement."),
+    Comparison(name="martial-shin-guard",
+        params="shin_guard_length_cm shin_cm", held="shin_covered",
+        low="shin_exposed", test="a>=b*1", field="coverage_pct=pct(a, b)",
+        summary="Shin guard coverage of the shin bone."),
+    Comparison(name="martial-headguard", params="headguard_coverage_bp:bp required_bp:bp",
+        held="headguard_held", low="headguard_gap", test="a>=b",
+        field="margin_bp=a - b", summary="Headguard coverage share against the requirement."),
+    Comparison(name="martial-trouser-stretch", params="trouser_stretch_bp:bp required_bp:bp",
+        held="kick_free", low="kick_restricted", test="a>=b",
+        field="margin_bp=a - b", summary="Martial trouser stretch against high-kick requirement."),
+    Comparison(name="martial-rashguard", params="rashguard_compression_bp:bp required_bp:bp",
+        held="rashguard_held", low="rashguard_loose", test="a>=b", field="margin_bp=a - b",
+        summary="Rashguard compression against grappling requirement."),
+    Comparison(name="glove-cuff-coverage", params="cuff_length_cm wrist_to_elbow_cm",
+        held="cuff_gauntlet", low="cuff_wrist", test="a>=b/2",
+        field="coverage_pct=pct(a, b)", summary="Gauntlet cuff coverage of the forearm."),
+    Comparison(name="footwear-slip-resistance",
+        params="slip_coefficient required_coefficient", reads="decimal positive",
+        held="slip_held", low="slip_risk", test="a>=b", field="margin=v.quantize(a - b, '0.001')",
+        summary="Sole slip coefficient against the flooring requirement."),
+    Comparison(name="footwear-ankle-support",
+        params="boot_height_cm ankle_height_cm", held="ankle_supported", low="ankle_exposed",
+        test="a>b", field="margin_cm=v.quantize(a - b, '0.1')",
+        summary="Boot shaft height above the ankle bone."),
+    Comparison(name="martial-gi-weight", params="gi_weight_gsm:i required_gsm:i",
+        held="gi_competition", low="gi_training", test="a>=b",
+        field="margin_gsm=a - b", summary="Gi fabric weight against the competition requirement."),
     "injury-frequency-rate|lost_time_injuries:i hours_worked:i benchmark_rate=5|"
     "injuries:nonnegative_int:lost_time_injuries,hours:positive_int:hours_worked,"
     "benchmark:positive:benchmark_rate|rate=Decimal(injuries) * 1000000 / hours|"

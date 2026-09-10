@@ -3,7 +3,7 @@ with denim and bridal finishing families declared in the same home."""
 
 from __future__ import annotations
 
-from stitchledger.engine import model_rows
+from stitchledger.engine import Comparison, comparison_rows, model_rows
 
 _FINISHING_ROWS_1 = model_rows("production",
     "fusing-press-plan|pieces_per_cycle cycle_seconds temp_c pressure_bar dwell_seconds|"
@@ -171,45 +171,46 @@ DENIM_FINISHING_MODELS_CALCS = model_rows("production",
     "operator shift hour..",
 )
 
-BRIDAL_FINISHING_CALCS = model_rows("production",
-    "ski-powder-skirt|powder_skirt_cm waist_cm|"
-    "a:positive:powder_skirt_cm,b:positive:waist_cm|-|powder_sealed powder_open a>=b|"
-    "ease_cm=v.quantize(a - b, '0.1')|Powder skirt circumference ease over the waist.",
-    "ski-boot-gaiter|gaiter_height_cm boot_height_cm|"
-    "a:positive:gaiter_height_cm,b:positive:boot_height_cm|-|gaiter_seals gaiter_short a>=b|"
-    "margin_cm=v.quantize(a - b, '0.1')|Internal gaiter height against boot shaft height.",
-    "bridal-train-proportion|train_length_m skirt_length_m|"
-    "a:decimal:train_length_m,b:positive:skirt_length_m|-|train_cathedral train_chapel a>=b|"
-    "train_ratio=v.quantize(a / b, '0.001')|"
-    "Train length proportion of skirt length by style class.",
-    "bridal-veil-length|veil_length_cm bride_height_cm|"
-    "a:positive:veil_length_cm,b:positive:bride_height_cm|-|veil_floor veil_fingertip a>=b|"
-    "veil_share_pct=pct(a, b)|Veil length against bride height for fingertip or floor class.",
-    "bridal-satin-weight|satin_gsm:i required_gsm:i|"
-    "a:positive_int+dec:satin_gsm,b:positive_int+dec:required_gsm|-|"
-    "satin_structured satin_fluid a>=b|margin_gsm=a - b|"
-    "Satin weight against the gown structure requirement.",
-    "tailoring-lapel-proportion|lapel_width_cm chest_cm|"
-    "a:positive:lapel_width_cm,b:positive:chest_cm|-|lapel_wide lapel_standard a>=9|"
-    "lapel_share_pct=pct(a, b)|Lapel width proportion of chest measurement.",
-    "tailoring-button-stance|button_stance_cm torso_cm|"
-    "a:positive:button_stance_cm,b:positive:torso_cm|-|stance_high stance_low a<b/2|"
-    "stance_share_pct=pct(a, b)|Button stance position as a share of torso length.",
-    "tailoring-trouser-break|trouser_break_cm shoe_height_cm|"
-    "a:decimal:trouser_break_cm,b:positive:shoe_height_cm|-|break_full break_no_break a>=b/2|"
-    "break_ratio=v.quantize(a / b, '0.001')|Trouser hem break over the shoe.",
-    "tailoring-vent-length|vent_length_cm jacket_length_cm|"
-    "a:positive:vent_length_cm,b:positive:jacket_length_cm|-|vent_long vent_short a>=b/4|"
-    "vent_share_pct=pct(a, b)|Side vent length share of jacket length.",
-    "ski-pit-zip-ventilation|pit_zip_cm torso_cm|a:positive:pit_zip_cm,b:positive:torso_cm|-|"
-    "vent_ample vent_limited a>=30|zip_share_pct=pct(a, b)|"
-    "Underarm vent zip share of torso length.",
-    "ski-cuff-adjustment|cuff_adjustment_cm wrist_cm|"
-    "a:positive:cuff_adjustment_cm,b:positive:wrist_cm|-|cuff_adjusts cuff_fixed a>=b/4|"
-    "adjustment_share_pct=pct(a, b)|Cuff adjustment range over glove wrist circumference.",
-    "ski-bib-height|bib_height_cm torso_cm|a:positive:bib_height_cm,b:positive:torso_cm|-|"
-    "bib_high bib_low a>=b/2|bib_share_pct=pct(a, b)|"
-    "Bib trouser height share of torso for powder protection.",
+BRIDAL_FINISHING_CALCS = comparison_rows("production",
+    Comparison(name="ski-powder-skirt", params="powder_skirt_cm waist_cm", held="powder_sealed",
+        low="powder_open", test="a>=b", field="ease_cm=v.quantize(a - b, '0.1')",
+        summary="Powder skirt circumference ease over the waist."),
+    Comparison(name="ski-boot-gaiter", params="gaiter_height_cm boot_height_cm",
+        held="gaiter_seals",
+        low="gaiter_short", test="a>=b", field="margin_cm=v.quantize(a - b, '0.1')",
+        summary="Internal gaiter height against boot shaft height."),
+    Comparison(name="bridal-train-proportion",
+        params="train_length_m skirt_length_m", reads="decimal positive", held="train_cathedral",
+        low="train_chapel", test="a>=b", field="train_ratio=v.quantize(a / b, '0.001')",
+        summary="Train length proportion of skirt length by style class."),
+    Comparison(name="bridal-veil-length", params="veil_length_cm bride_height_cm",
+        held="veil_floor", low="veil_fingertip", test="a>=b", field="veil_share_pct=pct(a, b)",
+        summary="Veil length against bride height for fingertip or floor class."),
+    Comparison(name="bridal-satin-weight", params="satin_gsm:i required_gsm:i",
+        held="satin_structured", low="satin_fluid", test="a>=b",
+        field="margin_gsm=a - b", summary="Satin weight against the gown structure requirement."),
+    Comparison(name="tailoring-lapel-proportion",
+        params="lapel_width_cm chest_cm", held="lapel_wide", low="lapel_standard", test="a>=9",
+        field="lapel_share_pct=pct(a, b)", summary="Lapel width proportion of chest measurement."),
+    Comparison(name="tailoring-button-stance", params="button_stance_cm torso_cm",
+        held="stance_high", low="stance_low", test="a<b/2", field="stance_share_pct=pct(a, b)",
+        summary="Button stance position as a share of torso length."),
+    Comparison(name="tailoring-trouser-break", params="trouser_break_cm shoe_height_cm",
+        reads="decimal positive", held="break_full", low="break_no_break", test="a>=b/2",
+        field="break_ratio=v.quantize(a / b, '0.001')", summary="Trouser hem break over the shoe."),
+    Comparison(name="tailoring-vent-length",
+        params="vent_length_cm jacket_length_cm", held="vent_long", low="vent_short", test="a>=b/4",
+        field="vent_share_pct=pct(a, b)", summary="Side vent length share of jacket length."),
+    Comparison(name="ski-pit-zip-ventilation",
+        params="pit_zip_cm torso_cm", held="vent_ample", low="vent_limited", test="a>=30",
+        field="zip_share_pct=pct(a, b)", summary="Underarm vent zip share of torso length."),
+    Comparison(name="ski-cuff-adjustment",
+        params="cuff_adjustment_cm wrist_cm", held="cuff_adjusts",
+        low="cuff_fixed", test="a>=b/4", field="adjustment_share_pct=pct(a, b)",
+        summary="Cuff adjustment range over glove wrist circumference."),
+    Comparison(name="ski-bib-height", params="bib_height_cm torso_cm",
+        held="bib_high", low="bib_low", test="a>=b/2", field="bib_share_pct=pct(a, b)",
+        summary="Bib trouser height share of torso for powder protection."),
     "bridal-beading-rate|beading_hours bead_count:i|hours:positive:beading_hours,"
     "beads:positive_int:bead_count|rate=Decimal(beads) / hours|beading_dense beading_standard "
     "rate >= 500|beads_per_hour=v.quantize(rate, '0.1')|Hand-beading rate from hours worked "
