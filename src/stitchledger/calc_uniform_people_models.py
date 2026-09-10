@@ -2,81 +2,88 @@
 
 from __future__ import annotations
 
-from stitchledger.engine import calcs_from, model_rows
+from stitchledger.engine import Comparison, calcs_from, comparison_rows
 
-_UNIFORM_PEOPLE_ROWS_1 = model_rows("production",
+_UNIFORM_PEOPLE_ROWS_1 = comparison_rows("production",
     "scrubs-colour-coding|colour_code:t departments:t|"
     "code:text:colour_code,coded:text_list:departments|-|"
     "colour_coded colour_uncoded code in coded|departments_coded=len(coded)|"
     "Department colour code present in the stated coding list.",
-    "chef-hat-height|hat_height_cm required_height_cm|a:positive:hat_height_cm,"
-    "b:positive:required_height_cm|-|hat_standard hat_short a>=b|margin_cm=v.quantize(a - b, "
-    "'0.1')|Chef hat height against the house standard.",
-    "chef-apron-coverage|apron_length_cm knee_height_cm|a:positive:apron_length_cm,"
-    "b:positive:knee_height_cm|-|apron_covers apron_short a>=b|margin_cm=v.quantize(a - b, "
-    "'0.1')|Apron length against knee height for splash coverage.",
-    "school-skirt-length|skirt_length_cm knee_height_cm|a:positive:skirt_length_cm,"
-    "b:positive:knee_height_cm|-|skirt_compliant skirt_short a>=b|margin_cm=v.quantize(a - b, "
-    "'0.1')|Skirt length against the school knee rule.",
-    "equestrian-boot-height|boot_height_cm calf_cm|a:positive:boot_height_cm,"
-    "b:positive:calf_cm|-|boot_tall boot_short a>=b|margin_cm=v.quantize(a - b, '0.1')|Riding "
-    "boot height against calf measurement.",
-    "equestrian-rein-grip|glove_grip_cn rein_tension_cn|a:positive:glove_grip_cn,"
-    "b:positive:rein_tension_cn|-|rein_held rein_slips a>=b|margin_cn=v.quantize(a - b, '0.1')|"
-    "Glove grip force against rein tension.",
-    "tennis-sweatband-capacity|sweatband_absorbency_ml sweat_ml|"
-    "a:positive:sweatband_absorbency_ml,b:positive:sweat_ml|-|sweatband_holds "
-    "sweatband_saturated a>=b|margin_ml=v.quantize(a - b, '0.1')|Sweatband absorbency against "
-    "match sweat volume.",
-    "tennis-shoe-lateral|shoe_lateral_support_n required_n|a:positive:shoe_lateral_support_n,"
-    "b:positive:required_n|-|lateral_held lateral_rolls a>=b|margin_n=v.quantize(a - b, '0.1')|"
-    "Court shoe lateral support against change-of-direction load.",
-    "winter-hand-warmer|hand_warmer_hours required_hours|a:positive:hand_warmer_hours,"
-    "b:positive:required_hours|-|warmer_held warmer_fades a>=b|margin_hours=v.quantize(a - b, "
-    "'0.1')|Hand warmer duration against outing requirement.",
-    "equestrian-seat-grip|seat_grip_bp:bp required_bp:bp|a:integer+dec:seat_grip_bp,"
-    "b:integer+dec:required_bp|-|seat_secure seat_slips a>=b|margin_bp=a - b|Full-seat grip "
-    "share against the stability requirement.",
-    "tennis-dress-stretch|dress_stretch_bp:bp required_bp:bp|a:integer+dec:dress_stretch_bp,"
-    "b:integer+dec:required_bp|-|stretch_held stretch_restricts a>=b|margin_bp=a - b|Tennis "
-    "dress stretch against serve movement requirement.",
-    "winter-hat-coverage|hat_coverage_bp:bp required_bp:bp|a:integer+dec:hat_coverage_bp,"
-    "b:integer+dec:required_bp|-|ears_covered ears_exposed a>=b|margin_bp=a - b|Hat ear "
-    "coverage share against cold requirement.",
-    "tennis-skirt-length|skirt_length_cm thigh_cm|a:positive:skirt_length_cm,"
-    "b:positive:thigh_cm|-|skirt_match skirt_short a>=b*0.8|skirt_share_pct=pct(a, b)|Tennis "
-    "skirt length proportion of thigh.",
-    "winter-coat-length|coat_length_cm torso_cm|a:positive:coat_length_cm,b:positive:torso_cm|"
-    "-|coat_long coat_short a>=b*1.5|coat_share_pct=pct(a, b)|Winter coat length share of "
-    "torso for coverage class.",
-    "scrubs-pocket-provision|pocket_count:i required_pockets:i|"
-    "a:nonnegative_int+dec:pocket_count,b:positive_int+dec:required_pockets|-|pockets_covered "
-    "pockets_short a>=b|margin=a - b|Pocket provision against the clinical role requirement.",
-    "kitchen-shoe-grip|shoe_grip_coefficient required_coefficient|"
-    "a:decimal:shoe_grip_coefficient,b:positive:required_coefficient|-|grip_held grip_slips "
-    "a>=b|margin=v.quantize(a - b, '0.001')|Kitchen shoe grip coefficient against the slip "
-    "requirement.",
-    "school-tie-length|tie_length_cm pupil_height_cm|a:positive:tie_length_cm,"
-    "b:positive:pupil_height_cm|-|tie_proportioned tie_long a<=b/3|tie_share_pct=pct(a, b)|Tie "
-    "length proportion of pupil height.",
-    "equestrian-knee-patch|knee_patch_cm thigh_cm|a:positive:knee_patch_cm,b:positive:thigh_cm|"
-    "-|patch_full patch_partial a>=b/2|patch_share_pct=pct(a, b)|Knee patch coverage of the "
-    "thigh for saddle grip.",
-    "equestrian-show-jacket|jacket_length_cm torso_cm|a:positive:jacket_length_cm,"
-    "b:positive:torso_cm|-|jacket_classic jacket_short a>=b|jacket_share_pct=pct(a, b)|Show "
-    "jacket length share of torso.",
-    "equestrian-stock-tie|stock_tie_length_cm neck_cm|a:positive:stock_tie_length_cm,"
-    "b:positive:neck_cm|-|stock_wraps stock_short a>=b*2|wraps=v.quantize(a / b, '0.01')|Stock "
-    "tie length against neck circumference wraps.",
-    "tennis-ball-pocket|ball_pocket_count:i balls:i|a:positive_int+dec:ball_pocket_count,"
-    "b:positive_int+dec:balls|-|balls_carried balls_short a>=b|margin=a - b|Ball pocket "
-    "provision against balls carried.",
-    "tennis-visor-shade|visor_brim_cm face_width_cm|a:positive:visor_brim_cm,"
-    "b:positive:face_width_cm|-|visor_shades visor_narrow a>=b/2|brim_ratio=v.quantize(a / b, "
-    "'0.001')|Visor brim shade proportion of face width.",
-    "tennis-shorts-inseam|shorts_inseam_cm thigh_cm|a:positive:shorts_inseam_cm,"
-    "b:positive:thigh_cm|-|inseam_match inseam_short a>=b/2|inseam_share_pct=pct(a, b)|Tennis "
-    "shorts inseam proportion of thigh.",
+    Comparison(name="chef-hat-height",
+        params="hat_height_cm required_height_cm", held="hat_standard",
+        low="hat_short", test="a>=b", field="margin_cm=v.quantize(a - b, '0.1')",
+        summary="Chef hat height against the house standard."),
+    Comparison(name="chef-apron-coverage",
+        params="apron_length_cm knee_height_cm", held="apron_covers",
+        low="apron_short", test="a>=b", field="margin_cm=v.quantize(a - b, '0.1')",
+        summary="Apron length against knee height for splash coverage."),
+    Comparison(name="school-skirt-length", params="skirt_length_cm knee_height_cm",
+        held="skirt_compliant", low="skirt_short",
+        test="a>=b", field="margin_cm=v.quantize(a - b, '0.1')",
+        summary="Skirt length against the school knee rule."),
+    Comparison(name="equestrian-boot-height", params="boot_height_cm calf_cm",
+        held="boot_tall", low="boot_short", test="a>=b", field="margin_cm=v.quantize(a - b, '0.1')",
+        summary="Riding boot height against calf measurement."),
+    Comparison(name="equestrian-rein-grip", params="glove_grip_cn rein_tension_cn",
+        held="rein_held", low="rein_slips", test="a>=b", field="margin_cn=v.quantize(a - b, '0.1')",
+        summary="Glove grip force against rein tension."),
+    Comparison(name="tennis-sweatband-capacity",
+        params="sweatband_absorbency_ml sweat_ml", held="sweatband_holds",
+        low="sweatband_saturated", test="a>=b", field="margin_ml=v.quantize(a - b, '0.1')",
+        summary="Sweatband absorbency against match sweat volume."),
+    Comparison(name="tennis-shoe-lateral",
+        params="shoe_lateral_support_n required_n", held="lateral_held",
+        low="lateral_rolls", test="a>=b", field="margin_n=v.quantize(a - b, '0.1')",
+        summary="Court shoe lateral support against change-of-direction load."),
+    Comparison(name="winter-hand-warmer", params="hand_warmer_hours required_hours",
+        held="warmer_held",
+        low="warmer_fades", test="a>=b", field="margin_hours=v.quantize(a - b, '0.1')",
+        summary="Hand warmer duration against outing requirement."),
+    Comparison(name="equestrian-seat-grip",
+        params="seat_grip_bp:bp required_bp:bp", held="seat_secure", low="seat_slips", test="a>=b",
+        field="margin_bp=a - b", summary="Full-seat grip share against the stability requirement."),
+    Comparison(name="tennis-dress-stretch", params="dress_stretch_bp:bp required_bp:bp",
+        held="stretch_held", low="stretch_restricts", test="a>=b", field="margin_bp=a - b",
+        summary="Tennis dress stretch against serve movement requirement."),
+    Comparison(name="winter-hat-coverage", params="hat_coverage_bp:bp required_bp:bp",
+        held="ears_covered", low="ears_exposed", test="a>=b",
+        field="margin_bp=a - b", summary="Hat ear coverage share against cold requirement."),
+    Comparison(name="tennis-skirt-length", params="skirt_length_cm thigh_cm", held="skirt_match",
+        low="skirt_short", test="a>=b*0.8",
+        field="skirt_share_pct=pct(a, b)", summary="Tennis skirt length proportion of thigh."),
+    Comparison(name="winter-coat-length", params="coat_length_cm torso_cm",
+        held="coat_long", low="coat_short", test="a>=b*1.5", field="coat_share_pct=pct(a, b)",
+        summary="Winter coat length share of torso for coverage class."),
+    Comparison(name="scrubs-pocket-provision",
+        params="pocket_count:i required_pockets:i", reads="nonnegative_int+dec positive_int+dec",
+        held="pockets_covered", low="pockets_short", test="a>=b",
+        field="margin=a - b", summary="Pocket provision against the clinical role requirement."),
+    Comparison(name="kitchen-shoe-grip",
+        params="shoe_grip_coefficient required_coefficient", reads="decimal positive",
+        held="grip_held", low="grip_slips", test="a>=b", field="margin=v.quantize(a - b, '0.001')",
+        summary="Kitchen shoe grip coefficient against the slip requirement."),
+    Comparison(name="school-tie-length", params="tie_length_cm pupil_height_cm",
+        held="tie_proportioned", low="tie_long", test="a<=b/3",
+        field="tie_share_pct=pct(a, b)", summary="Tie length proportion of pupil height."),
+    Comparison(name="equestrian-knee-patch", params="knee_patch_cm thigh_cm",
+        held="patch_full", low="patch_partial", test="a>=b/2", field="patch_share_pct=pct(a, b)",
+        summary="Knee patch coverage of the thigh for saddle grip."),
+    Comparison(name="equestrian-show-jacket",
+        params="jacket_length_cm torso_cm", held="jacket_classic", low="jacket_short", test="a>=b",
+        field="jacket_share_pct=pct(a, b)", summary="Show jacket length share of torso."),
+    Comparison(name="equestrian-stock-tie",
+        params="stock_tie_length_cm neck_cm", held="stock_wraps",
+        low="stock_short", test="a>=b*2", field="wraps=v.quantize(a / b, '0.01')",
+        summary="Stock tie length against neck circumference wraps."),
+    Comparison(name="tennis-ball-pocket",
+        params="ball_pocket_count:i balls:i", held="balls_carried", low="balls_short",
+        test="a>=b", field="margin=a - b", summary="Ball pocket provision against balls carried."),
+    Comparison(name="tennis-visor-shade", params="visor_brim_cm face_width_cm", held="visor_shades",
+        low="visor_narrow", test="a>=b/2", field="brim_ratio=v.quantize(a / b, '0.001')",
+        summary="Visor brim shade proportion of face width."),
+    Comparison(name="tennis-shorts-inseam",
+        params="shorts_inseam_cm thigh_cm", held="inseam_match", low="inseam_short", test="a>=b/2",
+        field="inseam_share_pct=pct(a, b)", summary="Tennis shorts inseam proportion of thigh."),
     "scrubs-hygiene-wash|wash_temp_c required_temp_c cycles:i|temp:decimal:wash_temp_c,"
     "required:positive:required_temp_c,cycles:positive_int:cycles|-|hygiene_held hygiene_short "
     "temp >= required|margin_c=v.quantize(temp - required, '0.1');cycles|Healthcare laundry "

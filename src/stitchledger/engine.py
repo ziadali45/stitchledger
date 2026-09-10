@@ -418,6 +418,68 @@ def model_rows(group: str, *rows: str) -> tuple[Calc, ...]:
     return registrar.calcs
 
 
+@dataclass(frozen=True, kw_only=True)
+class Comparison:
+    """One two-parameter a/b comparison calculator, keyword-declared.
+
+    ``params`` is the usual parameter spec for the two inputs, read
+    as ``a`` and ``b`` in order; ``held`` and ``low`` are the
+    verdicts when ``test`` holds or not, and ``field`` is the single
+    result assignment over ``a``/``b``. Reads derive from the
+    parameter kinds (decimal -> positive, bp -> integer+dec, int ->
+    positive_int+dec) unless ``reads`` names both accessors, for
+    the rows where zero is a real reading.
+    """
+
+    name: str
+    params: str
+    held: str
+    low: str
+    test: str
+    field: str
+    summary: str
+    reads: str = ""
+
+
+# Default a/b read accessor per parameter-spec kind suffix.
+_COMPARISON_READS = {"": "positive", "bp": "integer+dec", "i": "positive_int+dec"}
+
+
+def _comparison_row(entry: Comparison) -> str:
+    specs = entry.params.split()
+    if len(specs) != 2:
+        fail("bad_model_row", f"{entry.name} comparison needs two parameters, not {len(specs)}")
+    names = []
+    accessors = entry.reads.split()
+    if accessors and len(accessors) != 2:
+        fail("bad_model_row", f"{entry.name} reads names {len(accessors)} accessor(s), not two")
+    for spec in specs:
+        name, _, kind = spec.partition("=")[0].partition(":")
+        names.append(name)
+        if not entry.reads:
+            if kind not in _COMPARISON_READS:
+                fail("bad_model_row", f"{entry.name} parameter {spec!r} needs explicit reads")
+            accessors.append(_COMPARISON_READS[kind])
+    return (
+        f"{entry.name}|{entry.params}|a:{accessors[0]}:{names[0]},b:{accessors[1]}:{names[1]}|-|"
+        f"{entry.held} {entry.low} {entry.test}|{entry.field}|{entry.summary}"
+    )
+
+
+def comparison_rows(group: str, *rows: str | Comparison) -> tuple[Calc, ...]:
+    """Register a family mixing a/b comparisons with plain model rows.
+
+    A comparison states only what differs between calculators --
+    name, parameters, verdicts, test, field and summary -- instead
+    of repeating the reads/derived row shape per calculator. Plain
+    rows pass through unchanged, so registration order is exactly
+    declaration order either way.
+    """
+    return model_rows(
+        group, *(_comparison_row(row) if isinstance(row, Comparison) else row for row in rows)
+    )
+
+
 def _convert(param: Param, raw: object) -> Decimal | int | str:
     if param.kind == "decimal":
         return v.decimal_range(raw, param.name, "0", "100000000", allow_zero=True)
