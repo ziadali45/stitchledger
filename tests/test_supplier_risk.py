@@ -5,7 +5,8 @@ from __future__ import annotations
 from decimal import Decimal
 from fractions import Fraction
 
-from tests.conftest import Cli, fabric_roll, inspect_roll_ok, trend_oracle
+import pytest
+from tests.conftest import Cli, fabric_roll, inspect_roll_ok, outcome_run, trend_oracle
 from tests.conftest import half_up_fraction as q
 
 SERIES = {
@@ -29,14 +30,28 @@ def seed(factory: Cli, supplier: str = "Acme Textiles") -> None:
     inspect_roll_ok(factory, code="R-A1")
 
 
+def scorecard(factory: Cli, outcome: str = "ok", **fields: object) -> dict:
+    """One supplier-scorecard call for Acme Textiles unless restated."""
+    terms: dict[str, object] = {"supplier": "Acme Textiles"}
+    terms.update(fields)
+    return outcome_run(factory, outcome)("fabric supplier-scorecard", **terms)
+
+
 def forecast(factory: Cli, **overrides: object) -> dict:
-    fields: dict[str, object] = {"supplier": "Acme Textiles", "mode": "forecast", **SERIES}
+    fields: dict[str, object] = {"mode": "forecast", **SERIES}
     fields.update(overrides)
-    return factory.negative("fabric supplier-scorecard", **fields)
+    return scorecard(factory, "negative", **fields)
 
 
-def test_forecast_matches_fraction_oracle(factory: Cli) -> None:
+@pytest.fixture()
+def seeded_factory(factory: Cli) -> Cli:
+    """Seeded factory with one inspected Acme Textiles roll."""
     seed(factory)
+    return factory
+
+
+def test_forecast_matches_fraction_oracle(seeded_factory: Cli) -> None:
+    factory = seeded_factory
     result = forecast(factory)
     assert result["verdict"] == "supplier_risk"
     assert result["forecast_verdict"] == "supplier_risk"
@@ -79,28 +94,19 @@ def test_forecast_matches_fraction_oracle(factory: Cli) -> None:
     assert rows["price_cents"]["periods_to_10pct_worse"] == 9
 
 
-def test_forecast_improving_and_watch(factory: Cli) -> None:
-    seed(factory)
-    improving = factory.ok(
-        "fabric supplier-scorecard",
-        supplier="Acme Textiles",
-        mode="forecast",
-        delivery_days="13,12,11,10",
-        quality_pct="6,5.5,5,4.5",
-        price_cents="1050,1010,1020,1000",
+def test_forecast_improving_and_watch(seeded_factory: Cli) -> None:
+    factory = seeded_factory
+    improving = scorecard(
+        factory, mode="forecast", delivery_days="13,12,11,10",
+        quality_pct="6,5.5,5,4.5", price_cents="1050,1010,1020,1000",
     )
     assert improving["verdict"] == "improving"
     assert Decimal(improving["composite_change_pct"]) < 0
     assert all(row["periods_to_10pct_worse"] is None for row in improving["rows"])
 
-    watch = factory.ok(
-        "fabric supplier-scorecard",
-        supplier="Acme Textiles",
-        mode="forecast",
-        delivery_days="10,10,10,10",
-        quality_pct="4,4,4,4",
-        price_cents="1000,1005,1010,1015",
-        horizon_periods=1,
+    watch = scorecard(
+        factory, mode="forecast", delivery_days="10,10,10,10", quality_pct="4,4,4,4",
+        price_cents="1000,1005,1010,1015", horizon_periods=1,
     )
     assert watch["verdict"] == "supplier_watch"
     assert watch["watch_dimensions"] == ["price_cents"]
@@ -110,15 +116,11 @@ def test_forecast_improving_and_watch(factory: Cli) -> None:
     assert rows["price_cents"]["forecast_end"] == "1020.0000"
 
 
-def test_forecast_below_zero_quality_is_risk(factory: Cli) -> None:
-    seed(factory)
-    result = factory.negative(
-        "fabric supplier-scorecard",
-        supplier="Acme Textiles",
-        mode="forecast",
-        delivery_days="10,10,10",
-        quality_pct="2,1,0",
-        price_cents="1000,1000,1000",
+def test_forecast_below_zero_quality_is_risk(seeded_factory: Cli) -> None:
+    factory = seeded_factory
+    result = scorecard(
+        factory, "negative", mode="forecast", delivery_days="10,10,10",
+        quality_pct="2,1,0", price_cents="1000,1000,1000",
     )
     # Slope is improving, so the forecast end is negative: flagged
     # out of range rather than clamped to a clean zero.
@@ -128,30 +130,21 @@ def test_forecast_below_zero_quality_is_risk(factory: Cli) -> None:
     assert result["verdict"] == "supplier_risk"
 
 
-def test_scorecard_mode_unchanged_and_inputs_refused(factory: Cli) -> None:
-    seed(factory)
-    plain = factory.ok("fabric supplier-scorecard", supplier="Acme Textiles")
+def test_scorecard_mode_unchanged_and_inputs_refused(seeded_factory: Cli) -> None:
+    factory = seeded_factory
+    plain = scorecard(factory)
     assert plain["verdict"] == "reliable"
     assert "rows" not in plain and "mode" not in plain
-    factory.refused(
-        "fabric supplier-scorecard",
-        supplier="Acme Textiles",
-        delivery_days="10,11,12",
-        expect=2,
+    scorecard(
+        factory, "refused", delivery_days="10,11,12", expect=2,
         error="forecast_requires_mode",
     )
-    factory.refused(
-        "fabric supplier-scorecard",
-        supplier="Acme Textiles",
-        mode="guess",
-        expect=2,
-        error="bad_choice",
-    )
+    scorecard(factory, "refused", mode="guess", expect=2, error="bad_choice")
 
 
-def test_forecast_refusals(factory: Cli) -> None:
-    seed(factory)
-    base: dict[str, object] = {"supplier": "Acme Textiles", "mode": "forecast", **SERIES}
+def test_forecast_refusals(seeded_factory: Cli) -> None:
+    factory = seeded_factory
+    base: dict[str, object] = {"mode": "forecast", **SERIES}
     cases = [
         ({"quality_pct": ""}, "missing_series"),
         ({"delivery_days": "10,11"}, "out_of_range"),
@@ -163,14 +156,10 @@ def test_forecast_refusals(factory: Cli) -> None:
         ({"horizon_periods": 0}, "out_of_range"),
     ]
     for override, error in cases:
-        factory.refused("fabric supplier-scorecard", expect=2, error=error, **{**base, **override})
-    factory.refused(
-        "fabric supplier-scorecard",
-        supplier="Ghost Ltd",
-        mode="forecast",
-        expect=1,
-        error="unknown_supplier",
-        **SERIES,
+        scorecard(factory, "refused", expect=2, error=error, **{**base, **override})
+    scorecard(
+        factory, "refused", supplier="Ghost Ltd", mode="forecast", expect=1,
+        error="unknown_supplier", **SERIES,
     )
     # Refusals and forecasts write nothing: the record is untouched.
-    assert factory.ok("fabric supplier-scorecard", supplier="Acme Textiles")["rolls"] == 1
+    assert scorecard(factory)["rolls"] == 1

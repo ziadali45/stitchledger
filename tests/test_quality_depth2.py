@@ -14,7 +14,7 @@ from fractions import Fraction
 from math import comb
 
 import pytest
-from tests.conftest import Cli
+from tests.conftest import Cli, outcome_run
 
 
 def _render(value: Fraction, places: str) -> str:
@@ -24,6 +24,13 @@ def _render(value: Fraction, places: str) -> str:
             Decimal(places), rounding=ROUND_HALF_UP
         )
     return str(abs(rendered) if rendered == 0 else rendered)
+
+
+def _aql(factory: Cli, outcome: str = "negative", **fields: object) -> dict:
+    """One aql-oc call on the standard 1000/80/7 plan unless restated."""
+    plan: dict[str, object] = {"lot_size": 1000, "sample_size": 80, "accept_no": 7}
+    plan.update(fields)
+    return outcome_run(factory, outcome)("quality aql-oc", **plan)
 
 
 def _binomial_pmf(sample: int, rate_pct: str) -> list[Fraction]:
@@ -44,18 +51,12 @@ def _hypergeometric_pmf(lot: int, defectives: int, sample: int) -> dict[int, Fra
 
 
 def test_double_sampling_binomial_exact(factory: Cli) -> None:
-    plain = factory.ok("quality aql-oc", lot_size=3200, sample_size=200, accept_no=14)
+    plain = _aql(factory, "ok", lot_size=3200, sample_size=200, accept_no=14)
     assert plain["double_sampling"] is None
     assert plain["sequential_sampling"] is None
     assert plain["switching_simulation"] is None
 
-    payload = factory.negative(
-        "quality aql-oc",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        double_plan="50:2:6:50:6",
-    )
+    payload = _aql(factory, double_plan="50:2:6:50:6")
     double = payload["double_sampling"]
     assert (double["first_sample"], double["first_accept"], double["first_reject"]) == (
         50,
@@ -197,13 +198,7 @@ def _sequential_oracle(
 
 
 def test_sequential_binomial_exact(factory: Cli) -> None:
-    payload = factory.negative(
-        "quality aql-oc",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        sequential_max_sample=150,
-    )
+    payload = _aql(factory, sequential_max_sample=150)
     sequential = payload["sequential_sampling"]
     assert sequential["max_sample"] == 150
     assert sequential["accept_likelihood_ratio_max"] == "2/19"
@@ -234,15 +229,9 @@ def test_sequential_binomial_exact(factory: Cli) -> None:
 
 
 def test_double_and_sequential_hypergeometric_exact(factory: Cli) -> None:
-    payload = factory.negative(
-        "quality aql-oc",
-        lot_size=200,
-        sample_size=32,
-        accept_no=3,
-        defect_rates_pct="2.5,10",
-        model="hypergeometric",
-        double_plan="20:1:4:20:3",
-        sequential_max_sample=80,
+    payload = _aql(
+        factory, lot_size=200, sample_size=32, accept_no=3, defect_rates_pct="2.5,10",
+        model="hypergeometric", double_plan="20:1:4:20:3", sequential_max_sample=80,
     )
     for row, defectives in zip(payload["double_sampling"]["rows"], [5, 20], strict=True):
         first = _hypergeometric_pmf(200, defectives, 20)
@@ -322,14 +311,7 @@ def _switching_oracle(history: str) -> tuple[str, bool, bool]:
 
 def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     history = "RAR" + "A" * 15 + "R"
-    payload = factory.negative(
-        "quality aql-oc",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        defect_rates_pct="5",
-        lot_history=history,
-    )
+    payload = _aql(factory, defect_rates_pct="5", lot_history=history)
     switching = payload["switching_simulation"]
     assert switching["history"] == history
     assert (switching["lots"], switching["accepted"], switching["rejected"]) == (19, 16, 3)
@@ -355,13 +337,8 @@ def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     assert "two of five" in switching["rows"][2]["trigger"]
     assert "ten consecutive" in switching["rows"][17]["trigger"]
 
-    discontinued = factory.negative(
-        "quality aql-oc",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        defect_rates_pct="5",
-        lot_history="RAR" + "R" * 5 + "A",
+    discontinued = _aql(
+        factory, defect_rates_pct="5", lot_history="RAR" + "R" * 5 + "A"
     )["switching_simulation"]
     assert discontinued["final_state"] == "discontinued"
     assert discontinued["lots_by_state"]["discontinued"] == 1
@@ -370,14 +347,9 @@ def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     # Probability rows against brute-force enumeration of every
     # path of a shorter horizon, weighted exactly at Pa(5%).
     short = "RAR" + "A" * 11
-    rate_row = factory.negative(
-        "quality aql-oc",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        defect_rates_pct="5",
-        lot_history=short,
-    )["switching_simulation"]["rate_rows"][0]
+    rate_row = _aql(factory, defect_rates_pct="5", lot_history=short)[
+        "switching_simulation"
+    ]["rate_rows"][0]
     q = sum(_binomial_pmf(80, "5")[:8], Fraction(0))
     horizon = len(short)
     # Tally paths by outcome and accepts first, then price the
@@ -439,34 +411,15 @@ def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     ],
 )
 def test_depth_refusals(factory: Cli, fields: dict, code: str) -> None:
-    factory.refused(
-        "quality aql-oc",
-        expect=2,
-        error=code,
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        **fields,
-    )
+    _aql(factory, "refused", expect=2, error=code, **fields)
 
 
 def test_sequential_refusals_need_their_own_lot(factory: Cli) -> None:
-    factory.refused(
-        "quality aql-oc",
-        expect=2,
-        error="sequential_exceeds_lot",
-        lot_size=100,
-        sample_size=10,
-        accept_no=1,
-        sequential_max_sample=150,
+    _aql(
+        factory, "refused", expect=2, error="sequential_exceeds_lot",
+        lot_size=100, sample_size=10, accept_no=1, sequential_max_sample=150,
     )
-    factory.refused(
-        "quality aql-oc",
-        expect=2,
-        error="bad_sequential_plan",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        ltpd_pct="100",
-        sequential_max_sample=150,
+    _aql(
+        factory, "refused", expect=2, error="bad_sequential_plan",
+        ltpd_pct="100", sequential_max_sample=150,
     )
