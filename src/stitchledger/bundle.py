@@ -20,6 +20,7 @@ import json
 from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
+from typing import NoReturn
 
 import jsonschema
 
@@ -75,6 +76,14 @@ def build_bundle(session: Session) -> dict[str, object]:
 
 
 
+def _table_counts(tables: dict[str, object]) -> dict[str, int]:
+    """Row count per bundle table; a non-list table counts zero here
+    and refuses by name on the apply path."""
+    return {
+        name: len(rows) if isinstance(rows, list) else 0 for name, rows in tables.items()
+    }
+
+
 def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, object]:
     refuse_live_database_path(session, path, "bundle export")
     # One read snapshot across every table: without the transaction
@@ -87,10 +96,7 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     tables = bundle["tables"]
     if not isinstance(tables, dict):
         fail("bundle_shape", "bundle tables must be an object")
-    counts = {
-        name: len(export_bundle_rows) if isinstance(export_bundle_rows, list) else 0
-        for name, export_bundle_rows in tables.items()
-    }
+    counts = _table_counts(tables)
     with session.transaction():
         session.audit(actor, "bundle.export", "bundle", 0, str(path))
     return {"path": str(path),
@@ -142,22 +148,19 @@ def _created_at(entity: Entity, raw_row: dict[str, object]) -> str:
     if "created_at" not in raw_row:
         return now_iso()
     value = raw_row["created_at"]
-    if not isinstance(value, str) or "T" not in value:
+
+    def bad(reason: str) -> NoReturn:
         refuse("bundle_bad_created_at",
-            f"{entity.name} created_at {value!r} is not an ISO datetime",
-            field="created_at",
-        )
+            f"{entity.name} created_at {value!r} {reason}", field="created_at")
+
+    if not isinstance(value, str) or "T" not in value:
+        bad("is not an ISO datetime")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
-        refuse("bundle_bad_created_at",
-            f"{entity.name} created_at {value!r} is not an ISO datetime",
-            field="created_at",
-        )
+        bad("is not an ISO datetime")
     if parsed.tzinfo is None:
-        refuse("bundle_bad_created_at", f"{entity.name} created_at {value!r} carries no UTC offset",
-            field="created_at",
-        )
+        bad("carries no UTC offset")
     return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -213,10 +216,11 @@ def _apply_bundle(
     refusals: list[dict[str, object]] = []
     outcomes: list[dict[str, object]] = []
 
-    def refused_row(table: str, index: int, entry: dict[str, object]) -> None:
-        refusals.append(entry)
+    def refused_row(table: str, index: int, code: str, **extra: object) -> None:
+        """One refused row: refusal entry and outcome state it once."""
+        refusals.append({"table": table, "index": index, "code": code, **extra})
         outcomes.append(
-            {"table": table, "index": index, "outcome": "refused", "code": entry["code"]}
+            {"table": table, "index": index, "outcome": "refused", "code": code}
         )
 
     for entity in ENTITIES:
@@ -229,22 +233,11 @@ def _apply_bundle(
             continue
         for index, raw_row in enumerate(rows):
             if not isinstance(raw_row, dict):
-                refused_row(
-                    entity.table,
-                    index,
-                    {"table": entity.table, "index": index, "code": "bundle_bad_row"},
-                )
+                refused_row(entity.table, index, "bundle_bad_row")
                 continue
             if entity.table == "actors" and raw_row.get("role") in PRIVILEGED_ROLES:
                 refused_row(
-                    entity.table,
-                    index,
-                    {
-                        "table": entity.table,
-                        "index": index,
-                        "code": "bundle_privileged_actor",
-                        "key": raw_row.get("code"),
-                    },
+                    entity.table, index, "bundle_privileged_actor", key=raw_row.get("code")
                 )
                 continue
             try:
@@ -261,16 +254,7 @@ def _apply_bundle(
                 applied += 1
                 outcomes.append({"table": entity.table, "index": index, "outcome": "applied"})
             except StitchError as exc:
-                refused_row(
-                    entity.table,
-                    index,
-                    {
-                        "table": entity.table,
-                        "index": index,
-                        "code": exc.code,
-                        "message": exc.message,
-                    },
-                )
+                refused_row(entity.table, index, exc.code, message=exc.message)
     for table, raw_rows in tables.items():
         if table == "audit_log":
             code = "bundle_audit_history"
@@ -362,9 +346,7 @@ def check_bundle(session: Session, data: dict[str, object]) -> dict[str, object]
         "format": data["format"],
         "version": data["version"],
         "stamp": data["stamp"],
-        "tables": {
-            name: len(rows) if isinstance(rows, list) else 0 for name, rows in tables.items()
-        },
+        "tables": _table_counts(tables),
         "simulated": True,
         "predicted_applied": applied,
         "predicted_refused": refused_rows,

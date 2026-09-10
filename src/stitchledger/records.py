@@ -84,6 +84,16 @@ def _check_date_windows(entity: Entity, values: Mapping[str, object]) -> None:
             )
 
 
+def _refuse_guarded(entity: Entity, raw: dict[str, object], verb: str) -> None:
+    """Guarded fields are set by their domain command, never generic CRUD."""
+    for name in entity.guarded_fields:
+        if name in raw:
+            fail("guarded_field",
+                f"{entity.name} {name} is set by its domain command, not {verb}",
+                field=name,
+            )
+
+
 def create_record(session: Session, entity: Entity,
     raw: dict[str, object], *,
     actor: str = "",
@@ -93,12 +103,7 @@ def create_record(session: Session, entity: Entity,
     guarded fields and the starting status (inspection plan, reservation)."""
     check_table(entity.table)
     if not internal:
-        for name in entity.guarded_fields:
-            if name in raw:
-                fail("guarded_field",
-                    f"{entity.name} {name} is set by its domain command, not create",
-                    field=name,
-                )
+        _refuse_guarded(entity, raw, "create")
         status = entity.field(entity.status_field) if entity.status_field else None
         if status is not None and raw.get(entity.status_field, status.default) != status.default:
             fail("guarded_field",
@@ -185,11 +190,7 @@ def update_record(
 ) -> Row:
     if not raw:
         fail("empty_update", "no fields to update")
-    for name in entity.guarded_fields:
-        if name in raw:
-            fail("guarded_field", f"{entity.name} {name} is set by its domain command, not update",
-                field=name,
-            )
+    _refuse_guarded(entity, raw, "update")
     for forbidden in ("code", entity.status_field):
         if forbidden and forbidden in raw:
             fail("immutable_field",

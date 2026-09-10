@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import itertools
 import json
-from datetime import date
 
 from stitchledger import __version__
 from stitchledger import validate as v
 from stitchledger.command_types import Arg, Command, Context, bound, num, opt, opt_num, req
+from stitchledger.commands_common import as_of, int_param
 from stitchledger.errors import fail, refuse
 from stitchledger.migrations import LATEST_VERSION
 from stitchledger.observability import health_check, metrics_text
@@ -21,7 +21,7 @@ from stitchledger.records import require_actor
 from stitchledger.render import Payload
 from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import now_iso
-from stitchledger.store_audit import audit_filter
+from stitchledger.store_audit import AUDIT_SELECT, audit_filter
 
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
@@ -121,24 +121,27 @@ def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
     return {"metrics_text": metrics_text(session.table_counts(), session.schema_version())}
 
 
-def _settings_get(ctx: Context, values: dict[str, object]) -> Payload:
-    key = v.require_code(values["key"], "key")
+def _known_setting(key: str) -> str:
+    """A setting key, refused unless it names a tunable setting."""
     if key not in SETTING_RULES:
         fail( "unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,
         )
+    return key
+
+
+def _settings_get(ctx: Context, values: dict[str, object]) -> Payload:
+    key = _known_setting(v.require_code(values["key"], "key"))
     return {"key": key, "value": ctx.db().get_setting(key)}
 
 
 def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
+    # Validation order is the refusal contract: key shape, value
+    # shape, then whether the setting is tunable at all.
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
-    if key not in SETTING_RULES:
-        fail( "unknown_setting",
-            f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
-            key=key,
-        )
+    _known_setting(key)
     if key == "four_point_limit":
         value = str(v.decimal_range(value, key, "0.1", "1000"))
     elif key == "aql_default":
@@ -154,18 +157,8 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    limit = v.require_range(
-        v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
-        "limit",
-        1,
-        500,
-    )
-    offset = v.require_range(
-        v.parse_int(0 if values.get("offset") is None else values["offset"], "offset"),
-        "offset",
-        0,
-        1_000_000,
-    )
+    limit = v.require_range(int_param(values, "limit", 50), "limit", 1, 500)
+    offset = v.require_range(int_param(values, "offset", 0), "offset", 0, 1_000_000)
     entity_id = (
         None
         if values.get("entity_id") is None
@@ -182,12 +175,7 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
         until=v.optional_text(values.get("until"), "until", max_len=20),
     )
     rows = ctx.db().fetchall(
-        declared_sql(
-            "SELECT id, actor, action, entity, entity_id, detail, created_at,"
-            " prev_hash, entry_hash FROM audit_log",
-            where,
-            " ORDER BY id DESC LIMIT ? OFFSET ?",
-        ),
+        declared_sql(AUDIT_SELECT, where, " ORDER BY id DESC LIMIT ? OFFSET ?"),
         (*params, limit, offset),
     )
     # Real matching count, not the limited page size.
@@ -217,7 +205,7 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
 def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     session = ctx.db()
     kind = v.require_choice(values["kind"], "kind", PIPELINE_KINDS)
-    as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
+    as_of_date = as_of(values)
     started = now_iso()
     summary_key, sql = PIPELINE_WATCHES[kind]
     # Assertion read and run record share one transaction: the count
@@ -225,9 +213,10 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     # run with no lineage row (or a row for a count never taken).
     with session.transaction():
         warn_days = session.setting_int("certificate_warn_days", 90)
-        violations = session.scalar_int(sql, {"as_of": as_of.isoformat(), "warn_days": warn_days})
+        params = {"as_of": as_of_date.isoformat(), "warn_days": warn_days}
+        violations = session.scalar_int(sql, params)
         summary: dict[str, object] = {summary_key: violations}
-        summary["as_of"] = as_of.isoformat()
+        summary["as_of"] = as_of_date.isoformat()
         failed = kind in DQ_KINDS and summary[summary_key] != 0
         if kind in DQ_KINDS:
             summary["assertion"] = "fail" if failed else "pass"
@@ -260,7 +249,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
     the payload states each verdict so a scheduler can act on it.
     """
     session = ctx.db()
-    as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
+    as_of_date = as_of(values)
     max_age = v.require_range(
         v.parse_int(values.get("max_age_days", 7), "max_age_days"),
         "max_age_days", 0, 3650,
@@ -306,7 +295,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         age_days = None
         if last is not None:
             finished = v.parse_date(str(last["last_finished"])[:10], "last_finished")
-            age_days = (as_of - finished).days
+            age_days = (as_of_date - finished).days
         if last is None:
             verdict = "never_run"
         elif age_days is not None and age_days > max_age:
@@ -342,7 +331,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         for verdict in ("never_run", "stale", "failing", "flapping")
     }
     payload: Payload = {
-        "as_of": as_of.isoformat(),
+        "as_of": as_of_date.isoformat(),
         "max_age_days": max_age,
         "kinds": out,
         "never_run": by_verdict["never_run"],

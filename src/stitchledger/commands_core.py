@@ -10,10 +10,10 @@ data, system and discovery families in declaration order.
 from __future__ import annotations
 
 import re
-from datetime import date
 
 from stitchledger import validate as v
 from stitchledger.command_types import Command, Context, bound, num, opt, req
+from stitchledger.commands_common import as_of, int_param
 from stitchledger.commands_data import data_commands
 from stitchledger.commands_system import system_commands
 from stitchledger.engine import list_calcs, run_calc
@@ -37,11 +37,12 @@ def _actor_permissions(ctx: Context) -> frozenset[str]:
 
 
 def _report_run(ctx: Context, values: dict[str, object]) -> Payload:
-    as_of = v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
+    # Parsed before the name read, as before: a bad date refuses first.
+    as_of_date = as_of(values)
     return run_report( ctx.db(),
         v.require_text(values["name"], "name"),
-        as_of=as_of,
-        limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+        as_of=as_of_date,
+        limit=int_param(values, "limit", 50),
         permissions=_actor_permissions(ctx),
     )
 
@@ -73,7 +74,7 @@ def _calc_run(ctx: Context, values: dict[str, object]) -> Payload:
 def _search(ctx: Context, values: dict[str, object]) -> Payload:
     return search_records( ctx.db(),
         v.require_text(values["term"], "term", max_len=100),
-        limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
+        limit=int_param(values, "limit", 50),
         permissions=_actor_permissions(ctx),
     )
 

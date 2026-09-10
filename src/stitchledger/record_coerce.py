@@ -115,6 +115,15 @@ def coerce(
     return values
 
 
+def _currency_key(row: Row) -> tuple[str, int] | None:
+    """How a row names its buyer: directly, through its order, or not."""
+    if isinstance(row.get("buyer_id"), int):
+        return "buyer", row_int(row, "buyer_id")
+    if isinstance(row.get("po_id"), int):
+        return "po", row_int(row, "po_id")
+    return None
+
+
 def _buyer_currency(session: Session, row: Row) -> str:
     """The currency a buyer-linked row's cents are denominated in."""
     if isinstance(row.get("buyer_id"), int):
@@ -139,11 +148,9 @@ def _buyer_currencies(session: Session, rows: list[Row]) -> dict[tuple[str, int]
     both id sets resolve with one json_each IN-list each, so listing
     a page of invoices costs the same probes as listing one.
     """
-    buyer_ids = sorted({row_int(r, "buyer_id") for r in rows
-                        if isinstance(r.get("buyer_id"), int)})
-    po_ids = sorted({row_int(r, "po_id") for r in rows
-                     if not isinstance(r.get("buyer_id"), int)
-                     and isinstance(r.get("po_id"), int)})
+    keys = [key for row in rows if (key := _currency_key(row)) is not None]
+    buyer_ids = sorted({row_id for kind, row_id in keys if kind == "buyer"})
+    po_ids = sorted({row_id for kind, row_id in keys if kind == "po"})
     currencies: dict[tuple[str, int], str] = {}
     if buyer_ids:
         for found in session.fetchall(
@@ -171,12 +178,7 @@ def present_many(entity: Entity, rows: list[Row], session: Session) -> list[Row]
     currencies = _buyer_currencies(session, rows)
     presented = []
     for row in rows:
-        if isinstance(row.get("buyer_id"), int):
-            key = ("buyer", row_int(row, "buyer_id"))
-        elif isinstance(row.get("po_id"), int):
-            key = ("po", row_int(row, "po_id"))
-        else:
-            key = None
+        key = _currency_key(row)
         currency = currencies.get(key) if key is not None else None
         presented.append(present(entity, row, session, currency=currency or ""))
     return presented
