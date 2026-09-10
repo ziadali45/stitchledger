@@ -35,14 +35,26 @@ from stitchledger.render import Payload
 from stitchledger.specs import BY_TABLE
 from stitchledger.sql_fragments import table_sql
 from stitchledger.store import Session
-from stitchledger.store_audit import verify_audit_rows
+from stitchledger.store_audit import AUDIT_SELECT, verify_audit_rows
 
 admin = bound("admin")
+
+# Table names a database declares, system tables aside; the backup
+# gate, the verify probe and the live side all read the same set.
+_TABLES_SQL = (
+    "SELECT name FROM sqlite_master WHERE type = 'table'"
+    " AND name NOT LIKE 'sqlite_%'"
+)
+
+
+def _path(values: dict[str, object]) -> Path:
+    """The --path argument as a bounded text path."""
+    return Path(v.require_text(values["path"], "path", max_len=500))
 
 
 def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     session = ctx.db()
-    target = Path(v.require_text(values["path"], "path", max_len=500))
+    target = _path(values)
     refuse_live_database_path(session, target, "backup")
     # SQLite's backup API is the producer; fsync is declared
     # because the result is a database file, not a reproducible
@@ -81,13 +93,7 @@ def _validate_backup(source: Path, actor: str) -> int:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
             refuse("backup_corrupt", "backup failed integrity check")
-        present = {
-            str(row[0])
-            for row in probe.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-                " AND name NOT LIKE 'sqlite_%'"
-            )
-        }
+        present = {str(row[0]) for row in probe.execute(_TABLES_SQL)}
         if "schema_meta" not in present:
             refuse("backup_shape", "backup has no schema_meta table; not a factory database")
         version_row = probe.execute("SELECT MAX(version) FROM schema_meta").fetchone()
@@ -196,26 +202,14 @@ def _backup_verify(ctx: Context, source: Path) -> tuple[Payload, int]:
     try:
         integrity = [str(row[0]) for row in probe.execute("PRAGMA integrity_check")]
         foreign_key_violations = len(probe.execute("PRAGMA foreign_key_check").fetchall())
-        present = {
-            str(row[0])
-            for row in probe.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-                " AND name NOT LIKE 'sqlite_%'"
-            )
-        }
+        present = {str(row[0]) for row in probe.execute(_TABLES_SQL)}
         backup_counts = _row_counts(
             present,
             lambda table: int(
                 probe.execute(table_sql("SELECT COUNT(*) FROM {table}", table)).fetchone()[0]
             ),
         )
-        audit_rows = [
-            dict(row)
-            for row in probe.execute(
-                "SELECT id, actor, action, entity, entity_id, detail, created_at,"
-                " prev_hash, entry_hash FROM audit_log ORDER BY id ASC"
-            )
-        ]
+        audit_rows = [dict(row) for row in probe.execute(AUDIT_SELECT + " ORDER BY id ASC")]
     except sqlite3.DatabaseError as exc:
         # The gate passed moments ago, so this is the file changing
         # under the probe; it refuses with the same stable code a
@@ -223,13 +217,7 @@ def _backup_verify(ctx: Context, source: Path) -> tuple[Payload, int]:
         raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
     finally:
         probe.close()
-    live_present = {
-        str(row["name"])
-        for row in session.fetchall(
-            "SELECT name FROM sqlite_master WHERE type = 'table'"
-            " AND name NOT LIKE 'sqlite_%'"
-        )
-    }
+    live_present = {str(row["name"]) for row in session.fetchall(_TABLES_SQL)}
     live_counts = _row_counts(
         live_present,
         lambda table: session.scalar_int(table_sql("SELECT COUNT(*) AS n FROM {table}", table)),
@@ -285,7 +273,7 @@ def _safety_copy(session: Session, target: Path) -> Path:
 
 
 def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload | tuple[Payload, int]:
-    source = Path(v.require_text(values["path"], "path", max_len=500))
+    source = _path(values)
     if not source.exists():
         fail("backup_missing", f"backup {source} does not exist")
     refuse_live_database_path(ctx.db(), source, "backup restore source")
@@ -332,22 +320,18 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload | tuple[
 
 
 def _bundle_export(ctx: Context, values: dict[str, object]) -> Payload:
-    return export_bundle(
-        ctx.db(), Path(v.require_text(values["path"], "path", max_len=500)), actor=ctx.actor
-    )
+    return export_bundle(ctx.db(), _path(values), actor=ctx.actor)
 
 
 def _bundle_import(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
-    return import_bundle(
-        ctx.db(), Path(v.require_text(values["path"], "path", max_len=500)), actor=ctx.actor
-    )
+    return import_bundle(ctx.db(), _path(values), actor=ctx.actor)
 
 
 def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     # A true simulation against the live database, staged in a
     # transaction that rolls back: the exit code mirrors the import
     # it predicts, and nothing (rows, audit, bundle_imports) lands.
-    path = Path(v.require_text(values["path"], "path", max_len=500))
+    path = _path(values)
     result = check_bundle(ctx.db(), load_bundle(path))
     return result, 0 if result["valid"] else 1
 

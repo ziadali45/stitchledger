@@ -17,12 +17,14 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import TracebackType
+from typing import NoReturn
 
 from stitchledger.errors import fail, refuse, refused, unusable
 from stitchledger.migrations import TABLES, apply_migrations, current_version
 from stitchledger.sql_fragments import declared_sql
 from stitchledger.store_audit import (
     AUDIT_GENESIS_HASH,
+    AUDIT_SELECT,
     audit_entry_hash,
     audit_hash_valid,
     audit_value,
@@ -178,6 +180,10 @@ class Session:
             self._closed = True
             self._conn.close()
 
+    def _sync_depth(self) -> None:
+        """Depth mirrors SQLite's own transaction state after a settle."""
+        self._depth = 1 if self._conn.in_transaction else 0
+
     def _require_open(self) -> None:
         if self._closed:
             refuse("session_closed", "database session is closed")
@@ -196,7 +202,7 @@ class Session:
                 try:
                     self._conn.execute("ROLLBACK")
                 finally:
-                    self._depth = 1 if self._conn.in_transaction else 0
+                    self._sync_depth()
                 raise
             try:
                 self._conn.execute("COMMIT")
@@ -208,7 +214,7 @@ class Session:
                     self._conn.execute("ROLLBACK")
                 raise
             finally:
-                self._depth = 1 if self._conn.in_transaction else 0
+                self._sync_depth()
             if self._conn.total_changes != changes_before:
                 self._committed_writes += 1
         else:
@@ -321,11 +327,15 @@ class Session:
 
     def verify_audit_chain(self) -> dict[str, object]:
         """Verify the whole audit chain, first broken link stated."""
-        cursor = self.execute(
-            "SELECT id, actor, action, entity, entity_id, detail, created_at,"
-            " prev_hash, entry_hash FROM audit_log ORDER BY id ASC"
-        )
+        cursor = self.execute(AUDIT_SELECT + " ORDER BY id ASC")
         return verify_audit_rows(dict(row) for row in cursor)
+
+    def _write(self, table: str, sql: str, params: Params) -> sqlite3.Cursor:
+        """One choke-point write; an integrity clash refuses typed."""
+        try:
+            return self.execute(sql, params)
+        except sqlite3.IntegrityError as exc:
+            raise refused("integrity_error", f"{table}: {exc}") from exc
 
     def insert(
         self,
@@ -342,10 +352,7 @@ class Session:
         marks = ", ".join("?" for _ in columns)
         sql = declared_sql("INSERT INTO ", table, "(", ", ".join(columns), ") VALUES (", marks, ")")
         with self.transaction():
-            try:
-                cursor = self.execute(sql, [values[name] for name in columns])
-            except sqlite3.IntegrityError as exc:
-                raise refused("integrity_error", f"{table}: {exc}") from exc
+            cursor = self._write(table, sql, [values[name] for name in columns])
             row_id = int(cursor.lastrowid or 0)
             if audit:
                 self.audit(actor, action, table, row_id, str(values.get("code") or ""))
@@ -387,10 +394,7 @@ class Session:
             before = self.fetchone(
                 declared_sql("SELECT ", columns, " FROM ", table, " WHERE id = ?"), (row_id,)
             )
-            try:
-                cursor = self.execute(sql, params)
-            except sqlite3.IntegrityError as exc:
-                raise refused("integrity_error", f"{table}: {exc}") from exc
+            cursor = self._write(table, sql, params)
             if cursor.rowcount == 0:
                 refuse(
                     "stale_record",
@@ -433,6 +437,12 @@ class Session:
             detail=detail,
         )
 
+    def _corrupt_setting(self, key: str, kind: str, raw: str) -> NoReturn:
+        """A hand-edited setting row is unusable environment (exit 2)."""
+        raise unusable(
+            "corrupt_setting", f"setting {key} is not {kind}: {raw!r}", key=key
+        ) from None
+
     def get_setting(self, key: str, default: str = "") -> str:
         get_setting_row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
         return str(get_setting_row["value"]) if get_setting_row else default
@@ -450,9 +460,7 @@ class Session:
         try:
             return int(raw)
         except ValueError:
-            raise unusable(
-                "corrupt_setting", f"setting {key} is not an integer: {raw!r}", key=key
-            ) from None
+            self._corrupt_setting(key, "an integer", raw)
 
     def setting_decimal(self, key: str, default: str) -> Decimal:
         """Decimal setting with the same corrupt-row contract as ints."""
@@ -462,9 +470,7 @@ class Session:
         try:
             return Decimal(raw)
         except InvalidOperation:
-            raise unusable(
-                "corrupt_setting", f"setting {key} is not a decimal: {raw!r}", key=key
-            ) from None
+            self._corrupt_setting(key, "a decimal", raw)
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
         """Settings writes use the same audited path as every other write.

@@ -47,6 +47,11 @@ def as_of(values: dict[str, object]) -> date:
     return v.parse_date(values.get("as_of") or date.today().isoformat(), "as_of")
 
 
+def int_param(values: dict[str, object], name: str, default: int) -> int:
+    """Integer flag read: an absent/None value takes the declared default."""
+    return v.parse_int(default if values.get(name) is None else values[name], name)
+
+
 def adapt(
     fn: Callable[..., BoardResult], *,
     table: str = "",

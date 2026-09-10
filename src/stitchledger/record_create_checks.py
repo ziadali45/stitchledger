@@ -36,6 +36,15 @@ def _value(values: Mapping[str, object], name: str) -> int:
     return int(str(values[name]))
 
 
+def _unique(
+    session: Session, entity: Entity, sql: str, params: tuple[Value, ...],
+    field_name: str, message: str, floor: object,
+) -> None:
+    """Refuse when a COUNT probe finds the row this create would duplicate."""
+    if session.scalar_int(sql, params):
+        _guard(entity, field_name, message, floor)
+
+
 def _invoice_buyer_match(session: Session, entity: Entity,
                          values: Mapping[str, object]) -> None:
     order = session.fetchone(
@@ -139,15 +148,14 @@ def _production_entry_bounds(session: Session, entity: Entity,
     )
     if line is not None and _value(values, "operators_present") > row_int(line, "operators"):
         _guard(entity, "operators_present", "exceeds the line roster", line["operators"])
-    duplicate = session.scalar_int(
+    _unique(
+        session, entity,
         "SELECT COUNT(*) AS n FROM production_entries WHERE line_id = ? AND po_id = ?"
         " AND entry_date = ? AND hour = ?",
         (_value(values, "line_id"), _value(values, "po_id"),
          str(values["entry_date"]), _value(values, "hour")),
+        "hour", "already has an entry for this line, order and date", values["hour"],
     )
-    if duplicate:
-        _guard(entity, "hour", "already has an entry for this line, order and date",
-               values["hour"])
 
 
 def _line_operator_unique(session: Session, entity: Entity,
@@ -158,14 +166,14 @@ def _line_operator_unique(session: Session, entity: Entity,
     # Operator codes are stated codes, so they match exactly.
     if str(values.get("status", "active")) != "active":
         return
-    duplicate = session.scalar_int(
+    _unique(
+        session, entity,
         "SELECT COUNT(*) AS n FROM line_operators"
         " WHERE operator_code = ? AND status = 'active'",
         (str(values["operator_code"]),),
+        "operator_code", "already holds an active line-operator row",
+        values["operator_code"],
     )
-    if duplicate:
-        _guard(entity, "operator_code",
-               "already holds an active line-operator row", values["operator_code"])
     line = session.fetchone(
         "SELECT operators FROM sewing_lines WHERE id = ?", (_value(values, "line_id"),)
     )
@@ -274,37 +282,34 @@ def _freight_route(session: Session, entity: Entity,
 
 def _po_line_unique(session: Session, entity: Entity,
                     values: Mapping[str, object]) -> None:
-    duplicate = session.scalar_int(
+    _unique(
+        session, entity,
         "SELECT COUNT(*) AS n FROM po_lines WHERE po_id = ? AND colour = ? AND size = ?",
         (_value(values, "po_id"), str(values["colour"]), str(values["size"])),
+        "size", f"already has a {values['colour']} line on this order", values["size"],
     )
-    if duplicate:
-        _guard(entity, "size",
-               f"already has a {values['colour']} line on this order", values["size"])
 
 
 def _operation_seq_unique(session: Session, entity: Entity,
                           values: Mapping[str, object]) -> None:
-    duplicate = session.scalar_int(
+    _unique(
+        session, entity,
         "SELECT COUNT(*) AS n FROM operations WHERE style_id = ? AND seq = ?",
         (_value(values, "style_id"), _value(values, "seq")),
+        "seq", "already names an operation on this style", values["seq"],
     )
-    if duplicate:
-        _guard(entity, "seq", "already names an operation on this style", values["seq"])
 
 
 def _bom_line_unique(session: Session, entity: Entity,
                      values: Mapping[str, object]) -> None:
-    duplicate = session.scalar_int(
+    _unique(
+        session, entity,
         "SELECT COUNT(*) AS n FROM bom_lines WHERE style_id = ?"
         " AND item_kind = ? AND item_code = ?",
-        (_value(values, "style_id"), str(values["item_kind"]),
-         str(values["item_code"])),
+        (_value(values, "style_id"), str(values["item_kind"]), str(values["item_code"])),
+        "item_code", f"already has a {values['item_kind']} line on this style",
+        values["item_code"],
     )
-    if duplicate:
-        _guard(entity, "item_code",
-               f"already has a {values['item_kind']} line on this style",
-               values["item_code"])
 
 
 def _remnant_roll_cap(session: Session, entity: Entity,
@@ -336,14 +341,13 @@ def _remnant_roll_cap(session: Session, entity: Entity,
 
 def _chemical_substance_unique(session: Session, entity: Entity,
                                values: Mapping[str, object]) -> None:
-    duplicate = session.scalar_int(
+    _unique(
+        session, entity,
         "SELECT COUNT(*) AS n FROM chemical_restrictions"
         " WHERE status = 'active' AND lower(substance) = lower(?)",
         (str(values["substance"]),),
+        "substance", "already has an active restriction", values["substance"],
     )
-    if duplicate:
-        _guard(entity, "substance",
-               "already has an active restriction", values["substance"])
 
 CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
     "bom_line_unique": _bom_line_unique,

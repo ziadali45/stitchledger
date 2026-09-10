@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from stitchledger import validate as v
-from stitchledger.command_types import Arg, Command, Context, num, opt, req
+from stitchledger.command_types import Arg, Command, Context, Handler, num, opt, req
+from stitchledger.commands_common import int_param
 from stitchledger.domain_amendments import propose_amendment
 from stitchledger.domain_certification import issue_certification
 from stitchledger.domain_energy import record_reading
@@ -71,6 +71,17 @@ def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     )
 
 
+def _entity_command(
+    entity: Entity, verb: str, handler: Handler, args: tuple[Arg, ...],
+    permission: str, help: str, *, mutation: bool = False,
+) -> Command:
+    """One generated entity row; only verb, args and permission differ."""
+    return Command(
+        (entity.name, verb), handler, args=args, permission=permission,
+        mutation=mutation, help=help,
+    )
+
+
 def _create(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         raw = {k: v for k, v in values.items() if v is not None}
@@ -88,10 +99,9 @@ def _create(entity: Entity) -> Command:
         args = (*args, opt("aql"))
     if entity.name == "barcode-assignment":
         args = (*args, req("upc_input"))
-    return Command( (entity.name, "create"), handler,
-        args=args,
-        permission=entity.create_permission, mutation=True,
-        help=f"create {entity.name} record",
+    return _entity_command(
+        entity, "create", handler, args, entity.create_permission,
+        f"create {entity.name} record", mutation=True,
     )
 
 
@@ -101,16 +111,16 @@ def _list(entity: Entity) -> Command:
             entity,
             status=str(values.get("status") or ""),
             search=str(values.get("search") or ""),
-            limit=v.parse_int(50 if values.get("limit") is None else values["limit"], "limit"),
-            offset=v.parse_int(0 if values.get("offset") is None else values["offset"], "offset"),
+            limit=int_param(values, "limit", 50),
+            offset=int_param(values, "offset", 0),
         )
 
     args = [opt("search"), num("limit", 50), num("offset", 0)]
     if entity.status_field:
         args.insert(0, Arg("status", default="", choices=entity.statuses))
-    return Command( (entity.name, "list"), handler,
-        args=tuple(args), permission=entity.read_permission,
-        help=f"list {entity.name} records",
+    return _entity_command(
+        entity, "list", handler, tuple(args), entity.read_permission,
+        f"list {entity.name} records",
     )
 
 
@@ -118,10 +128,9 @@ def _show(entity: Entity) -> Command:
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         return get_record(ctx.db(), entity, values["key"])
 
-    return Command( (entity.name, "show"), handler,
-        args=(Arg("key", required=True, help="id or code"),),
-        permission=entity.read_permission,
-        help=f"show one {entity.name} record",
+    return _entity_command(
+        entity, "show", handler, (Arg("key", required=True, help="id or code"),),
+        entity.read_permission, f"show one {entity.name} record",
     )
 
 
@@ -133,10 +142,10 @@ def _update(entity: Entity) -> Command:
         raw = {k: v for k, v in values.items() if k != "key" and v is not None}
         return update_record(ctx.db(), entity, values["key"], raw, actor=ctx.actor)
 
-    return Command( (entity.name, "update"), handler,
-        args=(req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
-        permission=entity.create_permission, mutation=True,
-        help=f"update {entity.name} record",
+    return _entity_command(
+        entity, "update", handler,
+        (req("key"), *(_field_arg(entity, name, for_update=True) for name in updatable)),
+        entity.create_permission, f"update {entity.name} record", mutation=True,
     )
 
 
@@ -152,8 +161,9 @@ def _transition(entity: Entity) -> Command:
             ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor
         )
 
-    return Command( (entity.name, "transition"), handler,
-        args=(
+    return _entity_command(
+        entity, "transition", handler,
+        (
             req("key"),
             Arg(
                 "to",
@@ -161,8 +171,8 @@ def _transition(entity: Entity) -> Command:
                 choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions),
             ),
         ),
-        permission=entity.create_permission, mutation=True,
-        help=f"move {entity.name} record to a new status",
+        entity.create_permission, f"move {entity.name} record to a new status",
+        mutation=True,
     )
 
 

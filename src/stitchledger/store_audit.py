@@ -34,6 +34,13 @@ def audit_value(value: object) -> str:
 # legacy segment is reported as such and never backfilled: minting
 # hashes at migration time would claim protection the rows never had.
 AUDIT_GENESIS_HASH = "0" * 64
+
+# The audit columns every reader selects, in chain order; list, verify
+# and backup-verify append only their own WHERE/ORDER tail.
+AUDIT_SELECT = (
+    "SELECT id, actor, action, entity, entity_id, detail, created_at,"
+    " prev_hash, entry_hash FROM audit_log"
+)
 _HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 
 

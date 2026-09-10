@@ -60,33 +60,20 @@ from stitchledger.store import Session, now_iso
 
 def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
     for arg in command.args:
-        help_text = arg.help or arg.name
+        # One declared row per kind: a switch, an integer, a choice
+        # list, or plain text; dest/help/default/required state once.
+        options: dict[str, object] = {"dest": arg.name, "help": arg.help or arg.name}
         if arg.kind == "bool":
-            parser.add_argument(
-                arg.flag, dest=arg.name, help=help_text, action="store_true", default=False
-            )
+            options.update(action="store_true", default=False)
         elif arg.kind == "int":
-            parser.add_argument(
-                arg.flag,
-                dest=arg.name,
-                help=help_text,
-                type=int,
-                default=arg.default,
-                required=arg.required,
-            )
+            options.update(type=int, default=arg.default, required=arg.required)
         elif arg.choices:
-            parser.add_argument(
-                arg.flag,
-                dest=arg.name,
-                help=help_text,
-                default=arg.default,
-                required=arg.required,
-                choices=list(arg.choices),
+            options.update(
+                default=arg.default, required=arg.required, choices=list(arg.choices)
             )
         else:
-            parser.add_argument(
-                arg.flag, dest=arg.name, help=help_text, default=arg.default, required=arg.required
-            )
+            options.update(default=arg.default, required=arg.required)
+        parser.add_argument(arg.flag, **options)  # type: ignore[arg-type]
     if command.needs_actor:
         parser.add_argument("--actor", required=True, help="acting user code")
     if command.mutation:
@@ -166,21 +153,27 @@ def _idempotent(
     return None
 
 
-def _complete_idempotent(ctx: Context, key: str, payload: Payload, code: int) -> None:
+def _idempotent_write(ctx: Context, sql: str, params: tuple[object, ...]) -> None:
+    """One reservation settle (complete or release) in its transaction."""
     session = ctx.db()
+    with session.transaction():
+        session.execute(sql, params)  # type: ignore[arg-type]
+
+
+def _complete_idempotent(ctx: Context, key: str, payload: Payload, code: int) -> None:
     stored = {name: value for name, value in payload.items() if name != "idempotent_replay"}
     stored["_exit_code"] = code
-    with session.transaction():
-        session.execute(
-            "UPDATE idempotency_keys SET outcome_json = ? WHERE key = ?",
-            (json.dumps(stored, default=str), key),
-        )
+    _idempotent_write(
+        ctx,
+        "UPDATE idempotency_keys SET outcome_json = ? WHERE key = ?",
+        (json.dumps(stored, default=str), key),
+    )
 
 
 def _release_idempotent(ctx: Context, key: str) -> None:
-    session = ctx.db()
-    with session.transaction():
-        session.execute("DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,))
+    _idempotent_write(
+        ctx, "DELETE FROM idempotency_keys WHERE key = ? AND outcome_json = ''", (key,)
+    )
 
 
 # Bounded: a process serves one command table in production and a
@@ -194,6 +187,13 @@ def _emit_refusal(settings: Settings, payload: Payload) -> None:
     """Render a refusal; a closed stderr pipe must not mask its code."""
     with contextlib.suppress(BrokenPipeError):
         emit(settings, payload, error=True)
+
+
+def _refusal_outcome(settings: Settings, payload: Payload, code: int) -> int:
+    """The refusal envelope once: render, record, answer the code."""
+    _emit_refusal(settings, payload)
+    record_command("refused")
+    return code
 
 
 def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
@@ -283,24 +283,22 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
         get_logger().info("command", command=command.name, outcome=code)
         return code
     except StitchError as exc:
-        _emit_refusal(settings, exc.payload())
-        record_command("refused")
-        return exc.exit_code
+        return _refusal_outcome(settings, exc.payload(), exc.exit_code)
     except sqlite3.Error as exc:
         # Locked/corrupt/missing-table databases are an unusable
         # environment, not a crash: stable code, envelope, exit 2.
-        _emit_refusal(settings, unusable("db_error", f"database error: {exc}").payload())
-        record_command("refused")
-        return 2
+        return _refusal_outcome(
+            settings, unusable("db_error", f"database error: {exc}").payload(), 2
+        )
     except BrokenPipeError:
         # A downstream reader closed the pipe (``| head``): the
         # answer was produced, so this is exit 0, and it must be
         # caught before OSError, its parent class.
         return 0
     except OSError as exc:
-        _emit_refusal(settings, unusable("io_error", f"file error: {exc}").payload())
-        record_command("refused")
-        return 2
+        return _refusal_outcome(
+            settings, unusable("io_error", f"file error: {exc}").payload(), 2
+        )
     finally:
         if ctx.session is not None:
             ctx.session.close()
