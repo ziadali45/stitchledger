@@ -6,7 +6,8 @@ import itertools
 import random
 from datetime import date, timedelta
 
-from tests.conftest import Cli, second_order, trim_stock
+import pytest
+from tests.conftest import Cli, assert_fields, second_order, trim_stock
 
 from stitchledger.domain_trim_plan import Demand, Source, optimise_plan
 
@@ -33,27 +34,32 @@ def _substitute(factory: Cli, surplus: int, cost: str = "0.10") -> None:
     )
 
 
+@pytest.fixture()
+def substituted_queue(factory: Cli) -> Cli:
+    """600 labels, two orders needing 1500, 1200 substitute labels."""
+    trim_stock(factory, 600)
+    second_order(factory)
+    _substitute(factory, 1200)
+    return factory
+
+
 def _optimise(factory: Cli, **terms: object) -> dict:
     result = factory.refused("fabric trim-queue", item_code="LBL-1", optimise=True, **terms)
     return result["optimisation"]
 
 
-def test_optimise_covers_shortage_with_substitution_exact_cents(factory: Cli) -> None:
-    trim_stock(factory, 600)
-    second_order(factory)
-    _substitute(factory, 1200)
+def test_optimise_covers_shortage_with_substitution_exact_cents(substituted_queue: Cli) -> None:
+    factory = substituted_queue
     plan = _optimise(
         factory, shortage_penalty_cents=50, substitution_premium_cents=3, as_of="2026-03-01"
     )
     # Own 600 free to the earliest order; 900 substituted at the
     # candidate's 10c BOM cost plus the stated 3c premium.
-    assert plan["total_shortfall"] == 0
-    assert plan["source_cost_cents"] == 900 * 13
-    assert plan["objective_cents"] == 11700
-    assert plan["baseline_shortfall"] == 900
-    assert plan["baseline_objective_cents"] == 900 * 50
-    assert plan["saving_cents"] == 45000 - 11700
-    assert plan["optimised_verdict"] == "covered"
+    assert_fields(
+        plan, total_shortfall=0, source_cost_cents=900 * 13, objective_cents=11700,
+        baseline_shortfall=900, baseline_objective_cents=900 * 50,
+        saving_cents=45000 - 11700, optimised_verdict="covered",
+    )
     rows = {row["purchase_order"]: row for row in plan["rows"]}
     assert [(s["source"], s["quantity"]) for s in rows["PO-1"]["sources"]] == [
         ("own_stock:piece", 600),
@@ -63,35 +69,30 @@ def test_optimise_covers_shortage_with_substitution_exact_cents(factory: Cli) ->
         ("substitution:LBL-2", 500)
     ]
     sources = {row["source"]: row for row in plan["sources"]}
-    assert sources["substitution:LBL-2"]["capacity"] == 1200
-    assert sources["substitution:LBL-2"]["used"] == 900
-    assert sources["substitution:LBL-2"]["unit_cost_cents"] == 13
+    assert_fields(
+        sources["substitution:LBL-2"], capacity=1200, used=900, unit_cost_cents=13
+    )
 
 
-def test_lead_time_bars_substitution_from_early_order(factory: Cli) -> None:
-    trim_stock(factory, 600)
-    second_order(factory)
-    _substitute(factory, 1200)
+def test_lead_time_bars_substitution_from_early_order(substituted_queue: Cli) -> None:
+    factory = substituted_queue
     # Lands 2026-04-10: too late for PO-1 (ships 04-01), in time for
     # PO-2 (04-15), so PO-1 stays short 400 despite the surplus.
     plan = _optimise(
         factory, shortage_penalty_cents=50, substitution_lead_days=40, as_of="2026-03-01"
     )
-    assert plan["total_shortfall"] == 400
-    assert plan["objective_cents"] == 500 * 10 + 400 * 50
+    assert_fields(plan, total_shortfall=400, objective_cents=500 * 10 + 400 * 50)
     rows = {row["purchase_order"]: row for row in plan["rows"]}
-    assert rows["PO-1"]["shortfall"] == 400
-    assert rows["PO-1"]["state"] == "partial"
+    assert_fields(rows["PO-1"], shortfall=400, state="partial")
     assert rows["PO-2"]["shortfall"] == 0
     sources = {row["source"]: row for row in plan["sources"]}
-    assert sources["substitution:LBL-2"]["available_date"] == "2026-04-10"
-    assert sources["substitution:LBL-2"]["used"] == 500
+    assert_fields(
+        sources["substitution:LBL-2"], available_date="2026-04-10", used=500
+    )
 
 
-def test_incoming_and_substitution_priced_against_each_other(factory: Cli) -> None:
-    trim_stock(factory, 600)
-    second_order(factory)
-    _substitute(factory, 1200)
+def test_incoming_and_substitution_priced_against_each_other(substituted_queue: Cli) -> None:
+    factory = substituted_queue
     # Incoming at the 10c BOM cost lands 04-10 (PO-2 only);
     # substitution at 10c + 5c premium is available now. The optimum
     # substitutes PO-1's gap and buys PO-2's, not the reverse.
@@ -103,29 +104,24 @@ def test_incoming_and_substitution_priced_against_each_other(factory: Cli) -> No
         incoming_lead_days=40,
         as_of="2026-03-01",
     )
-    assert plan["total_shortfall"] == 0
-    assert plan["source_cost_cents"] == 400 * 15 + 500 * 10
+    assert_fields(plan, total_shortfall=0, source_cost_cents=400 * 15 + 500 * 10)
     rows = {row["purchase_order"]: row for row in plan["rows"]}
     assert [
         (s["source"], s["quantity"], s["unit_cost_cents"]) for s in rows["PO-2"]["sources"]
     ] == [("incoming", 500, 10)]
     sources = {row["source"]: row for row in plan["sources"]}
-    assert sources["incoming"]["used"] == 500
-    assert sources["incoming"]["unused"] == 400
+    assert_fields(sources["incoming"], used=500, unused=400)
     assert sources["incoming"]["unit_cost_cents"] is None
 
 
-def test_shortage_kept_when_covering_costs_more_than_penalty(factory: Cli) -> None:
-    trim_stock(factory, 600)
-    second_order(factory)
-    _substitute(factory, 1200)
+def test_shortage_kept_when_covering_costs_more_than_penalty(substituted_queue: Cli) -> None:
+    factory = substituted_queue
     plan = _optimise(factory, shortage_penalty_cents=5, as_of="2026-03-01")
     # Substitution at 10c against a 5c penalty: staying short is the
     # optimum, exactly the baseline, and nothing is drawn.
     assert plan["total_shortfall"] == 900
     assert plan["objective_cents"] == plan["baseline_objective_cents"] == 4500
-    assert plan["saving_cents"] == 0
-    assert plan["source_cost_cents"] == 0
+    assert_fields(plan, saving_cents=0, source_cost_cents=0)
 
 
 def test_optimise_terms_refused_without_flag_or_penalty(factory: Cli) -> None:
@@ -144,15 +140,12 @@ def test_optimise_terms_refused_without_flag_or_penalty(factory: Cli) -> None:
         )
 
 
-def test_optimise_writes_nothing_and_absent_without_flag(factory: Cli) -> None:
-    trim_stock(factory, 600)
-    second_order(factory)
-    _substitute(factory, 1200)
+def test_optimise_writes_nothing_and_absent_without_flag(substituted_queue: Cli) -> None:
+    factory = substituted_queue
     _optimise(factory, shortage_penalty_cents=50, as_of="2026-03-01")
     after = factory.refused("fabric trim-queue", item_code="LBL-1")
     assert "optimisation" not in after
-    assert after["stock"] == 600
-    assert after["total_shortfall"] == 900
+    assert_fields(after, stock=600, total_shortfall=900)
     assert [(row["purchase_order"], row["allocated"]) for row in after["rows"]] == [
         ("PO-1", 600),
         ("PO-2", 0),

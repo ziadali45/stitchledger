@@ -12,7 +12,7 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, migration_digest, refused_call
+from tests.conftest import Cli, assert_fields, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, check_contiguous
 from stitchledger.store import Session, now_iso
@@ -22,6 +22,19 @@ from stitchledger.store_audit import AUDIT_GENESIS_HASH, audit_entry_hash
 # here first, exactly as the earlier pins in test_store guard v1-v14.
 V15_PIN = (6, "343a7a4a99d267e2393f44f9d90a9a0b33eb75ff40b03aef950f92a49da58225")
 V16_PIN = (2, "c34edd457e2fee2294f0f6341b912b5d41ee79932f42bc1eb2fb9d9ae623de82")
+
+
+@pytest.fixture()
+def northwind(cli: Cli) -> Cli:
+    """A fresh factory with buyer B-01 created (one chained audit row)."""
+    cli.buyer("B-01", name="Northwind")
+    return cli
+
+
+def assert_verification(verification: dict, *, valid: bool, **fields: object) -> None:
+    """Pin a verification block: validity by identity, rest by equality."""
+    assert verification["valid"] is valid
+    assert_fields(verification, **fields)
 
 
 def chained_session(tmp_path: Path) -> Session:
@@ -40,37 +53,27 @@ def test_migration_v15_frozen_and_latest() -> None:
 
 
 def test_canonical_hash_vector_and_field_boundaries() -> None:
-    digest = audit_entry_hash(
-        prev_hash=AUDIT_GENESIS_HASH,
-        actor="amina",
-        action="buyer.create",
-        entity="buyers",
-        entity_id=1,
-        detail="B-1",
-        created_at="2026-01-01T00:00:00Z",
-    )
+    fields = {
+        "prev_hash": AUDIT_GENESIS_HASH, "actor": "amina", "action": "buyer.create",
+        "entity": "buyers", "entity_id": 1,
+    }
+    digest = audit_entry_hash(**fields, detail="B-1", created_at="2026-01-01T00:00:00Z")
     assert digest == "2673b384653746f52fc65f00f2a8e06d13507c1be969c56652f9f9fec68b4dea"
     # Separator-bearing content cannot shift a field boundary: the
     # same characters split differently across fields hash apart.
     shifted = audit_entry_hash(
-        prev_hash=AUDIT_GENESIS_HASH,
-        actor="amina",
-        action="buyer.create",
-        entity="buyers",
-        entity_id=1,
-        detail='B-1", "2026-01-01T00:00:00Z',
-        created_at="",
+        **fields, detail='B-1", "2026-01-01T00:00:00Z', created_at=""
     )
     assert shifted != digest
 
 
-def test_chain_links_and_verify(cli: Cli) -> None:
-    cli.buyer("B-01", name="Northwind")
+def test_chain_links_and_verify(northwind: Cli) -> None:
+    cli = northwind
     listed = cli.ok("audit list", verify=True, limit=50)
     verification = listed["verification"]
-    assert verification["valid"] is True
-    assert verification["legacy_rows"] == 0
-    assert verification["chained_rows"] == listed["total"]
+    assert_verification(
+        verification, valid=True, legacy_rows=0, chained_rows=listed["total"]
+    )
     assert verification["broken_link"] is None
     rows = sorted(listed["rows"], key=lambda row: row["id"])
     assert rows[0]["prev_hash"] == AUDIT_GENESIS_HASH
@@ -113,9 +116,7 @@ def test_legacy_segment_anchors_to_genesis_and_append_only(tmp_path: Path) -> No
         assert rows[-1]["prev_hash"] == AUDIT_GENESIS_HASH
         assert rows[-1]["entry_hash"]
         verification = session.verify_audit_chain()
-        assert verification["valid"] is True
-        assert verification["legacy_rows"] == 2
-        assert verification["chained_rows"] == 1
+        assert_verification(verification, valid=True, legacy_rows=2, chained_rows=1)
         # Append-only at the database boundary.
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             session.execute("UPDATE audit_log SET detail = 'forged' WHERE id = 1")
@@ -124,8 +125,8 @@ def test_legacy_segment_anchors_to_genesis_and_append_only(tmp_path: Path) -> No
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
-def test_verify_reports_first_broken_link_on_tamper(cli: Cli) -> None:
-    cli.buyer("B-01", name="Northwind")
+def test_verify_reports_first_broken_link_on_tamper(northwind: Cli) -> None:
+    cli = northwind
     cli.buyer("B-02", name="Southwind")
     rows = cli.ok("audit list", limit=50)["rows"]
     target = sorted(rows, key=lambda row: row["id"])[1]
@@ -137,8 +138,9 @@ def test_verify_reports_first_broken_link_on_tamper(cli: Cli) -> None:
     listed = cli.negative("audit list", verify=True, limit=50)
     verification = listed["verification"]
     assert verification["valid"] is False
-    assert verification["broken_link"]["id"] == target["id"]
-    assert verification["broken_link"]["reason"] == "entry_hash_mismatch"
+    assert_fields(
+        verification["broken_link"], id=target["id"], reason="entry_hash_mismatch"
+    )
     assert verification["chained_rows"] == 1
 
 
@@ -180,9 +182,7 @@ def test_rolled_back_write_leaves_no_orphan_link(tmp_path: Path) -> None:
             session.audit("", "note.add", "notes", 0, "rolled back")
             raise RuntimeError("crash mid-write")
         session.audit("", "note.add", "notes", 0, "next")
-        verification = session.verify_audit_chain()
-        assert verification["valid"] is True
-        assert verification["chained_rows"] == 2
+        assert_verification(session.verify_audit_chain(), valid=True, chained_rows=2)
 
 
 def test_concurrent_audits_chain_serially(tmp_path: Path) -> None:
@@ -208,13 +208,11 @@ def test_concurrent_audits_chain_serially(tmp_path: Path) -> None:
         thread.join(timeout=30)
     assert failures == []
     with Session.connect(path) as session:
-        verification = session.verify_audit_chain()
-        assert verification["valid"] is True
-        assert verification["chained_rows"] == 2
+        assert_verification(session.verify_audit_chain(), valid=True, chained_rows=2)
 
 
-def test_audit_list_filters_offset_and_bounds(cli: Cli) -> None:
-    cli.buyer("B-01", name="Northwind")
+def test_audit_list_filters_offset_and_bounds(northwind: Cli) -> None:
+    cli = northwind
     cli.buyer("B-02", name="Southwind")
     creates = cli.ok("audit list", action="buyer.create", limit=50)
     assert creates["total"] == 2
@@ -233,9 +231,7 @@ def test_audit_list_filters_offset_and_bounds(cli: Cli) -> None:
     assert cli.ok("audit list", action="buyer.create", entity_id=1, until=before)["total"] == 0
     page = cli.ok("audit list", limit=1, offset=1)
     full = cli.ok("audit list", limit=50)
-    assert page["total"] == full["total"]
-    assert page["offset"] == 1
-    assert page["rows"] == full["rows"][1:2]
+    assert_fields(page, total=full["total"], offset=1, rows=full["rows"][1:2])
     bad_day = cli.refused("audit list", since="2026-13-01", expect=2)
     assert bad_day["error"] == "bad_date"
     reversed_range = cli.refused("audit list", since="2026-02-01", until="2026-01-01", expect=2)
@@ -244,8 +240,10 @@ def test_audit_list_filters_offset_and_bounds(cli: Cli) -> None:
     assert cli.refused("audit list", offset=-1, expect=2)["error"] == "out_of_range"
 
 
-def test_audit_export_same_filters_hash_columns_and_mode(cli: Cli, tmp_path: Path) -> None:
-    cli.buyer("B-01", name="Northwind")
+def test_audit_export_same_filters_hash_columns_and_mode(
+    northwind: Cli, tmp_path: Path
+) -> None:
+    cli = northwind
     cli.buyer("B-02", name="Southwind")
     target = tmp_path / "audit.csv"
     result = cli.ok(
@@ -258,10 +256,7 @@ def test_audit_export_same_filters_hash_columns_and_mode(cli: Cli, tmp_path: Pat
         until="2999-12-31",
     )
     assert result["columns"][-2:] == ["prev_hash", "entry_hash"]
-    assert result["rows"] == 1
-    assert result["total"] == 1
-    assert result["action"] == "buyer.create"
-    assert result["entity_id"] == 1
+    assert_fields(result, rows=1, total=1, action="buyer.create", entity_id=1)
     rows = list(csv.DictReader(io.StringIO(target.read_text(encoding="utf-8"))))
     assert [row["detail"] for row in rows] == ["B-01"]
     listed = cli.ok("audit list", action="buyer.create", entity_id=1)["rows"][0]
