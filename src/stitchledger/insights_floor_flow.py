@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from stitchledger import report_types as rt
 from stitchledger.report_types import Report, reports
+from stitchledger.sql_fragments import declared_sql
 
 FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "cut-plan-plies-by-status | Cut plans, plies and marker length by plan status | "
@@ -103,15 +104,14 @@ FLOOR_FLOW_REPORTS: tuple[Report, ...] = reports(
     "SUM(c.quantity) AS pieces, dec_round(dec_sum(c.gross_weight_kg), 2) "
     "AS gross_kg " + rt.CARTON_ORDER_FROM +
     "WHERE c.status = 'held' GROUP BY po.code, c.colour ORDER BY po.code, c.colour",
-    "packing-pieces-remaining-by-order | Unpacked pieces remaining on open orders | "
+    declared_sql("packing-pieces-remaining-by-order | Unpacked pieces remaining on open orders | "
     "SELECT po.code AS po, po.quantity AS ordered_pieces, "
     "COALESCE(SUM(c.quantity), 0) AS packed_pieces, "
     "po.quantity - COALESCE(SUM(c.quantity), 0) AS remaining_pieces, "
     "COUNT(c.id) AS cartons FROM purchase_orders po "
-    "LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'held' "
-    "WHERE po.status IN ('confirmed', 'in_production') "
+    "LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'held' ", rt.CONFIRMED_ORDER_WHERE,
     "GROUP BY po.code, po.quantity HAVING remaining_pieces > 0 "
-    "ORDER BY remaining_pieces DESC, po",
+    "ORDER BY remaining_pieces DESC, po"),
     "cartons-labelled-unshipped-by-order | Labelled cartons awaiting shipment by order | "
     "SELECT po.code AS po, COUNT(*) AS cartons, SUM(c.quantity) AS pieces, "
     "dec_round(dec_sum(c.gross_weight_kg), 2) AS gross_kg, po.ship_date, "

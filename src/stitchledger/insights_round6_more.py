@@ -81,8 +81,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code ORDER BY assignments DESC, s.code",
     declared_sql(
         "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "
-    "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, "
-    "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
+    "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, ", rt.WASH_GARMENT_KG_SUM,
     "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
     "AS kg_per_piece FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
     "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC"),
@@ -99,8 +98,7 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "AS open_jobs FROM maintenance_jobs GROUP BY kind ORDER BY downtime_minutes DESC",
     "meter-consumption-cost-by-kind | Metered consumption and cost by utility kind | SELECT "
     "um.kind, um.unit, COUNT(*) AS readings, "
-    "dec_round(dec_sum(mr.consumption), 1) AS consumption, "
-    "SUM(mr.cost_cents) AS cost_cents FROM meter_readings mr "
+    "dec_round(dec_sum(mr.consumption), 1) AS consumption, " + rt.METER_COST_READING_FROM +
     "JOIN utility_meters um ON um.id = mr.meter_id WHERE mr.status = 'recorded' "
     "GROUP BY um.kind, um.unit ORDER BY cost_cents DESC",
     "grade-rule-measurement-coverage | Grade rule measurements and sizes by style | SELECT "
@@ -137,13 +135,13 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN status = 'short' THEN quantity ELSE 0 END) AS short_pieces, "
     "SUM(CASE WHEN status = 'rework' THEN quantity ELSE 0 END) AS rework_pieces "
     "FROM bundles GROUP BY size ORDER BY pieces DESC, size",
-    "production-operator-hour-productivity | Produced pieces per operator-hour by line | SELECT "
+    declared_sql("production-operator-hour-productivity | Produced "
+    "pieces per operator-hour by line | SELECT "
     "sl.code AS line, COUNT(*) AS entries, SUM(pe.produced) AS produced, "
     "SUM(pe.defects) AS defects, SUM(pe.operators_present) AS operator_hours, "
     "dec_round(dec_div(SUM(pe.produced), NULLIF(SUM(pe.operators_present), 0)), 2) "
-    "AS pieces_per_operator_hour FROM production_entries pe "
-    "JOIN sewing_lines sl ON sl.id = pe.line_id "
-    "GROUP BY sl.code ORDER BY pieces_per_operator_hour COLLATE DEC DESC",
+    "AS pieces_per_operator_hour FROM production_entries pe ", rt.SEWING_LINE_JOIN,
+    "GROUP BY sl.code ORDER BY pieces_per_operator_hour COLLATE DEC DESC"),
     "certificate-issuer-coverage | Certificates by issuer with next expiry | SELECT "
     "issuer, COUNT(*) AS certificates, COUNT(DISTINCT kind) AS kinds, "
     "MIN(expiry_date) AS next_expiry, " + rt.CERT_EXPIRED_SUM +

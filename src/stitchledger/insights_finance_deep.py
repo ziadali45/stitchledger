@@ -13,8 +13,8 @@ from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Re
 
 FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "order-value-by-status-month | Order value by status and order month | SELECT b.currency, "
-    "strftime('%Y-%m', po.order_date) AS month, po.status, COUNT(*) AS orders, "
-    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "strftime('%Y-%m', po.order_date) AS month, "
+    "po.status, COUNT(*) AS orders, " + rt.ORDER_PIECES_VALUE_SUM +
     "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, month, "
     "po.status ORDER BY month DESC, value_cents DESC",
     "buyer-price-band | Unit price spread by buyer | SELECT "
@@ -41,8 +41,7 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN waiver_reason != '' THEN 1 ELSE 0 END) AS waived "
     "FROM penalty_accruals GROUP BY status ORDER BY amount_cents DESC, status",
     "buyer-overdue-invoices | Overdue invoice count and value by buyer | SELECT "
-    "b.code AS buyer, COUNT(i.id) AS overdue_invoices, "
-    "SUM(i.amount_cents - i.paid_cents) AS outstanding_cents, "
+    "b.code AS buyer, COUNT(i.id) AS overdue_invoices, " + rt.INVOICE_OUTSTANDING_SUM_COMMA +
     "MAX(CAST(julianday(:as_of) - julianday(i.due_date) AS INTEGER)) AS worst_days_overdue "
     + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') AND i.due_date < :as_of "
     "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
@@ -69,9 +68,8 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "kind, status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
     + rt.MAINTENANCE_COST_SUM + "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
     "energy-cost-by-month | Utility cost by month and kind | SELECT "
-    "strftime('%Y-%m', mr.reading_date) AS month, um.kind, COUNT(mr.id) AS readings, "
-    "SUM(mr.cost_cents) AS cost_cents FROM meter_readings mr "
-    "JOIN utility_meters um ON um.id = mr.meter_id "
+    "strftime('%Y-%m', mr.reading_date) AS month, um.kind, COUNT(mr.id) AS readings, " +
+    rt.METER_COST_READING_FROM + "JOIN utility_meters um ON um.id = mr.meter_id "
     "GROUP BY month, um.kind ORDER BY month DESC, cost_cents DESC",
     "trim-inventory-value-by-unit | Trim stock value by unit of measure | SELECT "
     "unit, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +

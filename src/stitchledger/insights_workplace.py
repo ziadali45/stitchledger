@@ -48,13 +48,13 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         )
         + "FROM sewing_lines sl LEFT JOIN line_operators lo ON lo.line_id = sl.id "
         "GROUP BY sl.id ORDER BY gap DESC, sl.code",
-        "crew-production-presence | Produced pieces per operator present by line | SELECT "
+        declared_sql("crew-production-presence | Produced pieces per "
+        "operator present by line | SELECT "
         "sl.code AS line, COUNT(pe.id) AS entries, SUM(pe.produced) AS produced, "
         "SUM(pe.defects) AS defects, SUM(pe.operators_present) AS present_total, "
         "dec_round(dec_div(SUM(pe.produced), SUM(pe.operators_present)), 2) "
-        "AS pieces_per_present FROM production_entries pe "
-        "JOIN sewing_lines sl ON sl.id = pe.line_id "
-        "GROUP BY sl.id ORDER BY produced DESC, sl.code",
+        "AS pieces_per_present FROM production_entries pe ", rt.SEWING_LINE_JOIN,
+        "GROUP BY sl.id ORDER BY produced DESC, sl.code"),
         "crew-cert-level-horizon | Active certifications by level and expiry horizon | SELECT "
         "level, COUNT(*) AS active, "
         "SUM(CASE WHEN expiry_date >= :as_of "
@@ -71,8 +71,8 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "AND due_date < :as_of THEN 1 ELSE 0 END) AS overdue, "
         "SUM(CASE WHEN severity = 'critical' THEN 1 ELSE 0 END) AS critical "
         "FROM audit_findings GROUP BY category ORDER BY overdue DESC, category",
-        "safe-capa-owner-load | Corrective action load and overdue count by owner | SELECT "
-        "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS owner, "
+        "safe-capa-owner-load | Corrective action load and "
+        "overdue count by owner | SELECT " + rt.OWNER_OR_UNASSIGNED +
         "SUM(CASE WHEN status IN ('open','in_progress','overdue') THEN 1 ELSE 0 END) "
         "AS open_actions, "
         "SUM(CASE WHEN status IN ('open','in_progress','overdue') "
@@ -97,9 +97,8 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "AS open_jobs, "
         "SUM(CASE WHEN mj.status IN ('scheduled','in_progress') "
         "AND mj.scheduled_date < :as_of THEN 1 ELSE 0 END) AS overdue_jobs, "
-        "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes "
-        "FROM machines m LEFT JOIN maintenance_jobs mj ON mj.machine_id = m.id "
-        "GROUP BY m.kind ORDER BY overdue_jobs DESC, m.kind",
+        "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes " +
+        rt.MACHINE_MAINTENANCE_LEFT_FROM + "GROUP BY m.kind ORDER BY overdue_jobs DESC, m.kind",
         "safe-finding-severity-closure | Finding closure share by severity | SELECT "
         "severity, COUNT(*) AS findings, "
         "SUM(CASE WHEN status IN ('verified','closed') THEN 1 ELSE 0 END) AS closed, "
@@ -118,17 +117,16 @@ WORKPLACE_REPORTS: tuple[Report, ...] = ( reports(
         "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind",
         "reso-meter-month-cost | Meter consumption and cost by month and kind | SELECT "
         "substr(mr.reading_date, 1, 7) AS month, um.kind, COUNT(mr.id) AS readings, "
-        "dec_round(dec_sum(mr.consumption), 2) AS consumption, "
-        "SUM(mr.cost_cents) AS cost_cents FROM meter_readings mr "
+        "dec_round(dec_sum(mr.consumption), 2) AS consumption, " + rt.METER_COST_READING_FROM +
         "JOIN utility_meters um ON um.id = mr.meter_id "
         "GROUP BY month, um.kind ORDER BY month, um.kind",
-        "reso-wash-process-load | Wash batches, weight and shrinkage by process | SELECT "
-        "wr.process, COUNT(wb.id) AS batches, SUM(wb.quantity) AS quantity, "
-        "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
-        "dec_round(dec_div(SUM(wb.shrinkage_bp), COUNT(wb.id)), 0) "
+        declared_sql("reso-wash-process-load | Wash batches, weight and "
+        "shrinkage by process | SELECT "
+        "wr.process, COUNT(wb.id) AS batches, SUM(wb.quantity) AS quantity, ",
+        rt.WASH_GARMENT_KG_SUM, "dec_round(dec_div(SUM(wb.shrinkage_bp), COUNT(wb.id)), 0) "
         "AS mean_shrinkage_bp FROM wash_batches wb "
         "JOIN wash_recipes wr ON wr.id = wb.recipe_id "
-        "GROUP BY wr.process ORDER BY batches DESC, wr.process",
+        "GROUP BY wr.process ORDER BY batches DESC, wr.process"),
         "reso-maintenance-kind-cost | Completed maintenance downtime and cost by kind | "
         "SELECT m.kind, SUM(CASE WHEN mj.status = 'done' THEN 1 ELSE 0 END) AS done_jobs, "
         "COALESCE(SUM(CASE WHEN mj.status = 'done' THEN mj.downtime_minutes END), 0) "

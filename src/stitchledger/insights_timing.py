@@ -88,9 +88,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "dec_round(dec_sum(mr.consumption), 2) AS consumption, SUM(mr.cost_cents) AS cost_cents "
     + rt.METER_READING_LEFT_FROM + "GROUP BY um.code, um.kind ORDER BY cost_cents DESC, meter",
     "wash-batch-weight-by-recipe | Wash batches and garment weight by recipe | SELECT "
-    "wr.code AS recipe, COUNT(wb.id) AS batches, SUM(wb.quantity) AS pieces, "
-    "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
-    "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp "
+    "wr.code AS recipe, COUNT(wb.id) AS batches, SUM(wb.quantity) AS pieces, " +
+    rt.WASH_GARMENT_KG_SUM + "dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp "
     "FROM wash_recipes wr LEFT JOIN wash_batches wb ON wb.recipe_id = wr.id "
     "GROUP BY wr.code ORDER BY batches DESC, recipe",
     "label-serial-span-by-kind-status | Label batches and serial span by kind and status | SELECT "
@@ -130,8 +129,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "WHERE fc.status != 'verified' GROUP BY s.round_no, fc.area "
     "ORDER BY comments DESC, s.round_no",
     "orders-by-ship-week | Orders and pieces by ship week | SELECT b.currency, "
-    "strftime('%Y-W%W', po.ship_date) AS ship_week, COUNT(*) AS orders, "
-    "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) AS value_cents "
+    "strftime('%Y-W%W', po.ship_date) AS "
+    "ship_week, COUNT(*) AS orders, " + rt.ORDER_PIECES_VALUE_SUM +
     "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id WHERE po.status NOT IN ('closed', "
     "'cancelled') "
     "GROUP BY b.currency, ship_week ORDER BY ship_week",

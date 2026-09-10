@@ -72,6 +72,31 @@ def _bound_value(value: object) -> Value:
     fail("bad_board_row", f"board parameter {value!r} cannot bind exactly")
 
 
+def _board_env(
+    helpers: dict[str, object],
+    extra: dict[str, object] | None,
+    entries: list[Payload],
+    intermediates: list[Payload],
+    **named: object,
+) -> dict[str, object]:
+    """Expression environment verdict and count rules share."""
+    return {
+        **helpers,
+        **(extra or {}),
+        **_entry_helpers(entries),
+        "intermediates": intermediates,
+        **named,
+    }
+
+
+def _verdict_and_counts(
+    verdict: str, counts: str, board_env: dict[str, object]
+) -> tuple[str, dict[str, object]]:
+    """Evaluate the verdict rule and every count rule over entries."""
+    return _verdict_text(model_expr(verdict, board_env)), {
+        name: model_expr(expr, board_env) for name, expr in model_assignments(counts)
+    }
+
 
 def declared_board(session: Session, as_of: date,
     sql: str,
@@ -129,13 +154,8 @@ def declared_board(session: Session, as_of: date,
             ),
         )
         entries, intermediates = shape([row for row, _, _ in paired])
-    board_env: dict[str, object] = { **_helpers(as_of), **(extra or {}),
-        **_entry_helpers(entries),
-        "intermediates": intermediates,
-        "as_of": as_of,
-    }
-    verdict_value = _verdict_text(model_expr(verdict, board_env))
-    count_values = {name: model_expr(expr, board_env) for name, expr in model_assignments(counts)}
+    board_env = _board_env(_helpers(as_of), extra, entries, intermediates, as_of=as_of)
+    verdict_value, count_values = _verdict_and_counts(verdict, counts, board_env)
     shown = (
         [
             entry
@@ -178,14 +198,8 @@ def declared_rows(session: Session, sql: str,
     entries, intermediates = _shape_entries(
         rows, model_assignments(fields), _row_helpers(), extra, _column_totals(rows)
     )
-    board_env: dict[str, object] = { **_row_helpers(), **(extra or {}),
-        **_entry_helpers(entries),
-        "intermediates": intermediates,
-    }
-    verdict_value = _verdict_text(model_expr(verdict, board_env))
-    count_values = {
-        name: model_expr(expr, board_env) for name, expr in model_assignments(counts)
-    }
+    board_env = _board_env(_row_helpers(), extra, entries, intermediates)
+    verdict_value, count_values = _verdict_and_counts(verdict, counts, board_env)
     page, cap_values = _cap_rows(entries, limit)
     return verdict_value, {"rows": page, **count_values, **cap_values}
 

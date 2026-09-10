@@ -12,8 +12,8 @@ from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Re
 VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "buyer-order-velocity-by-month | Orders and value by buyer and order month | SELECT "
     "b.code AS buyer, substr(po.order_date, 1, 7) AS order_month, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + rt.BUYER_ORDER_FROM +
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, " +
+    rt.ORDER_VALUE_SUM + rt.BUYER_ORDER_FROM +
     "GROUP BY b.code, order_month ORDER BY order_month DESC, value_cents DESC",
     "line-defect-velocity-by-week | Defects by line and production week | SELECT "
     "sl.code AS line, strftime('%Y-W%W', pe.entry_date) AS week, "
@@ -65,8 +65,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     + rt.METER_COST_SUM + rt.METER_READING_FROM +
     "GROUP BY um.kind, reading_month ORDER BY reading_month DESC, cost_cents DESC",
     "buyer-value-share | Buyer share of open order value | SELECT " + rt.BUYER_ORDER_COUNT +
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents, "
-    "SUM(po.quantity) AS pieces " + rt.BUYER_ORDER_FROM +
+    rt.ORDER_VALUE_SUM_COMMA + "SUM(po.quantity) AS pieces " + rt.BUYER_ORDER_FROM +
     "WHERE po.status NOT IN ('closed', 'cancelled') "
     "GROUP BY b.code ORDER BY value_cents DESC, buyer",
     "defect-code-concentration | Defects concentrated by defect code | SELECT "
@@ -87,8 +86,8 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.currency, i.status ORDER BY billed_cents DESC, i.status",
     "style-order-concentration | Orders concentrated by style | SELECT b.currency, "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "
-    "SUM(po.quantity) AS pieces, "
-    "SUM(po.quantity * po.unit_price_cents) AS value_cents " + STYLE_ORDER_FROM +
+    "SUM(po.quantity) AS pieces, " +
+    rt.ORDER_VALUE_SUM + STYLE_ORDER_FROM +
     "JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, s.code, s.category ORDER BY "
     "value_cents DESC, style",
     "roll-supplier-concentration | Fabric stock concentrated by supplier | SELECT "
