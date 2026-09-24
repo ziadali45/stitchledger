@@ -118,16 +118,13 @@ def size_curve_allocation(values: Values) -> CalcResult:
 
 _SERVICE_ROWS_1 = model_rows("planning",
     "newsvendor-quantity|demand_mean demand_std margin_cents:i markdown_loss_cents:i|"
-    "mean:positive:demand_mean,std:positive:demand_std,"
-    "margin:positive_int+dec:margin_cents,loss:positive_int+dec:markdown_loss_cents|"
-    "fractile=margin / (margin + loss);z_score=normal_quantile(fractile);"
-    "quantity=mean + z_score * std;"
-    "!2:out_of_range:critical fractile implies a negative order quantity::quantity < 0|"
-    "='order_above_mean' if z_score > 0 else 'order_below_mean'|"
-    "critical_fractile=v.quantize(fractile, '0.0001');"
-    "service_level_pct=pct(margin, margin + loss);z_score=v.quantize(z_score, '0.0001');"
-    "buffer_pieces=v.quantize(z_score * std);order_quantity=v.quantize(quantity)|"
-    "Order quantity for a one-shot style under uncertain demand.",
+    "mean:positive,std:positive,margin:positive_int+dec,loss:positive_int+dec|"
+    "fractile=margin / (margin + loss);z_score=normal_quantile(fractile);quantity=mean "
+    "+ z_score * std;!2:out_of_range:critical fractile implies a negative order "
+    "quantity::quantity < 0|='order_above_mean' if z_score > 0 else 'order_below_mean'|"
+    "critical_fractile~0.0001=fractile;service_level_pct=pct(margin, margin + loss);"
+    "z_score~0.0001;buffer_pieces~=z_score * std;order_quantity~=quantity|Order "
+    "quantity for a one-shot style under uncertain demand.",
 )
 
 SERVICE_MODEL_CALCS = calcs_from(__name__) + _SERVICE_ROWS_1
