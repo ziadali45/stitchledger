@@ -13,7 +13,7 @@ import sqlite3
 import stat
 from pathlib import Path
 
-from tests.conftest import Cli
+from tests.conftest import Cli, assert_fields, outcome_run
 
 from stitchledger.migrations import LATEST_VERSION
 
@@ -27,11 +27,14 @@ def make_backup(factory: Cli, tmp_path: Path, name: str = "backup.db") -> Path:
 def live_counts(factory: Cli) -> dict[str, int]:
     """Counts verify must not move, read straight from the file."""
     with sqlite3.connect(factory.db_path) as conn:
-        return {
-            "audit_log": int(conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]),
-            "buyers": int(conn.execute("SELECT COUNT(*) FROM buyers").fetchone()[0]),
-            "actors": int(conn.execute("SELECT COUNT(*) FROM actors").fetchone()[0]),
-        }
+        return {table: int(conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])  # noqa: S608
+                for table in ("audit_log", "buyers", "actors")}
+
+
+def verify(factory: Cli, path: Path, *, outcome: str = "ok", **fields: object) -> dict:
+    """Verify one backup file, in the stated outcome; writes nothing."""
+    return outcome_run(factory, outcome)("backup restore", path=str(path),
+                                         verify=True, **fields)
 
 
 def test_verify_clean_backup_answers_exit_zero_and_writes_nothing(
@@ -40,14 +43,12 @@ def test_verify_clean_backup_answers_exit_zero_and_writes_nothing(
     backup = make_backup(factory, tmp_path)
     before = live_counts(factory)
     digest = hashlib.sha256(backup.read_bytes()).hexdigest()
-    result = factory.ok("backup restore", path=str(backup), verify=True)
+    result = verify(factory, backup)
     assert result["valid"] is True
     assert result["sound"] is True
     assert result["diverged"] is False
-    assert result["integrity_check"] == "ok"
-    assert result["foreign_key_violations"] == 0
-    assert result["schema_version"] == LATEST_VERSION
-    assert result["latest_schema_version"] == LATEST_VERSION
+    assert_fields(result, integrity_check="ok", foreign_key_violations=0,
+                  schema_version=LATEST_VERSION, latest_schema_version=LATEST_VERSION)
     assert result["schema_current"] is True
     assert result["audit_chain"]["valid"] is True
     assert result["audit_chain"]["broken_link"] is None
@@ -55,11 +56,8 @@ def test_verify_clean_backup_answers_exit_zero_and_writes_nothing(
     assert result["live_row_counts"]["buyers"] == 1
     assert result["total_rows"] == sum(result["row_counts"].values())
     diff = result["diff"]
-    assert diff["tables_only_in_backup"] == []
-    assert diff["tables_only_in_live"] == []
-    assert diff["row_count_deltas"] == {}
-    assert diff["differing_tables"] == []
-    assert diff["differing_kinds"] == []
+    assert_fields(diff, tables_only_in_backup=[], tables_only_in_live=[], row_count_deltas={},
+                  differing_tables=[], differing_kinds=[])
     # The one expected gap: backup create audited into live after
     # the file was written. Reported as volatile, never divergence.
     assert diff["volatile_deltas"]["audit_log"]["delta"] == 1
@@ -77,7 +75,7 @@ def test_verify_diverged_backup_answers_exit_one_with_named_delta(
     backup = make_backup(factory, tmp_path)
     factory.buyer("B-AFTER", name="After Backup", country="FR")
     before = live_counts(factory)
-    result = factory.negative("backup restore", path=str(backup), verify=True)
+    result = verify(factory, backup, outcome="negative")
     assert result["valid"] is False
     assert result["sound"] is True
     assert result["diverged"] is True
@@ -99,22 +97,16 @@ def test_verify_refuses_corrupt_truncated_and_foreign_files(
     before = live_counts(factory)
     garbage = tmp_path / "garbage.db"
     garbage.write_bytes(b"not a database at all" * 64)
-    refused = factory.refused("backup restore", path=str(garbage), verify=True, expect=1)
-    assert refused["error"] == "backup_corrupt"
+    verify(factory, garbage, outcome="refused", expect=1, error="backup_corrupt")
     truncated = tmp_path / "truncated.db"
     truncated.write_bytes(backup.read_bytes()[:512])
-    refused = factory.refused("backup restore", path=str(truncated), verify=True, expect=1)
-    assert refused["error"] == "backup_corrupt"
+    verify(factory, truncated, outcome="refused", expect=1, error="backup_corrupt")
     foreign = tmp_path / "foreign.db"
     with sqlite3.connect(foreign) as conn:
         conn.execute("CREATE TABLE notes (id INTEGER, body TEXT)")
         conn.commit()
-    refused = factory.refused("backup restore", path=str(foreign), verify=True, expect=1)
-    assert refused["error"] == "backup_shape"
-    missing = factory.refused(
-        "backup restore", path=str(tmp_path / "no.db"), verify=True, expect=2
-    )
-    assert missing["error"] == "backup_missing"
+    verify(factory, foreign, outcome="refused", expect=1, error="backup_shape")
+    verify(factory, tmp_path / "no.db", outcome="refused", expect=2, error="backup_missing")
     assert live_counts(factory) == before
     assert factory.ok("health")["status"] == "ok"
 
@@ -133,7 +125,7 @@ def test_verify_reports_broken_audit_chain_as_unsound(
             " WHERE id = (SELECT MIN(id) FROM audit_log)"
         )
         conn.commit()
-    result = factory.negative("backup restore", path=str(backup), verify=True)
+    result = verify(factory, backup, outcome="negative")
     assert result["valid"] is False
     assert result["sound"] is False
     assert result["diverged"] is False
@@ -144,7 +136,5 @@ def test_verify_reports_broken_audit_chain_as_unsound(
 def test_verify_keeps_the_restore_leaf_admin_gate(factory: Cli, tmp_path: Path) -> None:
     backup = make_backup(factory, tmp_path)
     factory.create("actor", "vera", name="Vera", role="viewer")
-    refused = factory.refused(
-        "backup restore", path=str(backup), verify=True, actor="vera", expect=1
-    )
-    assert refused["error"] == "permission_denied"
+    verify(factory, backup, outcome="refused", actor="vera", expect=1,
+           error="permission_denied")

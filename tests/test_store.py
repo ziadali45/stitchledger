@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sqlite3
 import stat
 import threading
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -41,12 +43,22 @@ def insert_buyer(
     session: Session, code: str, name: str = "X", actor: str = "a", **extra: str
 ) -> int:
     """One audited buyer insert; the store tests state only what varies."""
-    return session.insert(
-        "buyers",
-        {"code": code, "name": name, "created_at": now_iso(), **extra},
-        actor=actor,
-        action="buyer.create",
-    )
+    return session.insert("buyers", {"code": code, "name": name, "created_at": now_iso(), **extra},
+                          actor=actor, action="buyer.create")
+
+
+@contextlib.contextmanager
+def migrated_session(path: Path) -> Iterator[Session]:
+    """A created, migrated session on ``path``, closed on exit."""
+    with Session.connect(path, create=True) as session:
+        session.migrate()
+        yield session
+
+
+def update_buyer(session: Session, row_id: int, status: str, expect_status: str) -> None:
+    """One audited buyer status transition guarded on the prior status."""
+    session.update("buyers", row_id, {"status": status}, actor="a",
+                   action="buyer.transition", expect={"status": expect_status})
 
 
 def test_migration_frozen_and_contiguous() -> None:
@@ -117,8 +129,7 @@ def test_init_migrate_and_bootstrap_roll_back_together(tmp_path: Path) -> None:
 
 
 def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
-    with Session.connect(tmp_path / "f.db", create=True) as session:
-        session.migrate()
+    with migrated_session(tmp_path / "f.db") as session:
         with pytest.raises(RuntimeError), session.transaction():
             insert_buyer(session, "B-1", "X")
             raise RuntimeError("crash mid-write")
@@ -134,8 +145,7 @@ def test_transaction_rollback_and_savepoint(tmp_path: Path) -> None:
 
 
 def test_commit_failure_rolls_back_and_restores_depth(tmp_path: Path) -> None:
-    with Session.connect(tmp_path / "f.db", create=True) as session:
-        session.migrate()
+    with migrated_session(tmp_path / "f.db") as session:
         session.execute("CREATE TABLE probe_parent (id INTEGER PRIMARY KEY)")
         session.execute(
             "CREATE TABLE probe_child (parent_id INTEGER REFERENCES probe_parent(id)"
@@ -157,39 +167,17 @@ def test_commit_failure_rolls_back_and_restores_depth(tmp_path: Path) -> None:
 
 
 def test_update_expect_guard_and_identifiers(tmp_path: Path) -> None:
-    with Session.connect(tmp_path / "f.db", create=True) as session:
-        session.migrate()
+    with migrated_session(tmp_path / "f.db") as session:
         row_id = insert_buyer(session, "B-1", "X", status="active")
-        session.update(
-            "buyers",
-            row_id,
-            {"status": "on_hold"},
-            actor="a",
-            action="buyer.transition",
-            expect={"status": "active"},
-        )
-        error = refused_call(
-            session.update,
-            "buyers",
-            row_id,
-            {"status": "closed"},
-            actor="a",
-            action="buyer.transition",
-            expect={"status": "active"},
-        )
+        update_buyer(session, row_id, "on_hold", "active")
+        error = refused_call(update_buyer, session, row_id, "closed", "active")
         assert error.code == "stale_record"
         buyer = session.fetchone("SELECT status FROM buyers WHERE id = ?", (row_id,))
         assert buyer == {"status": "on_hold"}
         refused_call(session.update, "buyers", row_id, {}, actor="a", action="x")
         refused_call(check_table, "buyers; DROP TABLE buyers")
         refused_call(check_column, "name = 'x'")
-        error = refused_call(
-            session.insert,
-            "buyers",
-            {"code": "B-1", "name": "Dupe", "created_at": now_iso()},
-            actor="a",
-            action="buyer.create",
-        )
+        error = refused_call(insert_buyer, session, "B-1", "Dupe")
         assert error.code == "integrity_error"
 
 
@@ -197,8 +185,8 @@ def test_settings_audited_and_closed_session(tmp_path: Path) -> None:
     session = Session.connect(tmp_path / "f.db", create=True)
     session.migrate()
     assert session.get_setting("factory_name", "unset") == "unset"
-    session.set_setting("factory_name", "Acme", actor="amina")
-    session.set_setting("factory_name", "Acme 2", actor="amina")
+    for value in ("Acme", "Acme 2"):
+        session.set_setting("factory_name", value, actor="amina")
     assert session.get_setting("factory_name") == "Acme 2"
     actions = [r["action"] for r in session.fetchall("SELECT action FROM audit_log ORDER BY id")]
     assert actions == ["settings.set", "settings.set"]
@@ -242,14 +230,8 @@ def test_declared_sql_assembly_and_allowlist(tmp_path: Path) -> None:
     assert refused_call(table_sql, "SELECT * FROM {table}", "buyers; DROP").code == "bad_table"
     assert refused_call(table_sql, "SELECT * FROM buyers", "buyers").code == "bad_sql_fragment"
     # Bound parameters stay bound: the value never enters the SQL text.
-    with Session.connect(tmp_path / "declared.db", create=True) as session:
-        session.migrate()
-        session.insert(
-            "buyers",
-            {"code": "B-1", "name": "Bound", "created_at": now_iso()},
-            action="buyer.create",
-            actor="amina",
-        )
+    with migrated_session(tmp_path / "declared.db") as session:
+        insert_buyer(session, "B-1", "Bound", actor="amina")
         row = session.fetchone(
             declared_sql("SELECT name FROM ", "buyers", " WHERE code = ?"), ("B-1",)
         )

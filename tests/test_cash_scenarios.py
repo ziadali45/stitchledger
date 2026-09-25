@@ -11,31 +11,35 @@ every scenario expectation below is that book transformed by hand.
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, assert_fields
+from tests.conftest import Cli, assert_fields, outcome_run
 
 AS_OF = "2026-03-20"
 WEEKS = 4
 
 
-def seeded_book(factory: Cli) -> None:
+def _eur_order(factory: Cli) -> None:
+    """EUR buyer B-02 and its order PO-2, as the book states them."""
     factory.buyer("B-02", name="Southwind", country="FR", currency="EUR")
     factory.purchase_order("PO-2", buyer_id="B-02", quantity=500, penalty_bp_per_week=100)
-    factory.invoice(
-        "INV-1", amount_cents="1000.00", issued_date="2026-03-01", due_date="2026-03-25"
-    )
-    factory.invoice(
-        "INV-2",
-        buyer_id="B-02",
-        po_id="PO-2",
-        amount_cents="1000.00",
-        issued_date="2026-03-01",
-        due_date="2026-03-25",
-    )
+
+
+def _invoice(factory: Cli, code: str, amount: str, **fields: object) -> None:
+    """One book invoice: issued 2026-03-01, due 2026-03-25."""
+    factory.invoice(code, amount_cents=amount, issued_date="2026-03-01",
+                    due_date="2026-03-25", **fields)
+
+
+def seeded_book(factory: Cli) -> None:
+    _eur_order(factory)
+    _invoice(factory, "INV-1", "1000.00")
+    _invoice(factory, "INV-2", "1000.00", buyer_id="B-02", po_id="PO-2")
     factory.lc_milestone("LC-2", po_id="PO-2", name="sight", pct_bp=2000, due_date="2026-03-18")
 
 
-def forecast(factory: Cli, **scenario: int) -> dict:
-    return factory.ok("finance cash-forecast", as_of=AS_OF, weeks=WEEKS, **scenario)
+def forecast(factory: Cli, *, outcome: str = "ok", **scenario: object) -> dict:
+    """The cash forecast over the seeded book, in the stated outcome."""
+    return outcome_run(factory, outcome)("finance cash-forecast", as_of=AS_OF,
+                                         weeks=WEEKS, **scenario)
 
 
 @pytest.fixture()
@@ -145,9 +149,7 @@ def test_haircut_collects_only_part_of_every_currency(book: Cli) -> None:
         gap_usd_equivalent_cents_at_first_gap_week=15625,
         final_cumulative_usd_equivalent_cents=121875,
     )
-    assert_fields(
-        usd, first_gap_week="2026-03-23", final_cumulative_usd_equivalent_cents=75000
-    )
+    assert_fields(usd, first_gap_week="2026-03-23", final_cumulative_usd_equivalent_cents=75000)
     assert scenario["verdict_changed"] is True
 
 
@@ -163,23 +165,13 @@ def test_scenario_levers_compose(book: Cli) -> None:
         "2026-04-06": 117000,
     }
     assert eur["first_gap_week"] == "2026-03-16"
-    assert_fields(
-        usd, final_cumulative_usd_equivalent_cents=80000, first_gap_week="2026-03-23"
-    )
+    assert_fields(usd, final_cumulative_usd_equivalent_cents=80000, first_gap_week="2026-03-23")
     assert scenario["first_gap_week"] == "2026-03-16"
 
 
 def test_scenario_rounds_half_up_once_per_week(factory: Cli) -> None:
-    factory.buyer("B-02", name="Southwind", country="FR", currency="EUR")
-    factory.purchase_order("PO-2", buyer_id="B-02", quantity=500, penalty_bp_per_week=100)
-    factory.invoice(
-        "INV-2",
-        buyer_id="B-02",
-        po_id="PO-2",
-        amount_cents="1000.05",
-        issued_date="2026-03-01",
-        due_date="2026-03-25",
-    )
+    _eur_order(factory)
+    _invoice(factory, "INV-2", "1000.05", buyer_id="B-02", po_id="PO-2")
     scenario = forecast(factory, fx_shock_bp=1000)["scenario"]
     # 100005 * 0.9 = 90004.5 exactly: half-up answers 90005, where
     # banker's rounding would answer 90004.
@@ -215,14 +207,7 @@ def test_scenario_arguments_refuse_out_of_range(book: Cli) -> None:
         {"haircut_bp": -1},
         {"haircut_bp": 10001},
     ):
-        book.refused(
-            "finance cash-forecast",
-            expect=2,
-            error="out_of_range",
-            as_of=AS_OF,
-            weeks=WEEKS,
-            **scenario,
-        )
+        forecast(book, outcome="refused", expect=2, error="out_of_range", **scenario)
 
 
 def test_scenario_never_writes(book: Cli) -> None:
