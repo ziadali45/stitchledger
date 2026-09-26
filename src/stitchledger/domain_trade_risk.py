@@ -15,7 +15,8 @@ from datetime import date, timedelta
 
 from stitchledger import report_types as rt
 from stitchledger import validate as v
-from stitchledger.render import BoardResult, Payload
+from stitchledger.domain_analysis_common import field_totals, has_value, pluck, verdict_of
+from stitchledger.render import BoardResult, Payload, field_tuple, field_values, picked
 from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
@@ -66,67 +67,38 @@ def lc_exposure_board(session: Session, *, as_of: date, horizon_days: int = 30) 
     )
     lc_exposure_entries: list[Payload] = []
     for row in lc_exposure_rows:
-        lc_exposure_value = row_int(row, "po_value_cents")
-        scheduled = row_int(row, "scheduled_cents")
-        allocated = row_int(row, "allocated_bp")
+        lc_exposure_value, scheduled, allocated = field_tuple(
+            row, row_int, "po_value_cents", "scheduled_cents", "allocated_bp")
         ship_date = v.parse_date(row["ship_date"], "ship_date")
-        if row_int(row, "overdue_cents"):
-            lc_exposure_state = "overdue"
-        elif allocated < 10000 and ship_date <= horizon:
-            lc_exposure_state = "under_scheduled"
-        elif row_int(row, "due_soon_cents"):
-            lc_exposure_state = "due_soon"
-        elif allocated < 10000:
-            lc_exposure_state = "partial_future"
-        else:
-            lc_exposure_state = "covered"
-        lc_exposure_entries.append(
-            {
-                "po": row["po"],
-                "buyer": row["buyer"],
-                "ship_date": row["ship_date"],
-                "po_status": row["po_status"],
-                "po_value_cents": lc_exposure_value,
-                "milestones": row_int(row, "milestones"),
-                "allocated_bp": allocated,
-                "scheduled_cents": scheduled,
-                "unscheduled_cents": lc_exposure_value - scheduled,
-                "coverage_pct": v.percent_text(scheduled, lc_exposure_value),
-                "claimed_cents": row_int(row, "claimed_cents"),
-                "paid_cents": row_int(row, "paid_cents"),
-                "overdue_cents": row_int(row, "overdue_cents"),
-                "due_soon_cents": row_int(row, "due_soon_cents"),
-                "next_due": row["next_due"],
-                "state": lc_exposure_state,
-            }
-        )
-    states = {str(row["state"]) for row in lc_exposure_entries}
-    if "overdue" in states:
-        lc_exposure_verdict = "lc_overdue"
-    elif "under_scheduled" in states:
-        lc_exposure_verdict = "under_scheduled_present"
-    elif "due_soon" in states:
-        lc_exposure_verdict = "due_soon_present"
-    elif "partial_future" in states:
-        lc_exposure_verdict = "partial_scheduled"
-    elif lc_exposure_entries:
-        lc_exposure_verdict = "lc_covered"
-    else:
-        lc_exposure_verdict = "no_open_orders"
+        lc_exposure_state = verdict_of(
+            (bool(row_int(row, "overdue_cents")), "overdue"),
+            (allocated < 10000 and ship_date <= horizon, "under_scheduled"),
+            (bool(row_int(row, "due_soon_cents")), "due_soon"),
+            (allocated < 10000, "partial_future"), default="covered")
+        lc_exposure_entries.append({
+            **picked(row, "po", "buyer", "ship_date", "po_status"),
+            "po_value_cents": lc_exposure_value,
+            **field_values(row, row_int, "milestones"),
+            "allocated_bp": allocated, "scheduled_cents": scheduled,
+            "unscheduled_cents": lc_exposure_value - scheduled,
+            "coverage_pct": v.percent_text(scheduled, lc_exposure_value),
+            **field_values(row, row_int, "claimed_cents", "paid_cents", "overdue_cents",
+                           "due_soon_cents"),
+            **picked(row, "next_due"), "state": lc_exposure_state,
+        })
+    states = set(pluck(lc_exposure_entries, "state"))
+    lc_exposure_verdict = verdict_of(
+        ("overdue" in states, "lc_overdue"),
+        ("under_scheduled" in states, "under_scheduled_present"),
+        ("due_soon" in states, "due_soon_present"),
+        ("partial_future" in states, "partial_scheduled"),
+        (bool(lc_exposure_entries), "lc_covered"), default="no_open_orders")
     return lc_exposure_verdict, {
         "as_of": day,
         "horizon_days": horizon_days,
         "orders": len(lc_exposure_entries),
-        "total_po_value_cents": sum(int(str(row["po_value_cents"])) for row in lc_exposure_entries),
-        "total_scheduled_cents": sum(
-            int(str(row["scheduled_cents"])) for row in lc_exposure_entries
-        ),
-        "total_unscheduled_cents": sum(
-            int(str(row["unscheduled_cents"])) for row in lc_exposure_entries
-        ),
-        "total_overdue_cents": sum(int(str(row["overdue_cents"])) for row in lc_exposure_entries),
-        "total_due_soon_cents": sum(int(str(row["due_soon_cents"])) for row in lc_exposure_entries),
-        "total_paid_cents": sum(int(str(row["paid_cents"])) for row in lc_exposure_entries),
+        **field_totals(lc_exposure_entries, "po_value_cents", "scheduled_cents",
+                       "unscheduled_cents", "overdue_cents", "due_soon_cents", "paid_cents"),
         "rows": lc_exposure_entries,
     }
 
@@ -156,27 +128,16 @@ def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int =
     )
     certificate_risk_entries: list[Payload] = []
     for row in certificate_risk_rows:
-        if row_int(row, "expired"):
-            certificate_risk_state = "expired_present"
-        elif row_int(row, "expiring_soon"):
-            certificate_risk_state = "expiring_soon"
-        elif row_int(row, "current"):
-            certificate_risk_state = "current"
-        else:
-            certificate_risk_state = "revoked_only"
-        certificate_risk_entries.append(
-            {
-                "kind": row["kind"],
-                "certificates": row_int(row, "certificates"),
-                "issuers": row_int(row, "issuers"),
-                "expired": row_int(row, "expired"),
-                "expiring_soon": row_int(row, "expiring_soon"),
-                "current": row_int(row, "current"),
-                "revoked": row_int(row, "revoked"),
-                "earliest_expiry": row["earliest_expiry"],
-                "state": certificate_risk_state,
-            }
-        )
+        certificate_risk_state = verdict_of(
+            (bool(row_int(row, "expired")), "expired_present"),
+            (bool(row_int(row, "expiring_soon")), "expiring_soon"),
+            (bool(row_int(row, "current")), "current"), default="revoked_only")
+        certificate_risk_entries.append({
+            **picked(row, "kind"),
+            **field_values(row, row_int, "certificates", "issuers", "expired",
+                           "expiring_soon", "current", "revoked"),
+            **picked(row, "earliest_expiry"), "state": certificate_risk_state,
+        })
     at_risk_rows = session.fetchall(
         "SELECT code, kind, issuer, expiry_date, status FROM certificates"
         " WHERE status != 'revoked' AND expiry_date <= ?"
@@ -186,33 +147,22 @@ def certificate_risk_board(session: Session, *, as_of: date, horizon_days: int =
     at_risk: list[Payload] = []
     for row in at_risk_rows:
         expiry = v.parse_date(row["expiry_date"], "expiry_date")
-        at_risk.append(
-            {
-                "code": row["code"],
-                "kind": row["kind"],
-                "issuer": row["issuer"],
-                "expiry_date": row["expiry_date"],
-                "stored_status": row["status"],
-                "days_to_expiry": (expiry - as_of).days,
-                "state": "expired" if expiry < as_of else "expiring_soon",
-            }
-        )
-    if any(row["state"] == "expired" for row in at_risk):
-        certificate_risk_verdict = "expired_present"
-    elif at_risk:
-        certificate_risk_verdict = "expiring_soon"
-    elif certificate_risk_entries:
-        certificate_risk_verdict = "certificates_current"
-    else:
-        certificate_risk_verdict = "no_certificates"
+        at_risk.append({
+            **picked(row, "code", "kind", "issuer", "expiry_date", stored_status="status"),
+            "days_to_expiry": (expiry - as_of).days,
+            "state": "expired" if expiry < as_of else "expiring_soon",
+        })
+    certificate_risk_verdict = verdict_of(
+        (has_value(at_risk, "state", "expired"), "expired_present"),
+        (bool(at_risk), "expiring_soon"),
+        (bool(certificate_risk_entries), "certificates_current"),
+        default="no_certificates")
     return certificate_risk_verdict, {
         "as_of": day,
         "horizon_days": horizon_days,
         "kinds": len(certificate_risk_entries),
-        "expired": sum(int(str(row["expired"])) for row in certificate_risk_entries),
-        "expiring_soon": sum(int(str(row["expiring_soon"])) for row in certificate_risk_entries),
-        "current": sum(int(str(row["current"])) for row in certificate_risk_entries),
-        "revoked": sum(int(str(row["revoked"])) for row in certificate_risk_entries),
+        **field_totals(certificate_risk_entries, "expired", "expiring_soon", "current",
+                       "revoked", prefix=""),
         "rows": certificate_risk_entries,
         "at_risk": at_risk,
     }

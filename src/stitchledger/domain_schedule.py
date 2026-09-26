@@ -19,8 +19,9 @@ from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
 from stitchledger.dates import business_days_between
+from stitchledger.domain_analysis_common import q2, verdict_of
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload, dated_payload
+from stitchledger.render import BoardResult, Payload, dated_payload, field_tuple
 from stitchledger.report_types import OPEN_PO_WHERE
 from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal, row_int
@@ -72,15 +73,11 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult
         done = session.scalar_int(sql, (po_id,))
         done_by_stage[stage] = done
         complete = done >= order_readiness_quantity
-        stages.append(
-            {
-                "stage": stage,
-                "done": done,
-                "required": order_readiness_quantity,
-                "pct": v.percent_text(done, order_readiness_quantity, zero="100.00"),
-                "complete": complete,
-            }
-        )
+        stages.append({
+            "stage": stage, "done": done, "required": order_readiness_quantity,
+            "pct": v.percent_text(done, order_readiness_quantity, zero="100.00"),
+            "complete": complete,
+        })
         if stage != "shipped" and not complete:
             blockers.append(f"{stage} short by {order_readiness_quantity - done}")
     final = _final_result(session, po_id)
@@ -88,14 +85,9 @@ def order_readiness(session: Session, po_id: int, *, as_of: date) -> BoardResult
         blockers.append(f"final inspection {final}")
     ready = not blockers
     order_readiness_days = business_days_between(as_of, ship)
-    if ready:
-        order_readiness_verdict = "ready"
-    elif as_of > ship:
-        order_readiness_verdict = "overdue"
-    elif order_readiness_days <= 5:
-        order_readiness_verdict = "at_risk"
-    else:
-        order_readiness_verdict = "on_track"
+    order_readiness_verdict = verdict_of(
+        (ready, "ready"), (as_of > ship, "overdue"),
+        (order_readiness_days <= 5, "at_risk"), default="on_track")
     return order_readiness_verdict, dated_payload( as_of,
         purchase_order=order_readiness_order["code"],
         status=order_readiness_order["status"],
@@ -120,8 +112,7 @@ def required_output(
         " COUNT(DISTINCT entry_date) AS days"
         " FROM production_entries WHERE po_id = ?", (po_id,),
     )
-    produced = row_int(produced_row, "produced")
-    entry_days = row_int(produced_row, "days")
+    produced, entry_days = field_tuple(produced_row, row_int, "produced", "days")
     remaining = max(required_output_quantity - produced, 0)
     days_left = max(business_days_between(as_of, ship), 0)
     required_per_day = -(-remaining // days_left) if days_left else remaining
@@ -133,16 +124,11 @@ def required_output(
     lines = session.fetchall( rt.ACTIVE_LINES_SELECT)
     daily_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     required_output_capacity = Decimal(daily_minutes) * efficiency / smv if smv > 0 else Decimal(0)
-    if remaining == 0:
-        required_output_verdict = "complete"
-    elif days_left == 0:
-        required_output_verdict = "overdue"
-    elif Decimal(required_per_day) <= demonstrated:
-        required_output_verdict = "feasible"
-    elif Decimal(required_per_day) <= required_output_capacity:
-        required_output_verdict = "tight"
-    else:
-        required_output_verdict = "infeasible"
+    required_output_verdict = verdict_of(
+        (remaining == 0, "complete"), (days_left == 0, "overdue"),
+        (Decimal(required_per_day) <= demonstrated, "feasible"),
+        (Decimal(required_per_day) <= required_output_capacity, "tight"),
+        default="infeasible")
     return required_output_verdict, dated_payload( as_of,
         purchase_order=required_output_order["code"],
         quantity=required_output_quantity,
@@ -151,8 +137,7 @@ def required_output(
         ship_date=ship.isoformat(),
         business_days_left=days_left,
         required_per_day=required_per_day,
-        demonstrated_per_day=str(v.quantize(demonstrated)),
-        capacity_per_day=str(v.quantize(required_output_capacity)),
+        demonstrated_per_day=q2(demonstrated), capacity_per_day=q2(required_output_capacity),
         efficiency_bp=int(efficiency * 10000),
     )
 

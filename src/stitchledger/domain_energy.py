@@ -14,10 +14,12 @@ from datetime import date
 from decimal import Decimal
 
 from stitchledger import validate as v
+from stitchledger.domain_analysis_common import cents as _cents
+from stitchledger.domain_analysis_common import decimal_fields, decimal_total, total, verdict_of
 from stitchledger.domain_incentives import validate_period
 from stitchledger.errors import refuse
 from stitchledger.records import create_record, fetch_record
-from stitchledger.render import BoardResult, Payload, verdict_payload
+from stitchledger.render import BoardResult, Payload, field_values, picked, verdict_payload
 from stitchledger.specs import entity
 from stitchledger.store import Session, row_int
 
@@ -97,13 +99,9 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
         (energy_period,),
     )
     utilities = [
-        {
-            "kind": row["kind"],
-            "unit": row["unit"],
-            "readings": row_int(row, "readings"),
-            "consumption": v.quantize(Decimal(str(row["consumption"])), "0.01"),
-            "cost_cents": row_int(row, "cost_cents"),
-        }
+        {**picked(row, "kind", "unit"), **field_values(row, row_int, "readings"),
+         "consumption": v.quantize(Decimal(str(row["consumption"])), "0.01"),
+         **field_values(row, row_int, "cost_cents")}
         for row in energy_rows
     ]
     produced_row = session.fetch_aggregate(
@@ -112,7 +110,7 @@ def energy_board(session: Session, *, period: str) -> BoardResult:
         (energy_period,),
     )
     produced = row_int(produced_row, "produced")
-    total_cost = sum(int(str(row["cost_cents"])) for row in utilities)
+    total_cost = total(utilities, "cost_cents")
     return ("recorded" if utilities else "empty"), { "period": energy_period,
         "utilities": utilities,
         "total_cost_cents": total_cost,
@@ -133,7 +131,7 @@ def meter_history(session: Session, meter_id: int) -> BoardResult:
     )
     readings = [dict(row) for row in meter_history_rows]
     recorded = [row for row in readings if row["status"] == "recorded"]
-    consumption = sum((Decimal(str(row["consumption"])) for row in recorded), Decimal(0))
+    consumption = decimal_total(recorded, "consumption")
     return ("recorded" if readings else "no_readings"), {
         "meter_code": meter["code"],
         "kind": meter["kind"],
@@ -143,11 +141,6 @@ def meter_history(session: Session, meter_id: int) -> BoardResult:
         "total_consumption": v.quantize(consumption, "0.01"),
         "total_cost_cents": sum(int(str(row["cost_cents"])) for row in recorded),
     }
-
-
-def _cents(amount: Decimal) -> int:
-    """Exact integer cents, half-up: the one money rounding."""
-    return int(v.quantize(amount, "1"))
 
 
 def _cap_simulation(
@@ -174,13 +167,10 @@ def _cap_simulation(
         remaining -= shave
         simulated_peak = max(simulated_peak, (kwh - shave) / hours)
     return {
-        "peak_cap_kw": str(v.quantize(cap_kw, "0.001")),
-        "excess_kwh": str(v.quantize(excess, "0.001")),
-        "moved_kwh": str(v.quantize(moved, "0.001")),
-        "residual_excess_kwh": str(v.quantize(excess - moved, "0.001")),
-        "simulated_peak_kw": str(v.quantize(simulated_peak, "0.001")),
-        "cap_saving_cents": _cents(moved * rate_diff),
-        "cap_reachable": excess <= shiftable,
+        **decimal_fields("0.001", peak_cap_kw=cap_kw, excess_kwh=excess, moved_kwh=moved,
+                         residual_excess_kwh=excess - moved,
+                         simulated_peak_kw=simulated_peak),
+        "cap_saving_cents": _cents(moved * rate_diff), "cap_reachable": excess <= shiftable,
     }
 
 
@@ -207,17 +197,15 @@ def load_shift_plan(
     plan writes nothing.
     """
     plan_period = validate_period(period)
-    start = v.int_range(peak_start_hour, "peak_start_hour", 0, 23)
-    end = v.int_range(peak_end_hour, "peak_end_hour", 1, 24)
+    start, end = v.int_ranges(peak_start_hour=(peak_start_hour, 0, 23),
+                              peak_end_hour=(peak_end_hour, 1, 24))
     if end <= start:
         refuse("peak_window_empty",
                f"peak window {start}:00-{end}:00 is empty; state end after start",
                peak_start_hour=start, peak_end_hour=end)
-    peak_rate = v.decimal_range(peak_rate_cents_per_kwh, "peak_rate_cents_per_kwh",
-                                "0", "100000")
-    offpeak_rate = v.decimal_range(offpeak_rate_cents_per_kwh,
-                                   "offpeak_rate_cents_per_kwh", "0", "100000",
-                                   allow_zero=True)
+    peak_rate, offpeak_rate = v.decimal_ranges(
+        peak_rate_cents_per_kwh=(peak_rate_cents_per_kwh, "0", "100000"),
+        offpeak_rate_cents_per_kwh=(offpeak_rate_cents_per_kwh, "0", "100000", True))
     if offpeak_rate >= peak_rate:
         refuse("tariff_window_inverted",
                f"off-peak rate {offpeak_rate} is not below peak rate {peak_rate};"
@@ -269,15 +257,11 @@ def load_shift_plan(
                                + (total_kwh - peak_window_kwh + shiftable_kwh)
                                * offpeak_rate)
         entry: Payload = {
-            "meter": meter,
-            "intervals": len(intervals),
-            "total_kwh": str(v.quantize(total_kwh, "0.001")),
-            "peak_window_kwh": str(v.quantize(peak_window_kwh, "0.001")),
-            "shiftable_kwh": str(v.quantize(shiftable_kwh, "0.001")),
-            "peak_interval_kw": str(v.quantize(
-                max(kwh / hours for kwh, hours in intervals), "0.001")),
-            "current_cost_cents": current_cents,
-            "planned_cost_cents": planned_cents,
+            "meter": meter, "intervals": len(intervals),
+            **decimal_fields("0.001", total_kwh=total_kwh, peak_window_kwh=peak_window_kwh,
+                             shiftable_kwh=shiftable_kwh,
+                             peak_interval_kw=max(kwh / hours for kwh, hours in intervals)),
+            "current_cost_cents": current_cents, "planned_cost_cents": planned_cents,
             "saving_cents": current_cents - planned_cents,
         }
         if cap is not None:
@@ -287,16 +271,12 @@ def load_shift_plan(
         entries.append(entry)
     entries.sort(key=lambda item: (-int(str(item["saving_cents"])), str(item["meter"])))
 
-    saving = sum(int(str(item["saving_cents"])) for item in entries)
+    saving = total(entries, "saving_cents")
     cap_unreachable = any(not sim["cap_reachable"] for sim in simulations)
-    if not entries:
-        verdict = "no_readings"
-    elif cap_unreachable:
-        verdict = "peak_cap_unreachable"
-    elif saving > 0:
-        verdict = "shift_saving_available"
-    else:
-        verdict = "no_shiftable_saving"
+    verdict = verdict_of((not entries, "no_readings"),
+                         (cap_unreachable, "peak_cap_unreachable"),
+                         (saving > 0, "shift_saving_available"),
+                         default="no_shiftable_saving")
     payload: Payload = {
         "period": plan_period,
         "peak_window": f"{start:02d}:00-{end:02d}:00",
@@ -308,31 +288,21 @@ def load_shift_plan(
                       " peak kW is interval-average, not instantaneous",
         "meters": len(entries),
         "excluded_readings": excluded,
-        "total_kwh": str(v.quantize(
-            sum((Decimal(str(item["total_kwh"])) for item in entries), Decimal(0)),
-            "0.001")),
-        "shiftable_kwh": str(v.quantize(
-            sum((Decimal(str(item["shiftable_kwh"])) for item in entries), Decimal(0)),
-            "0.001")),
-        "current_cost_cents": sum(int(str(item["current_cost_cents"])) for item in entries),
-        "planned_cost_cents": sum(int(str(item["planned_cost_cents"])) for item in entries),
+        **decimal_fields("0.001", total_kwh=decimal_total(entries, "total_kwh"),
+                         shiftable_kwh=decimal_total(entries, "shiftable_kwh")),
+        "current_cost_cents": total(entries, "current_cost_cents"),
+        "planned_cost_cents": total(entries, "planned_cost_cents"),
         "saving_cents": saving,
         "rows": entries,
     }
     if cap is not None:
         payload["cap_simulation"] = {
-            "peak_cap_kw": str(v.quantize(cap, "0.001")),
-            "excess_kwh": str(v.quantize(sum(
-                (Decimal(str(sim["excess_kwh"])) for sim in simulations), Decimal(0)),
-                "0.001")),
-            "moved_kwh": str(v.quantize(sum(
-                (Decimal(str(sim["moved_kwh"])) for sim in simulations), Decimal(0)),
-                "0.001")),
-            "residual_excess_kwh": str(v.quantize(sum(
-                (Decimal(str(sim["residual_excess_kwh"])) for sim in simulations),
-                Decimal(0)), "0.001")),
-            "cap_saving_cents": sum(int(str(sim["cap_saving_cents"]))
-                                    for sim in simulations),
+            **decimal_fields("0.001", peak_cap_kw=cap,
+                             excess_kwh=decimal_total(simulations, "excess_kwh"),
+                             moved_kwh=decimal_total(simulations, "moved_kwh"),
+                             residual_excess_kwh=decimal_total(
+                                 simulations, "residual_excess_kwh")),
+            "cap_saving_cents": total(simulations, "cap_saving_cents"),
             "cap_reachable": bool(entries) and not cap_unreachable,
         }
     return verdict, payload

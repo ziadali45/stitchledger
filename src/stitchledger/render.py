@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Callable, Mapping
 from datetime import date
 from decimal import Decimal
+from typing import TypeVar
 
 from stitchledger.config import Settings
 
 Payload = dict[str, object]
+R = TypeVar("R")
 # A domain board may answer (verdict, fields); the adapter wraps the
 # pair through verdict_payload so the envelope lives in one home.
 BoardResult = Payload | tuple[str, Payload]
@@ -53,6 +56,45 @@ def verdict_payload(verdict: str, **fields: object) -> Payload:
     if not verdict:
         raise ValueError("verdict_payload needs a non-empty verdict")
     return {**fields, "verdict": verdict}
+
+
+def picked(source: Mapping[str, object], *names: str, **renamed: str) -> Payload:
+    """Stated fields copied from a row, in stated order.
+
+    ``renamed`` maps the payload key to the row column where the
+    two differ (``stored_status="status"``); every other field
+    keeps its column name, so a shaped row declares its columns
+    once instead of repeating each key beside its lookup.
+    """
+    fields: Payload = {name: source[name] for name in names}
+    fields.update({key: source[column] for key, column in renamed.items()})
+    return fields
+
+
+def field_values(source: dict[str, object],
+                 convert: Callable[[dict[str, object], str], object],
+                 *names: str, **renamed: str) -> Payload:
+    """Stated fields read through a typed row accessor, in order.
+
+    The accessor (``row_int``, ``row_text``) still judges every
+    column, so a wrong stored type fails exactly as the repeated
+    per-field calls did; ``renamed`` maps payload key to column.
+    """
+    fields: Payload = {name: convert(source, name) for name in names}
+    fields.update({key: convert(source, column) for key, column in renamed.items()})
+    return fields
+
+
+def field_tuple(source: dict[str, object],
+                convert: Callable[[dict[str, object], str], R],
+                *names: str) -> tuple[R, ...]:
+    """Stated columns read through a typed accessor, for unpacking.
+
+    A board that works with several legs of one row names them
+    once, in the order it unpacks them; the accessor still judges
+    each column, in that order, as the repeated calls did.
+    """
+    return tuple(convert(source, name) for name in names)
 
 
 def wrap_board_result(result: BoardResult) -> Payload:

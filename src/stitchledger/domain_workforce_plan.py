@@ -36,9 +36,18 @@ trainee and per hire, summed exactly. Nothing is written.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from itertools import accumulate
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import mode_result, refuse_bad_requirement, spec_entries
+from stitchledger.domain_analysis_common import (
+    grouped,
+    mode_result,
+    names_where,
+    refuse_bad_requirement,
+    spec_entries,
+    total,
+    verdict_of,
+)
 from stitchledger.domain_coverage import cross_training_plan
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session
@@ -75,35 +84,35 @@ def _demand(spec: str, target: int) -> dict[str, int]:
 
 def _roster(session: Session) -> dict[str, str]:
     """Active operators by code, best grade where lines repeat a code."""
-    roster: dict[str, str] = {}
     rows = session.fetchall(
         "SELECT operator_code, skill_grade FROM line_operators WHERE status = 'active'"
     )
-    for row in rows:
-        code, grade = str(row["operator_code"]), str(row["skill_grade"])
-        if code not in roster or grade < roster[code]:
-            roster[code] = grade
-    return roster
+    by_code = grouped(rows, key=lambda row: str(row["operator_code"]))
+    return {code: min(str(row["skill_grade"]) for row in held)
+            for code, held in by_code.items()}
 
 
 def _certificates(session: Session) -> dict[str, list[tuple[str, date, date]]]:
     """Active certificates per skill: (operator, issued, expiry)."""
-    certs: dict[str, list[tuple[str, date, date]]] = {skill: [] for skill in SKILLS}
     rows = session.fetchall(
         "SELECT operator_code, skill, issued_date, expiry_date"
         " FROM operator_certifications WHERE status = 'active'"
     )
-    for row in rows:
-        skill = str(row["skill"])
-        if skill in certs:
-            certs[skill].append(
-                (
-                    str(row["operator_code"]),
-                    v.parse_date(str(row["issued_date"]), "issued_date"),
-                    v.parse_date(str(row["expiry_date"]), "expiry_date"),
-                )
+    held = grouped(
+        (
+            (
+                str(row["skill"]),
+                str(row["operator_code"]),
+                v.parse_date(str(row["issued_date"]), "issued_date"),
+                v.parse_date(str(row["expiry_date"]), "expiry_date"),
             )
-    return certs
+            for row in rows
+            if str(row["skill"]) in SKILLS
+        ),
+        key=lambda entry: entry[0],
+    )
+    return {skill: [(code, issued, expiry) for _, code, issued, expiry in held.get(skill, [])]
+            for skill in SKILLS}
 
 
 def workforce_plan(
@@ -121,14 +130,13 @@ def workforce_plan(
     training_cost_cents: int = 0,
 ) -> Payload:
     """Weekly supply vs demand per skill, with the closing pipeline."""
-    target = v.int_range(target_per_skill, "target_per_skill", 0, 50)
-    horizon = v.int_range(horizon_weeks, "horizon_weeks", 1, 52)
-    trainers = v.int_range(trainer_capacity, "trainer_capacity", 0, 100)
-    training = v.int_range(training_weeks, "training_weeks", 1, 52)
-    hires_cap = v.int_range(hires_per_week, "hires_per_week", 0, 100)
-    lead = v.int_range(hire_lead_weeks, "hire_lead_weeks", 0, 52)
-    hire_cost = v.int_range(hire_cost_cents, "hire_cost_cents", 0, 10**9)
-    training_cost = v.int_range(training_cost_cents, "training_cost_cents", 0, 10**9)
+    (target, horizon, trainers, training, hires_cap, lead,
+     hire_cost, training_cost) = v.int_ranges(
+        target_per_skill=(target_per_skill, 0, 50), horizon_weeks=(horizon_weeks, 1, 52),
+        trainer_capacity=(trainer_capacity, 0, 100), training_weeks=(training_weeks, 1, 52),
+        hires_per_week=(hires_per_week, 0, 100), hire_lead_weeks=(hire_lead_weeks, 0, 52),
+        hire_cost_cents=(hire_cost_cents, 0, 10**9),
+        training_cost_cents=(training_cost_cents, 0, 10**9))
     wanted = _demand(demand, target)
     roster = _roster(session)
     certs = _certificates(session)
@@ -143,27 +151,13 @@ def workforce_plan(
         held = certs[skill]
         certified_codes[skill] = {code for code, _, _ in held}
         not_rostered[skill] = len({code for code, _, _ in held if code not in roster})
-        base[skill] = [
-            len(
-                {
-                    code
-                    for code, issued, expiry in held
-                    if code in roster and issued <= start <= expiry
-                }
-            )
-            for start in week_starts
-        ]
-        first = {
-            code
-            for code, issued, expiry in held
-            if code in roster and issued <= week_starts[0] <= expiry
-        }
-        last = {
-            code
-            for code, issued, expiry in held
-            if code in roster and issued <= week_starts[-1] <= expiry
-        }
-        expiring[skill] = len(first - last)
+
+        def certified_at(start: date, held: list[tuple[str, date, date]] = held) -> set[str]:
+            return {code for code, issued, expiry in held
+                    if code in roster and issued <= start <= expiry}
+
+        base[skill] = [len(certified_at(start)) for start in week_starts]
+        expiring[skill] = len(certified_at(week_starts[0]) - certified_at(week_starts[-1]))
 
     # Scheduled completions: productive week -> added depth, per skill.
     scheduled: dict[str, list[int]] = {skill: [0] * horizon for skill in SKILLS}
@@ -223,11 +217,8 @@ def workforce_plan(
 
     rows: list[Payload] = []
     for skill in SKILLS:
-        supply: list[int] = []
-        added = 0
-        for week in range(horizon):
-            added += scheduled[skill][week]
-            supply.append(base[skill][week] + added)
+        supply = [depth + added for depth, added in
+                  zip(base[skill], accumulate(scheduled[skill]), strict=True)]
         gaps = [max(wanted[skill] - depth, 0) for depth in supply]
         closure = next((week for week in range(horizon) if not any(gaps[week:])), None)
         rows.append(
@@ -252,16 +243,13 @@ def workforce_plan(
             }
         )
     rows.sort(key=lambda row: (-int(row["operator_weeks_short"]), str(row["skill"])))  # type: ignore[arg-type]
-    trainee_total = sum(len(trainees[skill]) for skill in SKILLS)
-    hire_total = sum(len(hire_starts[skill]) for skill in SKILLS)
-    short_total = sum(int(row["operator_weeks_short"]) for row in rows)  # type: ignore[arg-type]
-    unclosed = [str(row["skill"]) for row in rows if row["closure_week"] is None]
-    if not short_total:
-        verdict = "workforce_covered"
-    elif unclosed:
-        verdict = "workforce_gap_unclosed"
-    else:
-        verdict = "workforce_plan_closes"
+    trainee_total = sum(map(len, trainees.values()))
+    hire_total = sum(map(len, hire_starts.values()))
+    short_total = total(rows, "operator_weeks_short")
+    unclosed = names_where(rows, "closure_week", None, "skill")
+    verdict = verdict_of((not short_total, "workforce_covered"),
+                         (bool(unclosed), "workforce_gap_unclosed"),
+                         default="workforce_plan_closes")
     return board_payload(
         as_of,
         rows,
@@ -281,7 +269,7 @@ def workforce_plan(
         hire_cost_cents=hire_cost * hire_total,
         total_cost_cents=training_cost * trainee_total + hire_cost * hire_total,
         operator_weeks_short=short_total,
-        skills_short=[str(row["skill"]) for row in rows if row["operator_weeks_short"]],
+        skills_short=[row["skill"] for row in rows if row["operator_weeks_short"]],
         skills_unclosed=unclosed,
         worst_skill=str(rows[0]["skill"]) if short_total else None,
     )
