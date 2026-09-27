@@ -31,24 +31,9 @@ from stitchledger.command_types import (
     req,
 )
 
-__all__ = [
-    "Arg",
-    "Command",
-    "CommandRow",
-    "Context",
-    "Handler",
-    "Registry",
-    "all_commands",
-    "bound",
-    "build_parser",
-    "cmd",
-    "dispatch",
-    "main",
-    "num",
-    "opt",
-    "opt_num",
-    "req",
-]
+__all__ = ["Arg", "Command", "CommandRow", "Context", "Handler", "Registry",
+    "all_commands", "bound", "build_parser", "cmd", "dispatch", "main",
+    "num", "opt", "opt_num", "req"]
 from stitchledger.config import Settings
 from stitchledger.errors import StitchError, fail, refuse, unusable
 from stitchledger.migrations import LATEST_VERSION
@@ -65,14 +50,12 @@ def _add_arguments(parser: argparse.ArgumentParser, command: Command) -> None:
         options: dict[str, object] = {"dest": arg.name, "help": arg.help or arg.name}
         if arg.kind == "bool":
             options.update(action="store_true", default=False)
-        elif arg.kind == "int":
-            options.update(type=int, default=arg.default, required=arg.required)
-        elif arg.choices:
-            options.update(
-                default=arg.default, required=arg.required, choices=list(arg.choices)
-            )
         else:
             options.update(default=arg.default, required=arg.required)
+            if arg.kind == "int":
+                options["type"] = int
+            elif arg.choices:
+                options["choices"] = list(arg.choices)
         parser.add_argument(arg.flag, **options)  # type: ignore[arg-type]
     if command.needs_actor:
         parser.add_argument("--actor", required=True, help="acting user code")
@@ -106,9 +89,8 @@ def build_parser(commands: Sequence[Command]) -> argparse.ArgumentParser:
 
 
 def _request_hash(command: Command, values: dict[str, object], actor: str) -> str:
-    canonical = json.dumps(
-        {"command": command.name, "actor": actor, "values": values}, sort_keys=True, default=str
-    )
+    canonical = json.dumps({"command": command.name, "actor": actor, "values": values},
+        sort_keys=True, default=str)
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -234,15 +216,15 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
         if command.needs_db:
             creating = command.path == ("init",)
             ctx.session = Session.connect(settings.db_path, create=creating)
-            if not creating and ctx.session.schema_version() == 0:
-                fail("db_not_initialised", "database has no schema; run init first")
-            if not creating and command.path != ("health",):
+            if not creating:
+                drifted = ctx.session.schema_version()
+                if drifted == 0:
+                    fail("db_not_initialised", "database has no schema; run init first")
                 # Any drift from the shipped schema refuses typed:
                 # running domain SQL against an older or newer shape
                 # would answer from tables this build does not know.
                 # Health stays reachable to report the drift itself.
-                drifted = ctx.session.schema_version()
-                if drifted != LATEST_VERSION:
+                if command.path != ("health",) and drifted != LATEST_VERSION:
                     fail(
                         "schema_drift",
                         f"database schema {drifted} does not match {LATEST_VERSION};"
@@ -320,13 +302,9 @@ def all_commands() -> list[Command]:
     from stitchledger.commands_round3 import round3_commands
 
     registry = Registry()
-    registry.extend(core_commands())
-    registry.extend(entity_commands())
-    registry.extend(domain_commands())
-    registry.extend(ops_commands())
-    registry.extend(planning_commands())
-    registry.extend(analytics_commands())
-    registry.extend(round3_commands())
+    for factory in (core_commands, entity_commands, domain_commands, ops_commands,
+                    planning_commands, analytics_commands, round3_commands):
+        registry.extend(factory())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):
         fail("duplicate_command", "command table has duplicate paths")

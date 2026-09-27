@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import itertools
 import json
+from collections.abc import Callable
 
 from stitchledger import __version__
 from stitchledger import validate as v
@@ -25,15 +26,21 @@ from stitchledger.store_audit import AUDIT_SELECT, audit_filter
 
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
-SETTING_RULES = (
-    "factory_name",
-    "four_point_limit",
-    "aql_default",
-    "overhead_bp_default",
-    "certificate_warn_days",
-    "penalty_cap_bp",
-    "require_pp_approval",
-)
+SETTING_RULES = ("factory_name", "four_point_limit", "aql_default",
+    "overhead_bp_default", "certificate_warn_days", "penalty_cap_bp",
+    "require_pp_approval")
+
+# Value validator per tunable setting, keyed by setting name; a
+# setting with no row (factory_name) stores its text as stated.
+_SETTING_VALIDATORS: dict[str, Callable[[str, str], str]] = {
+    "four_point_limit": lambda value, key: str(v.decimal_range(value, key, "0.1", "1000")),
+    "aql_default": lambda value, key: v.require_choice(value, key, ("1.0", "1.5", "2.5", "4.0")),
+    "overhead_bp_default": lambda value, key: str(v.bp_range(value, key)),
+    "penalty_cap_bp": lambda value, key: str(v.bp_range(value, key)),
+    "require_pp_approval": lambda value, key: v.require_choice(value, key, ("on", "off")),
+    "certificate_warn_days": lambda value, key: str(
+        v.require_range(v.parse_int(value, key), key, 1, 365)),
+}
 
 
 # Permission-bound command rows.
@@ -142,16 +149,9 @@ def _settings_set(ctx: Context, values: dict[str, object]) -> Payload:
     key = v.require_code(values["key"], "key")
     value = v.require_text(values["value"], "value", max_len=500)
     _known_setting(key)
-    if key == "four_point_limit":
-        value = str(v.decimal_range(value, key, "0.1", "1000"))
-    elif key == "aql_default":
-        value = v.require_choice(value, key, ("1.0", "1.5", "2.5", "4.0"))
-    elif key in ("overhead_bp_default", "penalty_cap_bp"):
-        value = str(v.bp_range(value, key))
-    elif key == "require_pp_approval":
-        value = v.require_choice(value, key, ("on", "off"))
-    elif key == "certificate_warn_days":
-        value = str(v.require_range(v.parse_int(value, key), key, 1, 365))
+    validator = _SETTING_VALIDATORS.get(key)
+    if validator is not None:
+        value = validator(value, key)
     ctx.db().set_setting(key, value, actor=ctx.actor)
     return {"key": key, "value": value}
 
@@ -166,14 +166,11 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
             v.parse_int(values["entity_id"], "entity_id"), "entity_id", 0, 10**15
         )
     )
-    where, params = audit_filter(
-        actor=v.optional_text(values.get("actor_filter"), "actor_filter", max_len=100),
-        entity=v.optional_text(values.get("entity"), "entity", max_len=100),
-        action=v.optional_text(values.get("action"), "action", max_len=100),
-        entity_id=entity_id,
-        since=v.optional_text(values.get("since"), "since", max_len=20),
-        until=v.optional_text(values.get("until"), "until", max_len=20),
-    )
+    # Optional text filters: filter name, values key, length bound.
+    text_filters = {name: v.optional_text(values.get(source), source, max_len=bound)
+        for name, source, bound in (("actor", "actor_filter", 100), ("entity", "entity", 100),
+            ("action", "action", 100), ("since", "since", 20), ("until", "until", 20))}
+    where, params = audit_filter(entity_id=entity_id, **text_filters)
     rows = ctx.db().fetchall(
         declared_sql(AUDIT_SELECT, where, " ORDER BY id DESC LIMIT ? OFFSET ?"),
         (*params, limit, offset),
@@ -213,7 +210,8 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     # run with no lineage row (or a row for a count never taken).
     with session.transaction():
         warn_days = session.setting_int("certificate_warn_days", 90)
-        params = {"as_of": as_of_date.isoformat(), "warn_days": warn_days}
+        params: dict[str, str | int | None] = {
+            "as_of": as_of_date.isoformat(), "warn_days": warn_days}
         violations = session.scalar_int(sql, params)
         summary: dict[str, object] = {summary_key: violations}
         summary["as_of"] = as_of_date.isoformat()
@@ -331,14 +329,8 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         for verdict in ("never_run", "stale", "failing", "flapping")
     }
     payload: Payload = {
-        "as_of": as_of_date.isoformat(),
-        "max_age_days": max_age,
-        "kinds": out,
-        "never_run": by_verdict["never_run"],
-        "stale": by_verdict["stale"],
-        "failing": by_verdict["failing"],
-        "flapping": by_verdict["flapping"],
-        "dq_assertions": len(DQ_KINDS),
+        "as_of": as_of_date.isoformat(), "max_age_days": max_age, "kinds": out,
+        **by_verdict, "dq_assertions": len(DQ_KINDS),
         "dq_failing": sum(1 for r in out if r["last_assertion"] == "fail"),
         "dq_never_run": sum(1 for kind in by_verdict["never_run"] if kind in DQ_KINDS),
     }
@@ -353,11 +345,8 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 def system_commands() -> list[Command]:
     return [ admin( "init",
             _init,
-            (
-                Arg("actor_name", required=True, help="bootstrap admin actor code"),
-                opt("name"),
-                opt("factory_name"),
-            ),
+            (Arg("actor_name", required=True, help="bootstrap admin actor code"), opt("name"),
+                opt("factory_name")),
             mutation=True,
             needs_actor=False,
             help="create the database and bootstrap admin actor",
@@ -366,33 +355,18 @@ def system_commands() -> list[Command]:
         query("metrics", _metrics, needs_actor=False, help="Prometheus metrics text"),
         query("version", _version, needs_db=False, needs_actor=False, help="show version"),
         admin("settings get", _settings_get, (req("key"),), help="read a setting (admin only)"),
-        admin( "settings set",
-            _settings_set,
-            (req("key"), req("value")),
-            mutation=True,
-            help="write a setting (audited)",
-        ),
+        admin("settings set", _settings_set, (req("key"), req("value")), mutation=True,
+            help="write a setting (audited)"),
         admin( "audit list",
             _audit_list,
-            (
-                opt("actor_filter"),
-                opt("entity"),
-                opt("action"),
-                opt_num("entity_id"),
-                opt("since"),
-                opt("until"),
-                num("limit", 50),
-                num("offset", 0),
-                Arg("verify", kind="bool", help="verify the whole hash chain"),
-            ),
+            (opt("actor_filter"), opt("entity"), opt("action"), opt_num("entity_id"), opt("since"),
+                opt("until"), num("limit", 50), num("offset", 0),
+                Arg("verify", kind="bool", help="verify the whole hash chain")),
             help="recent audit trail rows (admin only)",
         ),
-        write( "pipeline run",
-            _pipeline_run,
+        write("pipeline run", _pipeline_run,
             (Arg("kind", required=True, choices=PIPELINE_KINDS), opt("as_of")),
-            help="run and record a pipeline check",
-        ),
-        query("pipeline health", _pipeline_health,
-              (opt("as_of"), num("max_age_days", 7)),
-              help="pipeline run freshness, failure and flapping verdicts"),
+            help="run and record a pipeline check"),
+        query("pipeline health", _pipeline_health, (opt("as_of"), num("max_age_days", 7)),
+            help="pipeline run freshness, failure and flapping verdicts"),
     ]

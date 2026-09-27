@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import os
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import TracebackType
-from typing import NoReturn
+from typing import NoReturn, TypeVar
 
 from stitchledger.errors import fail, refuse, refused, unusable
 from stitchledger.migrations import TABLES, apply_migrations, current_version
@@ -35,6 +35,7 @@ from stitchledger.store_ident import check_column, check_table
 
 Value = str | int | None
 Params = Sequence[Value] | dict[str, Value]
+_T = TypeVar("_T")
 
 
 def now_iso() -> str:
@@ -56,27 +57,31 @@ def require_row(row: Row | None, what: str) -> Row:
     return row
 
 
+def _bad_column(key: str, kind: str) -> NoReturn:
+    """A stored column of the wrong type is unusable, never coerced."""
+    raise unusable("bad_row_value", f"column {key} is not {kind}", column=key) from None
+
+
 def row_int(row: Row, key: str) -> int:
     """Typed integer column access; a wrong stored type fails loudly."""
     value = row[key]
     if isinstance(value, bool) or not isinstance(value, int):
-        fail("bad_row_value", f"column {key} is not an integer", column=key)
+        _bad_column(key, "an integer")
     return value
 
 
 def row_decimal(row: Row, key: str) -> Decimal:
     """Typed Decimal column access for TEXT-stored exact quantities."""
-    value = row[key]
     try:
-        return Decimal(str(value))
+        return Decimal(str(row[key]))
     except InvalidOperation:
-        raise unusable("bad_row_value", f"column {key} is not a decimal", column=key) from None
+        _bad_column(key, "a decimal")
 
 
 def row_text(row: Row, key: str) -> str:
     value = row[key]
     if not isinstance(value, str):
-        fail("bad_row_value", f"column {key} is not text", column=key)
+        _bad_column(key, "text")
     return value
 
 
@@ -145,12 +150,11 @@ class Session:
         conn = sqlite3.connect(str(path), isolation_level=None, timeout=30.0)
         conn.row_factory = sqlite3.Row
         register_decimal_sql(conn)
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA busy_timeout = 30000")
-        conn.execute("PRAGMA journal_mode = WAL")
         # NORMAL keeps WAL durability against application crashes while
         # avoiding an fsync per small audited transaction.
-        conn.execute("PRAGMA synchronous = NORMAL")
+        for pragma in ("foreign_keys = ON", "busy_timeout = 30000",
+                       "journal_mode = WAL", "synchronous = NORMAL"):
+            conn.execute(f"PRAGMA {pragma}")
         if not existed and path != Path(":memory:"):
             os.chmod(path, 0o600)
         return cls(conn, path)
@@ -158,12 +162,8 @@ class Session:
     def __enter__(self) -> Session:
         return self
 
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
+    def __exit__(self, exc_type: type[BaseException] | None,
+                 exc: BaseException | None, tb: TracebackType | None) -> None:
         self.close()
 
     def backup_to(self, target: Path) -> None:
@@ -274,56 +274,48 @@ class Session:
             refuse("actor_required", "audited writes need an actor bound to the session")
         return resolved
 
-    def audit(
-        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = ""
-    ) -> None:
+    def _prev_hash(self) -> str:
+        """The hash the next audit row chains onto, or a refusal.
+
+        A log holding only legacy empty-hash rows anchors the first
+        chained row to the genesis value; an unchained row after
+        chained rows, or a malformed head hash, refuses the write
+        instead of forking the chain around the damage.
+        """
+        last = self.fetchone("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1")
+        if last is None or last["entry_hash"] == "":
+            if last is not None and self.scalar_int(
+                "SELECT COUNT(*) AS n FROM audit_log WHERE entry_hash <> ''"):
+                refuse("audit_chain_broken",
+                    "latest audit row is unchained after chained rows;"
+                    " refusing to fork the audit chain")
+            return AUDIT_GENESIS_HASH
+        head = last["entry_hash"]
+        if audit_hash_valid(head):
+            return head
+        refuse("audit_chain_broken",
+            "latest audit entry hash is malformed; refusing to chain onto it")
+
+    def audit(self, actor: str, action: str, entity: str,
+              entity_id: int = 0, detail: str = "") -> None:
         """Append one hash-chained audit row in the write transaction.
 
         The predecessor is read and the entry hash computed inside
         the transaction (a savepoint when nested in the write it
         describes, ``BEGIN IMMEDIATE`` when standalone), so two
         writers cannot both chain onto the same predecessor and a
-        rolled-back write leaves no orphan link. A log holding only
-        legacy empty-hash rows anchors the first chained row to the
-        genesis value; an unchained row after chained rows, or a
-        malformed head hash, refuses the write instead of forking
-        the chain around the damage.
+        rolled-back write leaves no orphan link.
         """
         actor = self._resolve_actor(actor)
         with self.transaction():
-            last = self.fetchone("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1")
-            if last is None:
-                prev_hash = AUDIT_GENESIS_HASH
-            elif last["entry_hash"] == "":
-                if self.scalar_int("SELECT COUNT(*) AS n FROM audit_log WHERE entry_hash <> ''"):
-                    refuse(
-                        "audit_chain_broken",
-                        "latest audit row is unchained after chained rows;"
-                        " refusing to fork the audit chain",
-                    )
-                prev_hash = AUDIT_GENESIS_HASH
-            elif audit_hash_valid(last["entry_hash"]):
-                prev_hash = last["entry_hash"]
-            else:
-                refuse(
-                    "audit_chain_broken",
-                    "latest audit entry hash is malformed; refusing to chain onto it",
-                )
+            prev_hash = self._prev_hash()
             created_at = now_iso()
-            entry_hash = audit_entry_hash(
-                prev_hash=prev_hash,
-                actor=actor,
-                action=action,
-                entity=entity,
-                entity_id=entity_id,
-                detail=detail,
-                created_at=created_at,
-            )
+            entry_hash = audit_entry_hash(prev_hash=prev_hash, actor=actor, action=action,
+                entity=entity, entity_id=entity_id, detail=detail, created_at=created_at)
             self.execute(
                 "INSERT INTO audit_log(actor, action, entity, entity_id, detail,"
                 " created_at, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (actor, action, entity, entity_id, detail, created_at, prev_hash, entry_hash),
-            )
+                (actor, action, entity, entity_id, detail, created_at, prev_hash, entry_hash))
 
     def verify_audit_chain(self) -> dict[str, object]:
         """Verify the whole audit chain, first broken link stated."""
@@ -337,15 +329,8 @@ class Session:
         except sqlite3.IntegrityError as exc:
             raise refused("integrity_error", f"{table}: {exc}") from exc
 
-    def insert(
-        self,
-        table: str,
-        values: dict[str, Value],
-        *,
-        action: str,
-        actor: str = "",
-        audit: bool = True,
-    ) -> int:
+    def insert(self, table: str, values: dict[str, Value], *, action: str,
+               actor: str = "", audit: bool = True) -> int:
         """Insert one row through the choke point and audit it atomically."""
         check_table(table)
         columns = [check_column(name) for name in values]
@@ -358,17 +343,9 @@ class Session:
                 self.audit(actor, action, table, row_id, str(values.get("code") or ""))
             return row_id
 
-    def update(
-        self,
-        table: str,
-        row_id: int,
-        values: dict[str, Value],
-        *,
-        action: str,
-        actor: str = "",
-        expect: dict[str, Value] | None = None,
-        detail: str = "",
-    ) -> None:
+    def update(self, table: str, row_id: int, values: dict[str, Value], *,
+               action: str, actor: str = "", expect: dict[str, Value] | None = None,
+               detail: str = "") -> None:
         """Update one row, optionally guarded by expected current values.
 
         The audit detail states ``field: old->new`` per changed
@@ -409,17 +386,8 @@ class Session:
             )
             self.audit(actor, action, table, row_id, changes + (f" | {detail}" if detail else ""))
 
-    def transition(
-        self,
-        table: str,
-        row_id: int,
-        to_status: str,
-        *,
-        action: str,
-        expect_status: str,
-        actor: str = "",
-        detail: str = "",
-    ) -> None:
+    def transition(self, table: str, row_id: int, to_status: str, *, action: str,
+                   expect_status: str, actor: str = "", detail: str = "") -> None:
         """Move one row to a new status, guarded by its current one.
 
         Status-only transitions are the common write; stating the
@@ -427,15 +395,8 @@ class Session:
         line naming its table, action and expected current status,
         through the same audited update path.
         """
-        self.update(
-            table,
-            row_id,
-            {"status": to_status},
-            action=action,
-            actor=actor,
-            expect={"status": expect_status},
-            detail=detail,
-        )
+        self.update(table, row_id, {"status": to_status}, action=action, actor=actor,
+            expect={"status": expect_status}, detail=detail)
 
     def _corrupt_setting(self, key: str, kind: str, raw: str) -> NoReturn:
         """A hand-edited setting row is unusable environment (exit 2)."""
@@ -443,12 +404,17 @@ class Session:
             "corrupt_setting", f"setting {key} is not {kind}: {raw!r}", key=key
         ) from None
 
-    def get_setting(self, key: str, default: str = "") -> str:
-        get_setting_row = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
-        return str(get_setting_row["value"]) if get_setting_row else default
+    def _setting_row(self, key: str) -> Row | None:
+        return self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
 
-    def setting_int(self, key: str, default: int) -> int:
-        """Integer setting, typed refusal when the stored value is corrupt.
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self._setting_row(key)
+        return str(row["value"]) if row else default
+
+    def _setting_parsed(self, key: str, default: Callable[[], _T],
+                        parse: Callable[[str], _T], kind: str,
+                        errors: type[Exception]) -> _T:
+        """A typed setting; a corrupt stored value refuses typed.
 
         Settings validate on write, but a hand-edited or legacy row
         must fail as unusable environment (exit 2), never as a bare
@@ -456,21 +422,20 @@ class Session:
         """
         raw = self.get_setting(key)
         if not raw:
-            return default
+            # The default is built only here: a decimal default string
+            # is parsed only when the setting is actually unset.
+            return default()
         try:
-            return int(raw)
-        except ValueError:
-            self._corrupt_setting(key, "an integer", raw)
+            return parse(raw)
+        except errors:
+            self._corrupt_setting(key, kind, raw)
+
+    def setting_int(self, key: str, default: int) -> int:
+        return self._setting_parsed(key, lambda: default, int, "an integer", ValueError)
 
     def setting_decimal(self, key: str, default: str) -> Decimal:
-        """Decimal setting with the same corrupt-row contract as ints."""
-        raw = self.get_setting(key)
-        if not raw:
-            return Decimal(default)
-        try:
-            return Decimal(raw)
-        except InvalidOperation:
-            self._corrupt_setting(key, "a decimal", raw)
+        return self._setting_parsed(
+            key, lambda: Decimal(default), Decimal, "a decimal", InvalidOperation)
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
         """Settings writes use the same audited path as every other write.
@@ -480,7 +445,7 @@ class Session:
         distinguishable from overwriting an empty value.
         """
         with self.transaction():
-            before = self.fetchone("SELECT value FROM settings WHERE key = ?", (key,))
+            before = self._setting_row(key)
             self.execute(
                 "INSERT INTO settings(key, value) VALUES (?, ?)"
                 " ON CONFLICT(key) DO UPDATE SET value = excluded.value",

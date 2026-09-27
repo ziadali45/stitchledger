@@ -11,7 +11,7 @@ import ast
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import cast
+from typing import TypeGuard, cast
 
 from stitchledger import validate as v
 from stitchledger.calc_model_expr import (
@@ -38,9 +38,13 @@ BOARD_ROW_CAP = 500
 _CAP_KEYS = frozenset({"total", "returned", "truncated"})
 
 
-def _cap_rows(
-    entries: list[Payload], limit: int | None = None
-) -> tuple[list[Payload], Payload]:
+def _is_int(value: object) -> TypeGuard[int]:
+    """An exact integer, never a bool wearing int's clothes."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _cap_rows(entries: list[Payload],
+              limit: int | None = None) -> tuple[list[Payload], Payload]:
     """Cut shaped entries to the emitted page, stating the cut.
 
     ``total`` counts every row eligible to emit (after any ``keep``
@@ -53,9 +57,7 @@ def _cap_rows(
     callers fetch and shape the whole book first, so verdicts and
     counts computed before this cut stay whole-book.
     """
-    if limit is not None and (
-        isinstance(limit, bool) or not isinstance(limit, int) or limit < 1
-    ):
+    if limit is not None and (not _is_int(limit) or limit < 1):
         fail("bad_board_row", f"board limit {limit!r} is not a positive integer")
     page_size = BOARD_ROW_CAP if limit is None else min(limit, BOARD_ROW_CAP)
     page = entries[:page_size]
@@ -108,30 +110,24 @@ def _row_helpers() -> dict[str, object]:
 
 def _helpers(as_of: date) -> dict[str, object]:
     """Named exact helpers every declared board expression may call."""
+    def parse(value: object) -> date:
+        return v.parse_date(value, "date")
+
     return { **_row_helpers(),
-        "date_of": lambda value: v.parse_date(value, "date"),
-        "days_to": lambda value: (v.parse_date(value, "date") - as_of).days,
-        "days_since": lambda value: (as_of - v.parse_date(value, "date")).days,
-        "between": lambda start, end: (
-            (v.parse_date(end, "date") - v.parse_date(start, "date")).days
-        ),
+        "date_of": parse,
+        "days_to": lambda value: (parse(value) - as_of).days,
+        "days_since": lambda value: (as_of - parse(value)).days,
+        "between": lambda start, end: (parse(end) - parse(start)).days,
         "as_of_text": as_of.isoformat(),
         "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
-        "business_date_plus": lambda days: add_business_days(
-            as_of, int(days)
-        ).isoformat(),
+        "business_date_plus": lambda days: add_business_days(as_of, int(days)).isoformat(),
         "business_days_between": lambda start, end: business_days_between(
-            v.parse_date(start, "date"), v.parse_date(end, "date")
-        ),
-        "business_days_to": lambda value: business_days_between(
-            as_of, v.parse_date(value, "date")
-        ),
+            parse(start), parse(end)),
+        "business_days_to": lambda value: business_days_between(as_of, parse(value)),
         "business_days_until": lambda value: business_days_between(
-            as_of - timedelta(days=1), v.parse_date(value, "date")
-        ),
+            as_of - timedelta(days=1), parse(value)),
         "shift_date": lambda value, days: (
-            v.parse_date(value, "date") + timedelta(days=int(days))
-        ).isoformat(),
+            parse(value) + timedelta(days=int(days))).isoformat(),
     }
 
 
@@ -140,7 +136,7 @@ def _total(entries: list[Payload]) -> Callable[[str], int | Decimal]:
 
     def total(field: str) -> int | Decimal:
         values = [entry[field] for entry in entries if entry.get(field) is not None]
-        if all(isinstance(value, int) and not isinstance(value, bool) for value in values):
+        if all(_is_int(value) for value in values):
             return sum(cast("list[int]", values))
         return sum((Decimal(str(value)) for value in values), Decimal(0))
 
@@ -175,7 +171,7 @@ def _totals_by(
         value = entry.get(summed)
         if value is None:
             continue
-        if isinstance(value, int) and not isinstance(value, bool):
+        if _is_int(value):
             sums[group] += value
         else:
             sums[group] = Decimal(str(sums[group])) + Decimal(str(value))
@@ -217,30 +213,28 @@ def _counts_by(entries: list[Payload], field: str) -> dict[object, int]:
 
 def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
     """Aggregates over shaped entries for verdict and count rules."""
+
+    def where(field: str, value: object) -> list[Payload]:
+        return [entry for entry in entries if entry.get(field) == value]
+
+    def count(field: str, value: object) -> int:
+        return len(where(field, value))
+
     return {"entries": entries,
-        "n_state": lambda state: sum(1 for entry in entries if entry.get("state") == state),
+        "n_state": lambda state: count("state", state),
         "total": _total(entries),
         "vals": lambda field: [entry[field] for entry in entries],
-        "state_vals": lambda state, field: [
-            entry[field] for entry in entries if entry.get("state") == state
-        ],
-        "n_where": lambda field, value: sum(
-            1 for entry in entries if entry.get(field) == value
-        ),
-        "total_where": lambda field, value, summed: _total(
-            [entry for entry in entries if entry.get(field) == value]
-        )(summed),
+        "state_vals": lambda state, field: [entry[field] for entry in where("state", state)],
+        "n_where": count,
+        "total_where": lambda field, value, summed: _total(where(field, value))(summed),
         "counts_where": lambda field, values: {
-            value: sum(1 for entry in entries if entry.get(field) == value)
-            for value in values
+            value: count(field, value) for value in values
         },
         "names_where": lambda field, value, name: [
-            entry[name] for entry in entries if entry.get(field) == value
+            entry[name] for entry in where(field, value)
         ],
         "sorted_unique": lambda values: sorted(set(values)),
-        "first_where": lambda field, value: next(
-            (entry for entry in entries if entry.get(field) == value), None
-        ),
+        "first_where": lambda field, value: next(iter(where(field, value)), None),
         "counts_by": lambda field: _counts_by(entries, field),
         "totals_by": lambda field, summed: _totals_by(entries, field, summed),
         "totals_by_where": lambda field, summed, where_field, where_values: _totals_by(
@@ -262,7 +256,7 @@ def _column_totals(rows: list[dict[str, object]]) -> dict[str, object]:
     totals: dict[str, object] = {}
     for row in rows:
         for column, value in row.items():
-            if isinstance(value, int) and not isinstance(value, bool):
+            if _is_int(value):
                 totals[f"total_{column}"] = cast(int, totals.get(f"total_{column}", 0)) + value
     return totals
 
@@ -313,12 +307,7 @@ def _shape_entries(
     entries: list[Payload] = []
     intermediates: list[Payload] = []
     for row in rows:
-        env: dict[str, object] = {
-            **helpers,
-            **(extra or {}),
-            **totals,
-            **row,
-        }
+        env: dict[str, object] = {**helpers, **(extra or {}), **totals, **row}
         if uses_prior:
             env["prior"] = list(intermediates)
         entry: Payload = {}

@@ -11,7 +11,8 @@ import contextlib
 import re
 import shutil
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -78,6 +79,23 @@ def _expected_tables(version: int) -> set[str]:
     return tables
 
 
+@contextmanager
+def _probe(source: Path) -> Iterator[sqlite3.Connection]:
+    """A backup file opened read-only; unreadable refuses typed.
+
+    The gate and the verify report probe the same file the same
+    way: mode=ro so nothing writes, and a database error anywhere
+    in the probe is the stable ``backup_corrupt`` refusal.
+    """
+    probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
+    try:
+        yield probe
+    except sqlite3.DatabaseError as exc:
+        raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
+    finally:
+        probe.close()
+
+
 def _validate_backup(source: Path, actor: str) -> int:
     """Prove a backup is a sound factory database before any swap.
 
@@ -88,8 +106,7 @@ def _validate_backup(source: Path, actor: str) -> int:
     the factory out of its own ledger) all refuse here, while the
     live database is still untouched.
     """
-    probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
-    try:
+    with _probe(source) as probe:
         integrity = probe.execute("PRAGMA integrity_check").fetchone()
         if not integrity or integrity[0] != "ok":
             refuse("backup_corrupt", "backup failed integrity check")
@@ -126,10 +143,6 @@ def _validate_backup(source: Path, actor: str) -> int:
                 " restoring would lock the factory out", actor=actor,
             )
         return version
-    except sqlite3.DatabaseError as exc:
-        raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
-    finally:
-        probe.close()
 
 
 # Bookkeeping tables whose live counts move without the ledger
@@ -197,9 +210,8 @@ def _backup_verify(ctx: Context, source: Path) -> tuple[Payload, int]:
     """
     version = _validate_backup(source, ctx.actor)
     session = ctx.db()
-    probe = sqlite3.connect(f"file:{quote(str(source))}?mode=ro", uri=True)
-    probe.row_factory = sqlite3.Row
-    try:
+    with _probe(source) as probe:
+        probe.row_factory = sqlite3.Row
         integrity = [str(row[0]) for row in probe.execute("PRAGMA integrity_check")]
         foreign_key_violations = len(probe.execute("PRAGMA foreign_key_check").fetchall())
         present = {str(row[0]) for row in probe.execute(_TABLES_SQL)}
@@ -209,14 +221,10 @@ def _backup_verify(ctx: Context, source: Path) -> tuple[Payload, int]:
                 probe.execute(table_sql("SELECT COUNT(*) FROM {table}", table)).fetchone()[0]
             ),
         )
+        # The gate passed moments ago, so a database error here is
+        # the file changing under the probe; _probe refuses it with
+        # the same stable code the gate uses, never a bare crash.
         audit_rows = [dict(row) for row in probe.execute(AUDIT_SELECT + " ORDER BY id ASC")]
-    except sqlite3.DatabaseError as exc:
-        # The gate passed moments ago, so this is the file changing
-        # under the probe; it refuses with the same stable code a
-        # corrupt backup gets at the gate, never a bare crash.
-        raise refused("backup_corrupt", f"backup is not a readable database: {exc}") from exc
-    finally:
-        probe.close()
     live_present = {str(row["name"]) for row in session.fetchall(_TABLES_SQL)}
     live_counts = _row_counts(
         live_present,
@@ -337,36 +345,22 @@ def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 
 
 def data_commands() -> list[Command]:
-    return [ admin( "backup create",
-            _backup_create,
-            (req("path"),), mutation=True,
-            help="write a 0600 database backup",
-        ),
-        admin( "backup restore",
-            _backup_restore,
-            (req("path"),
-                Arg("verify", kind="bool",
-                    help="verify the backup against the live database without restoring"),
-            ), mutation=True,
-            help="restore a verified backup, or verify only with --verify",
-        ),
-        admin( "bundle export",
-            _bundle_export,
-            (req("path"),), mutation=True,
-            help="export a schema-contract bundle",
-        ),
-        admin( "bundle import",
-            _bundle_import,
-            (req("path"),), mutation=True,
-            help="import a bundle with per-row refusals",
-        ),
-        admin( "bundle check",
-            _bundle_check,
-            (req("path"),),
-            help="validate a bundle contract without applying",
-        ),
-        admin( "bundle schema",
-            lambda ctx, values: contract_schema(),
-            help="print the bundle contract schema",
-        ),
-    ]
+    # Admin rows: path, handler, arguments, help, mutation.
+    rows = (
+        ("backup create", _backup_create, (req("path"),),
+         "write a 0600 database backup", True),
+        ("backup restore", _backup_restore,
+         (req("path"), Arg("verify", kind="bool",
+              help="verify the backup against the live database without restoring")),
+         "restore a verified backup, or verify only with --verify", True),
+        ("bundle export", _bundle_export, (req("path"),),
+         "export a schema-contract bundle", True),
+        ("bundle import", _bundle_import, (req("path"),),
+         "import a bundle with per-row refusals", True),
+        ("bundle check", _bundle_check, (req("path"),),
+         "validate a bundle contract without applying", False),
+        ("bundle schema", lambda ctx, values: contract_schema(), (),
+         "print the bundle contract schema", False),
+    )
+    return [admin(path, handler, args, help=help, mutation=mutation)
+            for path, handler, args, help, mutation in rows]
