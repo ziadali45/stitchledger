@@ -55,10 +55,10 @@ from stitchledger.domain_quality_boards import (
     inspector_workload_board,
     rework_ageing_cost,
 )
-from stitchledger.domain_reservation_expiry import reservation_expiry_board
+from stitchledger.domain_reservation_expiry import reservation_expiry_or_release
 from stitchledger.domain_rework import defect_profile, first_pass, rework_summary
 from stitchledger.domain_rework_economics import rework_economics_board
-from stitchledger.domain_rework_repeat import rework_repeat_board
+from stitchledger.domain_rework_repeat import rework_repeat_or_recurrence
 from stitchledger.domain_risk_boards import fabric_cover_horizon
 from stitchledger.domain_route import finishing_rework, finishing_route
 from stitchledger.domain_shipment_invoice import shipment_invoice_gap_board
@@ -77,7 +77,7 @@ from stitchledger.domain_supply_boards import (
 )
 from stitchledger.domain_switching import buyer_switching, rectifying_plan, switching_board
 from stitchledger.domain_techpack import tech_pack_check
-from stitchledger.domain_tna_owner_load import tna_owner_load_board
+from stitchledger.domain_tna_owner_load import tna_owner_load_or_rebalance
 from stitchledger.domain_trade import landed_cost_board
 from stitchledger.domain_trade_boards import (
     booking_cutoff_board,
@@ -102,7 +102,8 @@ PO = "purchase_orders"
 def analytics_commands() -> list[Command]:
     return command_table(
         quality_read_rows( ("quality aql-pass-rate", aql_pass_rate_board, ("aql_failing",)),
-            ("quality rework-repeat", rework_repeat_board, ("rework_systemic",)),
+            ("quality rework-repeat", rework_repeat_or_recurrence,
+                ("rework_systemic", "recurrence_systemic", "recurrence_watch")),
             ("quality inspection-backlog", inspection_backlog_board, ("backlog_stale",)),
             ("quality rework-summary", rework_summary, ("aged_backlog",)),
             ("quality first-pass", first_pass),
@@ -113,9 +114,11 @@ def analytics_commands() -> list[Command]:
             ("quality rework-economics", rework_economics_board,
                 ("backlog_exceeds_week", "scrap_cheaper")),
         ),
-        query_rows( ("planning tna-owner-load", tna_owner_load_board, ("owners_loaded",)),
+        query_rows( ("planning tna-owner-load", tna_owner_load_or_rebalance,
+                ("owners_loaded", "rebalance_proposed", "rebalance_unresolvable")),
             ("planning style-mix", style_mix_board, ("style_concentrated",)),
-            ("fabric reservation-expiry", reservation_expiry_board, ("holds_at_risk",)),
+            ("fabric reservation-expiry", reservation_expiry_or_release,
+                ("holds_at_risk", "release_shortfall", "release_candidates_found")),
             ("planning cut-efficiency", cut_efficiency_or_waste,
                 ("markers_wasteful", "fabric_waste_opportunity", "fabric_waste_unpriced")),
             ("planning size-mix", size_mix_board, ("mix_concentrated",)),
