@@ -202,11 +202,11 @@ def verify_audit_rows(rows: Iterable[dict[str, object]]) -> dict[str, object]:
             )
         ):
             return broken(row_id, "malformed_row")
-        # Narrowed by the check above; stated for the type checker.
-        assert isinstance(prev_hash, str) and isinstance(entry_hash, str)
-        assert isinstance(actor, str) and isinstance(action, str)
-        assert isinstance(entity, str) and isinstance(detail, str)
-        assert isinstance(created_at, str)
+        # Narrowed by the malformed-row check above.
+        prev_hash, entry_hash, actor, action, entity, detail, created_at = (
+            str(prev_hash), str(entry_hash), str(actor), str(action),
+            str(entity), str(detail), str(created_at),
+        )
         if not prev_hash or not entry_hash:
             return broken(row_id, "missing_hash")
         if not audit_hash_valid(prev_hash) or not audit_hash_valid(entry_hash):

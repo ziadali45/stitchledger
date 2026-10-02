@@ -287,8 +287,8 @@ Leaf commands: 510
   Received rolls still inside their relaxation window before cutting. Permission: fabric.
 - `stitchledger fabric reservation-continuity --min-dominant-bp VALUE --lose-roll VALUE --lose-supplier VALUE --delay-days VALUE --as-of VALUE`
   Held reservations per order: does one shade lot dominate?. Permission: fabric.
-- `stitchledger fabric reservation-expiry --as-of VALUE`
-  Held reservations by order with hold age and days to ship. Permission: read.
+- `stitchledger fabric reservation-expiry --as-of VALUE --mode VALUE --value-cents-per-metre VALUE --target-free-m VALUE --min-hold-days VALUE --protect-ship-within-days VALUE`
+  Reservation expiry by order, or release plan in release_plan mode. Permission: read.
 - `stitchledger fabric roll-end-plan --fabric-code VALUE* --colour VALUE* --shade-lot VALUE* --required-m VALUE*`
   Whole rolls from one shade lot covering a lay, least remnant left. Permission: fabric.
 - `stitchledger fabric shade-fragmentation --as-of VALUE`
@@ -729,8 +729,8 @@ Leaf commands: 510
   Subcontract vendor yield, rejection and overdue open quantity. Permission: read.
 - `stitchledger planning tna-float --as-of VALUE`
   Float left in each open order's time-and-action calendar. Permission: read.
-- `stitchledger planning tna-owner-load --as-of VALUE`
-  Open TNA tasks, overdue and blocked counts by owner. Permission: read.
+- `stitchledger planning tna-owner-load --as-of VALUE --mode VALUE --relief-owners VALUE --horizon-days VALUE --overdue-weight VALUE --target-max-share-pct VALUE --blocked-weight VALUE --max-tasks-per-owner VALUE`
+  TNA owner load, or its rebalance proposal in rebalance mode. Permission: read.
 - `stitchledger planning tna-slack --as-of VALUE`
   Open TNA tasks by order with overdue and blocked counts. Permission: read.
 - `stitchledger planning utility-cost --as-of VALUE --days VALUE --mode VALUE --factors VALUE --options VALUE --target-reduction-pct VALUE --target-kg VALUE --budget-cents VALUE --lifetime-years VALUE`
@@ -871,8 +871,8 @@ Leaf commands: 510
   Open rework pieces aged and priced at a stated piece cost. Permission: quality.
 - `stitchledger quality rework-economics --as-of VALUE --rework-cents-per-piece VALUE* --scrap-cents-per-piece VALUE* --daily-capacity-pieces VALUE`
   Open rework queue by defect code: cost, scrap alternative, clearance. Permission: quality.
-- `stitchledger quality rework-repeat --as-of VALUE`
-  Rework orders, distinct bundles and repeat share by defect. Permission: quality.
+- `stitchledger quality rework-repeat --as-of VALUE --mode VALUE --lookback-days VALUE --horizon-days VALUE --watch-expected-pieces VALUE --repair-cents-per-piece VALUE --daily-capacity-pieces VALUE`
+  Repeat rework by defect, or its recurrence forecast in recurrence mode. Permission: quality.
 - `stitchledger quality rework-summary --as-of VALUE`
   Open rework aged into buckets, with scrap share of closed work. Permission: quality.
 - `stitchledger quality severity-mix --as-of VALUE --days VALUE`
