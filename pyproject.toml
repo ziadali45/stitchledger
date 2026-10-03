@@ -9,7 +9,7 @@ description = "Garment manufacturing operations CLI: orders, fabric, cutting, se
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Ziad Yasser", email = "Yziad845@gmail.com" }]
+authors = [{ name = "Ziad Ali" }]
 dependencies = [
     "structlog>=24.1,<27",
     "sentry-sdk>=2.0,<4",
