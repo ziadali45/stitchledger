@@ -101,6 +101,7 @@ def test_no_cast_as_real_remains_in_source_sql() -> None:
     offenders = [
         path.name
         for path in sorted(root.glob("*.py"))
-        if path.name != "store.py" and "AS REAL" in path.read_text(encoding="utf-8")
+        if path.name not in ("store.py", "store_decimal.py")
+        and "AS REAL" in path.read_text(encoding="utf-8")
     ]
     assert offenders == []

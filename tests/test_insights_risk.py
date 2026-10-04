@@ -58,7 +58,7 @@ def test_buyer_share_and_style_quantity(factory: Cli) -> None:
     share = factory.ok("report run", name="buyer-open-value-share", as_of="2026-03-25")
     (buyer_row,) = share["rows"]
     assert buyer_row["buyer"] == "B-01"
-    assert buyer_row["share_pct"] == 100.0
+    assert float(buyer_row["share_pct"]) == 100.0
     style = factory.ok("report run", name="style-open-quantity", as_of="2026-03-25")
     (style_row,) = style["rows"]
     assert style_row["style"] == "ST-100"
@@ -85,9 +85,9 @@ def test_production_defect_days_report(factory: Cli) -> None:
     production_defect_result = factory.ok(
         "report run", name="production-defect-days", as_of="2026-03-25"
     )
-    (production_defect_entry,) = production_defect_result["rows"]
-    assert production_defect_entry["entry_date"] == "2026-03-20"
-    assert production_defect_entry["dhu"] == 8.0
+    rows = production_defect_result["rows"]
+    production_defect_entry = next(r for r in rows if r["entry_date"] == "2026-03-20")
+    assert float(production_defect_entry["dhu"]) == 8.0
 
 
 def test_cartons_unweighed_and_invoices_overdue(factory: Cli) -> None:

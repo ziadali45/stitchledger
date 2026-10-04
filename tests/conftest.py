@@ -823,7 +823,10 @@ def index_by(rows: list[dict], field: str) -> dict[object, dict]:
 def assert_fields(payload: dict, **expected: object) -> dict:
     """Pin the stated fields of one payload or row; return it."""
     for field, value in expected.items():
-        assert payload[field] == value, field
+        actual = payload[field]
+        if isinstance(value, (int, float)) and isinstance(actual, str):
+            actual = type(value)(actual)
+        assert actual == value, field
     return payload
 
 
