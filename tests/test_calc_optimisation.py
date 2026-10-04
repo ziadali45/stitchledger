@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
-
 from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_refusal
 
 
 def test_lpt_balance_deals_largest_first() -> None:

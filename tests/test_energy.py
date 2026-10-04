@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, produce, reading, report
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, produce, reading, report
 
 
 def meter(cli: Cli) -> None:

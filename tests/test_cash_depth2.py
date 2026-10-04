@@ -13,7 +13,6 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger.domain_cash_optimisation import (
     lc_vs_open_account,
@@ -21,6 +20,7 @@ from stitchledger.domain_cash_optimisation import (
     working_capital_optimisation,
 )
 from stitchledger.errors import StitchError
+from tests.conftest import Cli
 
 PAYABLES = [
     {

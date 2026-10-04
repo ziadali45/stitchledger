@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, refused_call
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, refused_call
 
 # PO-1: 1000 x 625c = 625000c order value, 100bp/week = 6250c per week,
 # default cap 1000bp = 62500c. Ship date 2026-04-01.

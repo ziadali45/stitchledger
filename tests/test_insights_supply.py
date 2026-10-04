@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, rows, trim_stock
-
 from stitchledger.insights_supply import SUPPLY_REPORTS
+from tests.conftest import Cli, rows, trim_stock
 
 
 def test_supply_report_catalogue_is_fifteen_distinct() -> None:

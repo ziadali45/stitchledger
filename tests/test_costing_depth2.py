@@ -10,11 +10,11 @@ import sqlite3
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger.domain_costing_sensitivity import cost_sensitivity, style_cost
 from stitchledger.errors import StitchError
 from stitchledger.store import Session
+from tests.conftest import Cli
 
 SEEDED = {
     "fabric_cents": "247.20",

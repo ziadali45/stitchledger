@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
-
 from stitchledger.engine import run_calc
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 SUSTAINABILITY_CASES = calc_rows(
     "garment-carbon-footprint|pieces,fabric_kg_per_piece,fabric_factor_kg_co2e_per_kg,"

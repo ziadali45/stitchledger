@@ -13,11 +13,10 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from tests.conftest import assert_calc_refusal, calc_cases, calc_refusals, calc_rows, refusal_rows
-from tests.conftest import refused_call as depth_refused_call
-
 from stitchledger import calc_expr, validate
 from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_refusal, calc_cases, calc_refusals, calc_rows, refusal_rows
+from tests.conftest import refused_call as depth_refused_call
 
 # Text, code and email gates: trimming is stated, controls refuse.
 

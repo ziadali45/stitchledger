@@ -12,8 +12,6 @@ import random
 import sqlite3
 from decimal import Decimal
 
-from tests.conftest import Cli, inspect_roll_ok
-
 from stitchledger.domain_fabric_depth import (
     OrderDemand,
     RemnantPiece,
@@ -21,6 +19,7 @@ from stitchledger.domain_fabric_depth import (
     optimise_continuity,
     optimise_remnants,
 )
+from tests.conftest import Cli, inspect_roll_ok
 
 
 def add_roll(factory: Cli, code: str, lot: str, metres: str) -> None:
