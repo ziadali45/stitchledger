@@ -186,7 +186,8 @@ def test_calc_commands(cli: Cli) -> None:
     bad_param = cli.refused("calc run", name="margin", params="price_cents", expect=2)
     assert bad_param["error"] == "bad_param"
     # Semicolon grammar: list values keep their commas through the CLI.
-    listed = cli.ok( "calc run",
+    listed = cli.ok(
+        "calc run",
         name="critical-chain-slack",
         params="durations=5,3,7,4;deadline_days=25;buffer_days=2",
     )
@@ -203,8 +204,13 @@ def test_report_commands(factory: Cli) -> None:
     assert "orders-by-status" in {row["name"] for row in listing["rows"]}
     report_commands_result = factory.ok("report run", name="orders-by-status", as_of="2026-02-01")
     assert report_commands_result["rows"] == [
-        {"currency": "USD", "status": "confirmed", "orders": 1,
-         "pieces": 1000, "value_cents": 625000}
+        {
+            "currency": "USD",
+            "status": "confirmed",
+            "orders": 1,
+            "pieces": 1000,
+            "value_cents": 625000,
+        }
     ]
     unknown = factory.refused("report run", name="nope", expect=2)
     assert unknown["error"] == "unknown_report"

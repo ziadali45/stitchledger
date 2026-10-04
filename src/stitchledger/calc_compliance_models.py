@@ -47,9 +47,8 @@ def needle_control_reconciliation(values: Values) -> CalcResult:
     )
 
 
-
-
-@C( "flow_m3_per_day cod_mg_per_litre bod_mg_per_litre tss_mg_per_litre "
+@C(
+    "flow_m3_per_day cod_mg_per_litre bod_mg_per_litre tss_mg_per_litre "
     "cod_limit_mg_per_litre bod_limit_mg_per_litre tss_limit_mg_per_litre"
 )
 def wastewater_discharge_load(values: Values) -> CalcResult:
@@ -105,9 +104,7 @@ def noise_exposure_dose(values: Values) -> CalcResult:
         # decibels over ninety, as an exact Decimal power.
         allowable_hours = Decimal(8) / Decimal(2) ** ((levels[slot] - 90) / 5)
         dose_pct += segment_hours[slot] / allowable_hours * 100
-    twa_dba = (
-        90 + Decimal("16.61") * (dose_pct / 100).log10() if dose_pct > 0 else Decimal(0)
-    )
+    twa_dba = 90 + Decimal("16.61") * (dose_pct / 100).log10() if dose_pct > 0 else Decimal(0)
     return "noise_over_limit" if dose_pct > 100 else "noise_within_limit", {
         "segments": segments,
         "total_hours": v.quantize(total_hours),
@@ -157,7 +154,8 @@ def heat_stress_wbgt(values: Values) -> CalcResult:
     }
 
 
-_COMPLIANCE_ROWS_1 = model_rows("quality",
+_COMPLIANCE_ROWS_1 = model_rows(
+    "quality",
     "metal-detector-sensitivity|ferrous_mm ferrous_limit_mm nonferrous_mm "
     "nonferrous_limit_mm stainless_mm stainless_limit_mm|ferrous:positive,"
     "ferrous_limit:positive,nonferrous:positive,nonferrous_limit:positive,"

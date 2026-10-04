@@ -12,20 +12,24 @@ from stitchledger.report_types import PRODUCTION_LINE_FROM, STYLE_ORDER_FROM, Re
 VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "buyer-order-velocity-by-month | Orders and value by buyer and order month | SELECT "
     "b.code AS buyer, substr(po.order_date, 1, 7) AS order_month, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, " +
-    rt.ORDER_VALUE_SUM + rt.BUYER_ORDER_FROM +
-    "GROUP BY b.code, order_month ORDER BY order_month DESC, value_cents DESC",
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
+    + rt.ORDER_VALUE_SUM
+    + rt.BUYER_ORDER_FROM
+    + "GROUP BY b.code, order_month ORDER BY order_month DESC, value_cents DESC",
     "line-defect-velocity-by-week | Defects by line and production week | SELECT "
     "sl.code AS line, strftime('%Y-W%W', pe.entry_date) AS week, "
-    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects " + PRODUCTION_LINE_FROM +
-    "GROUP BY sl.code, week ORDER BY week DESC, defects DESC",
+    "SUM(pe.produced) AS produced, SUM(pe.defects) AS defects "
+    + PRODUCTION_LINE_FROM
+    + "GROUP BY sl.code, week ORDER BY week DESC, defects DESC",
     "inspection-velocity-by-kind-month | Inspections by kind and month | SELECT "
     "kind, substr(inspected_date, 1, 7) AS month, COUNT(*) AS inspections, "
-    + rt.case_sum("result = 'accept'", "accepted") + rt.DEFECT_SUM_FROM +
-    "WHERE inspected_date != '' GROUP BY kind, month "
+    + rt.case_sum("result = 'accept'", "accepted")
+    + rt.DEFECT_SUM_FROM
+    + "WHERE inspected_date != '' GROUP BY kind, month "
     "ORDER BY month DESC, inspections DESC",
     "carton-value-density-by-colour | Carton pieces and weight density by colour | SELECT "
-    + rt.CARTON_COLOUR_PIECES + "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg, "
+    + rt.CARTON_COLOUR_PIECES
+    + "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg, "
     "dec_avg(quantity) AS avg_pieces_per_carton " + rt.CARTON_COLOUR_GROUP,
     "invoice-velocity-by-month | Invoices billed and paid by issue month | SELECT b.currency, "
     "substr(i.issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
@@ -34,8 +38,9 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY b.currency, issue_month ORDER BY issue_month DESC",
     "style-velocity-by-category-month | Orders by style category and order month | SELECT "
     "s.category, substr(po.order_date, 1, 7) AS order_month, "
-    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces " + STYLE_ORDER_FROM +
-    "GROUP BY s.category, order_month ORDER BY order_month DESC, pieces DESC",
+    "COUNT(po.id) AS orders, SUM(po.quantity) AS pieces "
+    + STYLE_ORDER_FROM
+    + "GROUP BY s.category, order_month ORDER BY order_month DESC, pieces DESC",
     "roll-receipt-velocity-by-month | Fabric rolls received by month and supplier | SELECT "
     "substr(received_date, 1, 7) AS received_month, supplier, COUNT(*) AS rolls, "
     "dec_round(dec_sum(length_m), 1) AS length_m "
@@ -44,27 +49,35 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "trim-stock-velocity-by-unit | Trim quantity and value velocity by unit | SELECT "
     "unit, COUNT(*) AS items, SUM(quantity) AS quantity, "
     "SUM(quantity * unit_cost_cents) AS stock_value_cents, "
-    "dec_avg(unit_cost_cents) AS avg_unit_cost_cents " + rt.TRIM_STOCK_FROM +
-    "GROUP BY unit ORDER BY stock_value_cents DESC",
+    "dec_avg(unit_cost_cents) AS avg_unit_cost_cents "
+    + rt.TRIM_STOCK_FROM
+    + "GROUP BY unit ORDER BY stock_value_cents DESC",
     "sample-velocity-by-kind-month | Samples sent by kind and month | SELECT "
-    "kind, substr(sent_date, 1, 7) AS sent_month, COUNT(*) AS samples, " + rt.DECIDED_SUM +
-    "FROM samples GROUP BY kind, sent_month ORDER BY sent_month DESC, samples DESC",
+    "kind, substr(sent_date, 1, 7) AS sent_month, COUNT(*) AS samples, "
+    + rt.DECIDED_SUM
+    + "FROM samples GROUP BY kind, sent_month ORDER BY sent_month DESC, samples DESC",
     "certificate-velocity-by-kind-year | Certificates issued by kind and year | SELECT "
     "kind, substr(issued_date, 1, 4) AS issued_year, COUNT(*) AS certificates, "
-    + rt.CERT_NEXT_EXPIRY + "GROUP BY kind, issued_year ORDER BY issued_year DESC, kind",
+    + rt.CERT_NEXT_EXPIRY
+    + "GROUP BY kind, issued_year ORDER BY issued_year DESC, kind",
     "machine-job-velocity-by-kind-month | Maintenance jobs by machine kind and month | SELECT "
     "m.kind, substr(mj.scheduled_date, 1, 7) AS scheduled_month, "
     "COUNT(mj.id) AS jobs, SUM(mj.downtime_minutes) AS downtime_minutes, "
-    "SUM(mj.cost_cents) AS cost_cents " + rt.MACHINE_JOB_FROM +
-    "GROUP BY m.kind, scheduled_month ORDER BY scheduled_month DESC, jobs DESC",
+    "SUM(mj.cost_cents) AS cost_cents "
+    + rt.MACHINE_JOB_FROM
+    + "GROUP BY m.kind, scheduled_month ORDER BY scheduled_month DESC, jobs DESC",
     "meter-cost-velocity-by-kind-month | Meter cost by kind and reading month | SELECT "
     "um.kind, substr(mr.reading_date, 1, 7) AS reading_month, "
     "COUNT(mr.id) AS readings, dec_round(dec_sum(mr.consumption), 2) AS consumption, "
-    + rt.METER_COST_SUM + rt.METER_READING_FROM +
-    "GROUP BY um.kind, reading_month ORDER BY reading_month DESC, cost_cents DESC",
-    "buyer-value-share | Buyer share of open order value | SELECT " + rt.BUYER_ORDER_COUNT +
-    rt.ORDER_VALUE_SUM_COMMA + "SUM(po.quantity) AS pieces " + rt.BUYER_ORDER_FROM +
-    "WHERE po.status NOT IN ('closed', 'cancelled') "
+    + rt.METER_COST_SUM
+    + rt.METER_READING_FROM
+    + "GROUP BY um.kind, reading_month ORDER BY reading_month DESC, cost_cents DESC",
+    "buyer-value-share | Buyer share of open order value | SELECT "
+    + rt.BUYER_ORDER_COUNT
+    + rt.ORDER_VALUE_SUM_COMMA
+    + "SUM(po.quantity) AS pieces "
+    + rt.BUYER_ORDER_FROM
+    + "WHERE po.status NOT IN ('closed', 'cancelled') "
     "GROUP BY b.code ORDER BY value_cents DESC, buyer",
     "defect-code-concentration | Defects concentrated by defect code | SELECT "
     "defect_code, severity, SUM(count) AS defects, "
@@ -77,16 +90,18 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY kind, result ORDER BY kind, inspections DESC",
     "carton-size-concentration | Cartons concentrated by size mix | SELECT "
     "size_mix, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    + rt.GROSS_KG_SUM + "FROM cartons GROUP BY size_mix ORDER BY pieces DESC, size_mix",
+    + rt.GROSS_KG_SUM
+    + "FROM cartons GROUP BY size_mix ORDER BY pieces DESC, size_mix",
     "invoice-status-concentration | Invoices concentrated by status | SELECT b.currency, "
     "i.status, COUNT(*) AS invoices, SUM(i.amount_cents) AS billed_cents, "
     "SUM(i.paid_cents) AS paid_cents FROM invoices i JOIN buyers b ON b.id=i.buyer_id "
     "GROUP BY b.currency, i.status ORDER BY billed_cents DESC, i.status",
     "style-order-concentration | Orders concentrated by style | SELECT b.currency, "
     "s.code AS style, s.category, COUNT(po.id) AS orders, "
-    "SUM(po.quantity) AS pieces, " +
-    rt.ORDER_VALUE_SUM + STYLE_ORDER_FROM +
-    "JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, s.code, s.category ORDER BY "
+    "SUM(po.quantity) AS pieces, "
+    + rt.ORDER_VALUE_SUM
+    + STYLE_ORDER_FROM
+    + "JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, s.code, s.category ORDER BY "
     "value_cents DESC, style",
     "roll-supplier-concentration | Fabric stock concentrated by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
@@ -94,33 +109,41 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     + "FROM fabric_rolls GROUP BY supplier ORDER BY length_m COLLATE DEC DESC, supplier",
     "trim-value-concentration | Trim stock value concentrated by item | SELECT "
     "code, item_code, unit, quantity, unit_cost_cents, "
-    "quantity * unit_cost_cents AS stock_value_cents, status " + rt.TRIM_STOCK_FROM +
-    "ORDER BY stock_value_cents DESC, code",
+    "quantity * unit_cost_cents AS stock_value_cents, status "
+    + rt.TRIM_STOCK_FROM
+    + "ORDER BY stock_value_cents DESC, code",
     "sample-decision-share | Sample decisions share by kind | SELECT "
     "kind, status, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY kind, status ORDER BY kind, samples DESC",
     "certificate-kind-concentration | "
-    "Certificates concentrated by kind | SELECT " + rt.CERT_KIND_COUNT
-    + rt.case_sum("expiry_date < :as_of", "expired") + rt.CERT_NEXT_EXPIRY +
-    "GROUP BY kind ORDER BY expired DESC, certificates DESC, kind",
+    "Certificates concentrated by kind | SELECT "
+    + rt.CERT_KIND_COUNT
+    + rt.case_sum("expiry_date < :as_of", "expired")
+    + rt.CERT_NEXT_EXPIRY
+    + "GROUP BY kind ORDER BY expired DESC, certificates DESC, kind",
     "machine-kind-concentration | Machines concentrated by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines FROM machines "
     "GROUP BY kind, status ORDER BY kind, machines DESC",
     "meter-kind-concentration | Meters and cost concentrated by kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, "
-    "dec_round(dec_sum(mr.consumption), 2) AS consumption, " + rt.METER_COST_SUM +
-    rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
+    "dec_round(dec_sum(mr.consumption), 2) AS consumption, "
+    + rt.METER_COST_SUM
+    + rt.METER_READING_LEFT_FROM
+    + rt.METER_KIND_GROUP,
     "average-order-size-by-buyer | Average order pieces and price by buyer | SELECT "
-    + rt.BUYER_ORDER_COUNT + "dec_avg(po.quantity) AS avg_pieces, "
+    + rt.BUYER_ORDER_COUNT
+    + "dec_avg(po.quantity) AS avg_pieces, "
     "dec_avg(po.unit_price_cents) AS avg_price_cents, "
-    "MIN(po.quantity) AS smallest_order, MAX(po.quantity) AS largest_order " + rt.BUYER_ORDER_FROM +
-    "GROUP BY b.code ORDER BY avg_pieces DESC, buyer",
+    "MIN(po.quantity) AS smallest_order, MAX(po.quantity) AS largest_order "
+    + rt.BUYER_ORDER_FROM
+    + "GROUP BY b.code ORDER BY avg_pieces DESC, buyer",
     "average-production-by-line | Average hourly production by line | SELECT "
     "sl.code AS line, COUNT(pe.id) AS entries, "
     "dec_avg(pe.produced) AS avg_produced, "
     "dec_avg(pe.defects) AS avg_defects, "
-    "dec_avg(pe.operators_present) AS avg_operators " + PRODUCTION_LINE_FROM +
-    "GROUP BY sl.code ORDER BY avg_produced DESC, line",
+    "dec_avg(pe.operators_present) AS avg_operators "
+    + PRODUCTION_LINE_FROM
+    + "GROUP BY sl.code ORDER BY avg_produced DESC, line",
     "average-defects-by-kind | Average sample and defects by inspection kind | SELECT "
     "kind, COUNT(*) AS inspections, dec_avg(sample_size) AS avg_sample, "
     "dec_avg(defects_found) AS avg_defects, "
@@ -140,8 +163,9 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "s.category, COUNT(po.id) AS orders, "
     "dec_avg(po.unit_price_cents) AS avg_price_cents, "
     "MIN(po.unit_price_cents) AS min_price_cents, "
-    "MAX(po.unit_price_cents) AS max_price_cents " + STYLE_ORDER_FROM +
-    "GROUP BY s.category ORDER BY avg_price_cents DESC, s.category",
+    "MAX(po.unit_price_cents) AS max_price_cents "
+    + STYLE_ORDER_FROM
+    + "GROUP BY s.category ORDER BY avg_price_cents DESC, s.category",
     "average-roll-length-by-supplier | Average roll length and points by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_avg(points) AS avg_points, "
     "dec_avg(gsm) AS avg_gsm, "
@@ -156,16 +180,20 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "MAX(round_no) AS max_round FROM samples "
     "GROUP BY kind ORDER BY avg_round DESC, kind",
     "average-certificate-life-by-kind | "
-    "Average certificate life days by kind | SELECT " + rt.CERT_KIND_COUNT +
-    "dec_avg(julianday(expiry_date) - julianday(issued_date)) AS avg_life_days, "
-    + rt.CERT_NEXT_EXPIRY + "GROUP BY kind ORDER BY avg_life_days DESC, kind",
+    "Average certificate life days by kind | SELECT "
+    + rt.CERT_KIND_COUNT
+    + "dec_avg(julianday(expiry_date) - julianday(issued_date)) AS avg_life_days, "
+    + rt.CERT_NEXT_EXPIRY
+    + "GROUP BY kind ORDER BY avg_life_days DESC, kind",
     "average-downtime-by-machine-kind | Average downtime by machine kind | SELECT "
     "m.kind, COUNT(mj.id) AS jobs, "
     "dec_avg(mj.downtime_minutes) AS avg_downtime_minutes, "
-    "dec_avg(mj.cost_cents) AS avg_cost_cents " + rt.MACHINE_JOB_FROM +
-    "GROUP BY m.kind ORDER BY avg_downtime_minutes DESC, m.kind",
+    "dec_avg(mj.cost_cents) AS avg_cost_cents "
+    + rt.MACHINE_JOB_FROM
+    + "GROUP BY m.kind ORDER BY avg_downtime_minutes DESC, m.kind",
     "average-meter-cost-by-kind | Average meter reading cost by kind | SELECT "
     "um.kind, COUNT(mr.id) AS readings, dec_avg(mr.cost_cents) AS avg_cost_cents, "
-    "MAX(mr.cost_cents) AS max_cost_cents " + rt.METER_READING_FROM +
-    "GROUP BY um.kind ORDER BY avg_cost_cents DESC, um.kind",
+    "MAX(mr.cost_cents) AS max_cost_cents "
+    + rt.METER_READING_FROM
+    + "GROUP BY um.kind ORDER BY avg_cost_cents DESC, um.kind",
 )

@@ -146,8 +146,9 @@ def _metres_text(metres: Decimal) -> str:
     return "0" if metres == 0 else format(metres.normalize(), "f")
 
 
-def _sequential(pieces: dict[str, _Piece],
-                demands: list[_Demand]) -> list[tuple[list[_Piece], str]]:
+def _sequential(
+    pieces: dict[str, _Piece], demands: list[_Demand]
+) -> list[tuple[list[_Piece], str]]:
     """Serve demands in priority order, each least-leftover on its own."""
     pool = dict(pieces)
     allocated: list[tuple[list[_Piece], str]] = []
@@ -203,8 +204,7 @@ def _joint(pieces: dict[str, _Piece], demands: list[_Demand]) -> list[list[_Piec
             return
         if optimistic == best_recovered:
             leftover_lb = sum(
-                (max(Decimal(0), selected[i] - d.needed) for i, d in enumerate(demands)),
-                Decimal(0),
+                (max(Decimal(0), selected[i] - d.needed) for i, d in enumerate(demands)), Decimal(0)
             )
             if leftover_lb > best_key[1] or (
                 leftover_lb == best_key[1] and sum(len(a) for a in assignment) > best_key[2]
@@ -257,8 +257,11 @@ class _Evaluation:
 def _evaluate(snapshot: _Snapshot, unavailable: dict[str, list[str]]) -> _Evaluation:
     pool: dict[_Group, dict[str, _Piece]] = {}
     for roll in snapshot.rolls.values():
-        if (roll.code not in unavailable and roll.status in ("inspected", "reserved")
-                and roll.free_m > 0):
+        if (
+            roll.code not in unavailable
+            and roll.status in ("inspected", "reserved")
+            and roll.free_m > 0
+        ):
             piece = _Piece("substitute_roll", roll.code, roll.free_m)
             pool.setdefault(roll.group, {})[piece.key] = piece
     for remnant in snapshot.remnants:
@@ -301,18 +304,29 @@ def _evaluate(snapshot: _Snapshot, unavailable: dict[str, list[str]]) -> _Evalua
             for piece in chosen:
                 applied = min(piece.metres, remaining)
                 remaining -= applied
-                piece_rows.append({
-                    "kind": piece.kind, "code": piece.code, "metres": _metres_text(piece.metres),
-                    "applied_m": _metres_text(applied),
-                    "stranded_m": _metres_text(piece.metres - applied)})
-            groups.append({
-                "fabric_code": group[0], "colour": group[1], "shade_lot": group[2],
-                "short_m": _metres_text(needed), "recovery_method": method,
-                "recovery_pieces": piece_rows, "selected_m": _metres_text(selected),
-                "recovered_m": _metres_text(recovered),
-                "leftover_m": _metres_text(selected - needed) if residual == 0 else "0",
-                "residual_short_m": _metres_text(residual),
-            })
+                piece_rows.append(
+                    {
+                        "kind": piece.kind,
+                        "code": piece.code,
+                        "metres": _metres_text(piece.metres),
+                        "applied_m": _metres_text(applied),
+                        "stranded_m": _metres_text(piece.metres - applied),
+                    }
+                )
+            groups.append(
+                {
+                    "fabric_code": group[0],
+                    "colour": group[1],
+                    "shade_lot": group[2],
+                    "short_m": _metres_text(needed),
+                    "recovery_method": method,
+                    "recovery_pieces": piece_rows,
+                    "selected_m": _metres_text(selected),
+                    "recovered_m": _metres_text(recovered),
+                    "leftover_m": _metres_text(selected - needed) if residual == 0 else "0",
+                    "residual_short_m": _metres_text(residual),
+                }
+            )
             order_lost += needed
             order_recovered += recovered
             order_residual += residual
@@ -326,23 +340,32 @@ def _evaluate(snapshot: _Snapshot, unavailable: dict[str, list[str]]) -> _Evalua
             evaluation.partially_recovered += 1
         else:
             evaluation.unrecovered += 1
-        if order_residual > 0 and (evaluation.earliest_residual_ship_date is None
-                                   or order.ship_date < evaluation.earliest_residual_ship_date):
+        if order_residual > 0 and (
+            evaluation.earliest_residual_ship_date is None
+            or order.ship_date < evaluation.earliest_residual_ship_date
+        ):
             evaluation.earliest_residual_ship_date = order.ship_date
         evaluation.lost += order_lost
         evaluation.recovered += order_recovered
         evaluation.residual += order_residual
-        evaluation.rows.append({
-            "po": po, "ship_date": order.ship_date, "priority": priority[po],
-            "baseline_held_m": _metres_text(order.held_m),
-            "surviving_m": _metres_text(surviving), "lost_m": _metres_text(order_lost),
-            "recovered_m": _metres_text(order_recovered),
-            "cover_after_m": _metres_text(cover_after),
-            "cover_after_pct": str(v.quantize(cover_after * 100 / order.held_m))
-            if order.held_m else "0.00",
-            "fully_recovered": order_residual == 0,
-            "residual_short_m": _metres_text(order_residual), "groups": groups,
-        })
+        evaluation.rows.append(
+            {
+                "po": po,
+                "ship_date": order.ship_date,
+                "priority": priority[po],
+                "baseline_held_m": _metres_text(order.held_m),
+                "surviving_m": _metres_text(surviving),
+                "lost_m": _metres_text(order_lost),
+                "recovered_m": _metres_text(order_recovered),
+                "cover_after_m": _metres_text(cover_after),
+                "cover_after_pct": str(v.quantize(cover_after * 100 / order.held_m))
+                if order.held_m
+                else "0.00",
+                "fully_recovered": order_residual == 0,
+                "residual_short_m": _metres_text(order_residual),
+                "groups": groups,
+            }
+        )
     return evaluation
 
 
@@ -357,18 +380,40 @@ def _supplier_failures(snapshot: _Snapshot) -> tuple[list[Payload], str | None]:
             held_by_supplier[supplier] = held_by_supplier.get(supplier, Decimal(0)) + held.metres
     ranked: list[tuple[Decimal, Decimal, str, Payload]] = []
     for supplier, held_m in held_by_supplier.items():
-        unavailable = {roll.code: ["lost_supplier"] for roll in snapshot.rolls.values()
-                       if roll.supplier == supplier}
+        unavailable = {
+            roll.code: ["lost_supplier"]
+            for roll in snapshot.rolls.values()
+            if roll.supplier == supplier
+        }
         result = _evaluate(snapshot, unavailable)
-        verdict = ("cover_lost" if result.residual > 0
-                   else "cover_recovered" if result.lost > 0 else "cover_intact")
-        ranked.append((result.residual, result.lost, supplier, {
-            "supplier": supplier, "held_m": _metres_text(held_m),
-            "held_share_pct": str(v.quantize(held_m * 100 / total_held)) if total_held else "0.00",
-            "rolls_disrupted": len(unavailable), "orders_losing_cover": result.orders_losing,
-            "fully_recovered_orders": result.fully_recovered, "lost_m": _metres_text(result.lost),
-            "recovered_m": _metres_text(result.recovered),
-            "residual_short_m": _metres_text(result.residual), "scenario_verdict": verdict}))
+        verdict = (
+            "cover_lost"
+            if result.residual > 0
+            else "cover_recovered"
+            if result.lost > 0
+            else "cover_intact"
+        )
+        ranked.append(
+            (
+                result.residual,
+                result.lost,
+                supplier,
+                {
+                    "supplier": supplier,
+                    "held_m": _metres_text(held_m),
+                    "held_share_pct": str(v.quantize(held_m * 100 / total_held))
+                    if total_held
+                    else "0.00",
+                    "rolls_disrupted": len(unavailable),
+                    "orders_losing_cover": result.orders_losing,
+                    "fully_recovered_orders": result.fully_recovered,
+                    "lost_m": _metres_text(result.lost),
+                    "recovered_m": _metres_text(result.recovered),
+                    "residual_short_m": _metres_text(result.residual),
+                    "scenario_verdict": verdict,
+                },
+            )
+        )
     ranked.sort(key=lambda item: (-item[0], -item[1], item[2]))
     return [entry for _, _, _, entry in ranked], (ranked[0][2] if ranked else None)
 
@@ -380,40 +425,68 @@ def _snapshot(session: Session) -> _Snapshot:
         " dec_sub(fr.inspected_m, COALESCE(dec_sum(CASE WHEN r.status IN ('held','issued')"
         "   THEN r.metres ELSE '0' END), '0')) AS free_m"
         " FROM fabric_rolls fr LEFT JOIN reservations r ON r.roll_id = fr.id"
-        " GROUP BY fr.id ORDER BY fr.code", (),
+        " GROUP BY fr.id ORDER BY fr.code",
+        (),
     )
-    rolls = {row_text(row, "code"): _Roll(
-        code=row_text(row, "code"), group=_group(row), supplier=row_text(row, "supplier"),
-        received_date=row_text(row, "received_date"), status=row_text(row, "status"),
-        free_m=row_decimal(row, "free_m")) for row in roll_rows}
+    rolls = {
+        row_text(row, "code"): _Roll(
+            code=row_text(row, "code"),
+            group=_group(row),
+            supplier=row_text(row, "supplier"),
+            received_date=row_text(row, "received_date"),
+            status=row_text(row, "status"),
+            free_m=row_decimal(row, "free_m"),
+        )
+        for row in roll_rows
+    }
     remnant_rows = session.fetchall(
         "SELECT rem.code, rem.metres, fr.fabric_code, fr.code AS source_roll,"
         " COALESCE(NULLIF(rem.colour, ''), fr.colour) AS colour,"
         " COALESCE(NULLIF(rem.shade_lot, ''), fr.shade_lot) AS shade_lot"
         " FROM remnants rem JOIN fabric_rolls fr ON fr.id = rem.roll_id"
-        " WHERE rem.status = 'available' ORDER BY rem.code", (),
+        " WHERE rem.status = 'available' ORDER BY rem.code",
+        (),
     )
-    remnants = [_Remnant(source_roll=row_text(row, "source_roll"), group=_group(row),
-                         piece=_Piece("remnant", row_text(row, "code"),
-                                      row_decimal(row, "metres")))
-                for row in remnant_rows]
+    remnants = [
+        _Remnant(
+            source_roll=row_text(row, "source_roll"),
+            group=_group(row),
+            piece=_Piece("remnant", row_text(row, "code"), row_decimal(row, "metres")),
+        )
+        for row in remnant_rows
+    ]
     held_rows = session.fetchall(
         declared_sql(
             "SELECT po.code AS po, po.ship_date, fr.code AS roll, fr.fabric_code,"
             " fr.colour, fr.shade_lot, r.metres FROM reservations r",
-            rt.RESERVATION_ORDER_JOIN, " JOIN fabric_rolls fr ON fr.id = r.roll_id",
-            rt.HELD_RESERVATION_WHERE, " ORDER BY po.ship_date, po.code, fr.code",
-        ), (),
+            rt.RESERVATION_ORDER_JOIN,
+            " JOIN fabric_rolls fr ON fr.id = r.roll_id",
+            rt.HELD_RESERVATION_WHERE,
+            " ORDER BY po.ship_date, po.code, fr.code",
+        ),
+        (),
     )
-    held = [_Held(po=row_text(row, "po"), ship_date=row_text(row, "ship_date"),
-                  roll=row_text(row, "roll"), group=_group(row),
-                  metres=row_decimal(row, "metres")) for row in held_rows]
+    held = [
+        _Held(
+            po=row_text(row, "po"),
+            ship_date=row_text(row, "ship_date"),
+            roll=row_text(row, "roll"),
+            group=_group(row),
+            metres=row_decimal(row, "metres"),
+        )
+        for row in held_rows
+    ]
     return _Snapshot(rolls=rolls, remnants=remnants, held=held)
 
 
 def disruption_scenario(
-    session: Session, *, baseline_verdict: str, lose_roll: str,
-    lose_supplier: str, delay_days: int, as_of: date,
+    session: Session,
+    *,
+    baseline_verdict: str,
+    lose_roll: str,
+    lose_supplier: str,
+    delay_days: int,
+    as_of: date,
 ) -> tuple[Payload, Decimal]:
     """Recompute held cover with some rolls unavailable; writes nothing.
 
@@ -433,8 +506,11 @@ def disruption_scenario(
     if lose_roll and lose_roll not in snapshot.rolls:
         fail("unknown_roll", f"lose_roll {lose_roll!r} is not a fabric roll", roll=lose_roll)
     if lose_supplier and lose_supplier not in {r.supplier for r in snapshot.rolls.values()}:
-        fail("unknown_supplier", f"lose_supplier {lose_supplier!r} supplies no fabric roll",
-             supplier=lose_supplier)
+        fail(
+            "unknown_supplier",
+            f"lose_supplier {lose_supplier!r} supplies no fabric roll",
+            supplier=lose_supplier,
+        )
     unavailable: dict[str, list[str]] = {}
     for roll in snapshot.rolls.values():
         reasons = []
@@ -453,32 +529,49 @@ def disruption_scenario(
     held_by_roll: dict[str, Decimal] = {}
     for held in snapshot.held:
         held_by_roll[held.roll] = held_by_roll.get(held.roll, Decimal(0)) + held.metres
-    scenario_verdict = ("cover_lost" if result.residual > 0
-                        else "cover_recovered" if result.lost > 0 else "cover_intact")
+    scenario_verdict = (
+        "cover_lost"
+        if result.residual > 0
+        else "cover_recovered"
+        if result.lost > 0
+        else "cover_intact"
+    )
     payload: Payload = {
-        "lose_roll": lose_roll or None, "lose_supplier": lose_supplier or None,
-        "delay_days": delay_days, "as_of": as_of.isoformat(),
-        "baseline_verdict": baseline_verdict, "scenario_verdict": scenario_verdict,
+        "lose_roll": lose_roll or None,
+        "lose_supplier": lose_supplier or None,
+        "delay_days": delay_days,
+        "as_of": as_of.isoformat(),
+        "baseline_verdict": baseline_verdict,
+        "scenario_verdict": scenario_verdict,
         # Only an unrecovered shortfall overrides the board verdict.
         "verdict_changed": result.residual > 0 and baseline_verdict != "cover_lost",
         "disrupted_rolls": [
-            {"roll": code, "reasons": unavailable[code],
-             "supplier": snapshot.rolls[code].supplier or None,
-             "held_m": _metres_text(held_by_roll.get(code, Decimal(0))),
-             "free_m": _metres_text(snapshot.rolls[code].free_m)}
+            {
+                "roll": code,
+                "reasons": unavailable[code],
+                "supplier": snapshot.rolls[code].supplier or None,
+                "held_m": _metres_text(held_by_roll.get(code, Decimal(0))),
+                "free_m": _metres_text(snapshot.rolls[code].free_m),
+            }
             for code in sorted(unavailable)
         ],
         "disrupted_free_m": _metres_text(
-            sum((snapshot.rolls[code].free_m for code in unavailable), Decimal(0))),
-        "orders_checked": result.orders_checked, "orders_losing_cover": result.orders_losing,
+            sum((snapshot.rolls[code].free_m for code in unavailable), Decimal(0))
+        ),
+        "orders_checked": result.orders_checked,
+        "orders_losing_cover": result.orders_losing,
         "fully_recovered_orders": result.fully_recovered,
         "partially_recovered_orders": result.partially_recovered,
-        "unrecovered_orders": result.unrecovered, "rows": result.rows,
-        "lost_m": _metres_text(result.lost), "selected_m": _metres_text(result.selected),
-        "recovered_m": _metres_text(result.recovered), "leftover_m": _metres_text(result.leftover),
+        "unrecovered_orders": result.unrecovered,
+        "rows": result.rows,
+        "lost_m": _metres_text(result.lost),
+        "selected_m": _metres_text(result.selected),
+        "recovered_m": _metres_text(result.recovered),
+        "leftover_m": _metres_text(result.leftover),
         "residual_short_m": _metres_text(result.residual),
         "earliest_residual_ship_date": result.earliest_residual_ship_date,
-        "supplier_failures": supplier_failures, "worst_supplier": worst_supplier,
+        "supplier_failures": supplier_failures,
+        "worst_supplier": worst_supplier,
         "assumptions": (
             "Held reservations are the open demand. Unavailable rolls are the"
             " named roll, the named supplier's rolls, and rolls received fewer"
@@ -494,5 +587,7 @@ def disruption_scenario(
             " promised once, applied largest first. Supplier failures replay"
             " each named supplier with held cover failing alone, ranked by"
             " residual then lost metres; rolls with no supplier are not a"
-            " sweep entry. Simulation only: nothing is written or audited.")}
+            " sweep entry. Simulation only: nothing is written or audited."
+        ),
+    }
     return payload, result.residual

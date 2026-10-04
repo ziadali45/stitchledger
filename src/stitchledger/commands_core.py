@@ -39,7 +39,8 @@ def _actor_permissions(ctx: Context) -> frozenset[str]:
 def _report_run(ctx: Context, values: dict[str, object]) -> Payload:
     # Parsed before the name read, as before: a bad date refuses first.
     as_of_date = as_of(values)
-    return run_report( ctx.db(),
+    return run_report(
+        ctx.db(),
         v.require_text(values["name"], "name"),
         as_of=as_of_date,
         limit=int_param(values, "limit", 50),
@@ -72,7 +73,8 @@ def _calc_run(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def _search(ctx: Context, values: dict[str, object]) -> Payload:
-    return search_records( ctx.db(),
+    return search_records(
+        ctx.db(),
         v.require_text(values["term"], "term", max_len=100),
         limit=int_param(values, "limit", 50),
         permissions=_actor_permissions(ctx),
@@ -80,29 +82,34 @@ def _search(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def core_commands() -> list[Command]:
-    return [ *data_commands(),
+    return [
+        *data_commands(),
         *system_commands(),
         query("report list", _report_list, help="list insight reports"),
-        query( "report run",
+        query(
+            "report run",
             _report_run,
             (req("name"), opt("as_of"), num("limit", 50)),
             help="run an insight report",
         ),
-        query( "calc list",
+        query(
+            "calc list",
             _calc_list,
             (opt("group"),),
             needs_db=False,
             needs_actor=False,
             help="list calculators",
         ),
-        query( "calc run",
+        query(
+            "calc run",
             _calc_run,
             (req("name"), opt("params")),
             needs_db=False,
             needs_actor=False,
             help="run a calculator: --params a=1;b=2 (lists keep commas)",
         ),
-        query( "search",
+        query(
+            "search",
             _search,
             (req("term"), num("limit", 50)),
             help="find records by code or name across entities",

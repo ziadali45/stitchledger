@@ -24,7 +24,8 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
 
     # Fabric: inspect, reserve the gross requirement, issue to cutting.
     inspect_roll_ok(factory)
-    required = factory.ok( "calc run",
+    required = factory.ok(
+        "calc run",
         name="fabric-required",
         params="quantity=1000,consumption_m=1.2,wastage_bp=300,roll_length_m=1500",
         actor=None,
@@ -53,7 +54,8 @@ def test_order_to_shipment_to_payment(factory: Cli, tmp_path: Path) -> None:
 
     # Quality: final audit accepts, shipment guard opens.
     factory.inspection("INS-F")
-    verdict = factory.ok( "inspection result",
+    verdict = factory.ok(
+        "inspection result",
         key="INS-F",
         defects_found=4,
         inspector="Nadia",

@@ -54,9 +54,7 @@ def test_cap_refuses_a_non_positive_limit() -> None:
     assert error.code == "bad_board_row"
 
 
-def test_board_page_is_capped_but_verdict_and_counts_are_whole_book(
-    factory: Cli,
-) -> None:
+def test_board_page_is_capped_but_verdict_and_counts_are_whole_book(factory: Cli) -> None:
     # Bulk-seed past the cap directly; the board itself is read
     # through the real CLI. The expired certificate sorts last by
     # expiry, so it falls off the emitted page: the verdict and
@@ -109,9 +107,7 @@ def test_existing_limit_argument_is_honoured_and_clamped(factory: Cli) -> None:
     assert len(clamped["rows"]) == 3
 
 
-def test_prior_is_absent_when_no_field_names_it(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_prior_is_absent_when_no_field_names_it(monkeypatch: pytest.MonkeyPatch) -> None:
     seen_envs: list[dict[str, object]] = []
     real_model_expr = board_helpers.model_expr
 
@@ -120,9 +116,7 @@ def test_prior_is_absent_when_no_field_names_it(
         return real_model_expr(expr, env)
 
     monkeypatch.setattr(board_helpers, "model_expr", recording_model_expr)
-    entries, _intermediates = _shape_entries(
-        [{"n": 1}, {"n": 2}], [("n", "n")], {}, None, {}
-    )
+    entries, _intermediates = _shape_entries([{"n": 1}, {"n": 2}], [("n", "n")], {}, None, {})
     assert entries == [{"n": 1}, {"n": 2}]
     assert seen_envs
     assert all("prior" not in env for env in seen_envs)

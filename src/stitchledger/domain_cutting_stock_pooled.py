@@ -64,13 +64,11 @@ def parse_pooled_orders(spec: str) -> tuple[OrderDemand, ...]:
             lay_length = Decimal(lay_text)
         except InvalidOperation:
             raise out_of_range(
-                f"pooled_orders lay length for {code} is not a number",
-                field="pooled_orders",
+                f"pooled_orders lay length for {code} is not a number", field="pooled_orders"
             ) from None
         if not lays_text.isdigit():
             raise out_of_range(
-                f"pooled_orders lays for {code} must be a positive integer",
-                field="pooled_orders",
+                f"pooled_orders lays for {code} must be a positive integer", field="pooled_orders"
             )
         orders.append(OrderDemand(code, lay_length, int(lays_text)))
     if len(orders) < 2:
@@ -89,8 +87,7 @@ def parse_pooled_orders(spec: str) -> tuple[OrderDemand, ...]:
             )
         if not 0 < order.lays_required <= 100_000:
             raise out_of_range(
-                f"pooled_orders lays for {order.code} must be in [1, 100000]",
-                field="pooled_orders",
+                f"pooled_orders lays for {order.code} must be in [1, 100000]", field="pooled_orders"
             )
     return tuple(orders)
 
@@ -124,9 +121,7 @@ class PooledCut:
             "used_m": str(self.used_m),
             "remnant_m": str(remnant),
             "remnant_state": (
-                "exhausted" if remnant == 0
-                else "reusable" if remnant >= boundary_m
-                else "stranded"
+                "exhausted" if remnant == 0 else "reusable" if remnant >= boundary_m else "stranded"
             ),
         }
 
@@ -172,8 +167,7 @@ class MultiOrderPlan:
     @property
     def reusable_m(self) -> Decimal:
         return sum(
-            (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.boundary_m),
-            Decimal(0),
+            (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.boundary_m), Decimal(0)
         )
 
     @property
@@ -183,13 +177,7 @@ class MultiOrderPlan:
 
     def objective(self) -> tuple[int, Decimal, int, Decimal, Decimal]:
         """Lexicographic cost, the pooled analogue of the plan's."""
-        return (
-            self.shortfall_lays,
-            self.waste_m,
-            len(self.cuts),
-            -self.reusable_m,
-            self.opened_m,
-        )
+        return (self.shortfall_lays, self.waste_m, len(self.cuts), -self.reusable_m, self.opened_m)
 
     def payload(self, remnant_value_per_m: Decimal) -> Payload:
         rate = remnant_value_per_m
@@ -226,10 +214,7 @@ class MultiOrderPlan:
 
 
 def multi_order_plan(
-    cuts: list[PooledCut],
-    orders: tuple[OrderDemand, ...],
-    end_loss_m: Decimal,
-    method: str,
+    cuts: list[PooledCut], orders: tuple[OrderDemand, ...], end_loss_m: Decimal, method: str
 ) -> MultiOrderPlan:
     planned = [0] * len(orders)
     index = {order.code: position for position, order in enumerate(orders)}

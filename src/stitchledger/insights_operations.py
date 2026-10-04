@@ -14,23 +14,32 @@ from stitchledger.sql_fragments import declared_sql
 OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "buyer-ship-month-value | Open order value by buyer and ship month | SELECT b.code AS "
     "buyer, substr(po.ship_date, 1, 7) AS "
-    "ship_month, COUNT(po.id) AS orders, " + rt.ORDER_PIECES_VALUE_SUM
-    + rt.BUYER_ORDER_FROM + CONFIRMED_ORDER_FILTER +
-    "GROUP BY b.code, ship_month ORDER BY ship_month, value_cents DESC",
+    "ship_month, COUNT(po.id) AS orders, "
+    + rt.ORDER_PIECES_VALUE_SUM
+    + rt.BUYER_ORDER_FROM
+    + CONFIRMED_ORDER_FILTER
+    + "GROUP BY b.code, ship_month ORDER BY ship_month, value_cents DESC",
     "style-smv-load-open | Open standard-minute load by style | SELECT s.code AS style, "
     "s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "dec_round(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 2) AS smv_minutes, "
     "dec_round(dec_div(dec_sum(dec_mul(po.quantity, s.smv_minutes)), 60), 2) "
-    "AS smv_hours " + STYLE_ORDER_FROM + CONFIRMED_ORDER_FILTER +
-    "GROUP BY s.code, s.category ORDER BY smv_minutes COLLATE DEC DESC",
-    declared_sql("colour-mix-open-orders | Open pieces by colour across the order book | SELECT "
-    "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, ",
-    rt.pct("SUM(pl.quantity)",
-             "(SELECT SUM(pl2.quantity) FROM po_lines pl2 JOIN purchase_orders po2 "
-             "ON po2.id = pl2.po_id WHERE po2.status IN ('confirmed','in_production'))",
-             "share_pct"),
-    "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id ", CONFIRMED_ORDER_FILTER,
-    "GROUP BY pl.colour ORDER BY pieces DESC"),
+    "AS smv_hours "
+    + STYLE_ORDER_FROM
+    + CONFIRMED_ORDER_FILTER
+    + "GROUP BY s.code, s.category ORDER BY smv_minutes COLLATE DEC DESC",
+    declared_sql(
+        "colour-mix-open-orders | Open pieces by colour across the order book | SELECT "
+        "pl.colour, COUNT(DISTINCT pl.po_id) AS orders, SUM(pl.quantity) AS pieces, ",
+        rt.pct(
+            "SUM(pl.quantity)",
+            "(SELECT SUM(pl2.quantity) FROM po_lines pl2 JOIN purchase_orders po2 "
+            "ON po2.id = pl2.po_id WHERE po2.status IN ('confirmed','in_production'))",
+            "share_pct",
+        ),
+        "FROM po_lines pl JOIN purchase_orders po ON po.id = pl.po_id ",
+        CONFIRMED_ORDER_FILTER,
+        "GROUP BY pl.colour ORDER BY pieces DESC",
+    ),
     "bom-cost-by-style | Declared BOM material cost per piece by style | SELECT "
     "s.code AS style, COUNT(b.id) AS bom_lines, "
     "dec_round(dec_sum(dec_div(dec_mul(b.consumption, b.unit_cost_cents, "
@@ -70,25 +79,32 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "ELSE 'large' END AS size_band, COUNT(*) AS bundles, SUM(quantity) AS pieces, "
     "dec_avg(quantity) AS avg_bundle_size FROM bundles "
     "WHERE status = 'open' GROUP BY size_band ORDER BY pieces DESC",
-    declared_sql("line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "
-    "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects, ",
-    rt.pct("SUM(defects)", "SUM(produced)", "dhu") , ", "
-    "dec_avg(operators_present) AS avg_operators FROM production_entries "
-    "GROUP BY hour ORDER BY hour"),
-    declared_sql("inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "
-    "inspector, COUNT(*) AS closed_lots, "
-    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted_lots, ",
-    rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_pct"),
-    ", SUM(sample_size) AS sampled_pieces, "
-    "SUM(defects_found) AS defects_found FROM inspections "
-    "WHERE status = 'closed' AND inspector != '' GROUP BY inspector "
-    "ORDER BY closed_lots DESC, inspector"),
+    declared_sql(
+        "line-hourly-defect-profile | Produced and defect rate by hour of shift | SELECT "
+        "hour, COUNT(*) AS entries, SUM(produced) AS produced, SUM(defects) AS defects, ",
+        rt.pct("SUM(defects)", "SUM(produced)", "dhu"),
+        ", "
+        "dec_avg(operators_present) AS avg_operators FROM production_entries "
+        "GROUP BY hour ORDER BY hour",
+    ),
+    declared_sql(
+        "inspector-accept-rate | Closed inspection accept rate by inspector | SELECT "
+        "inspector, COUNT(*) AS closed_lots, "
+        "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted_lots, ",
+        rt.pct("SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END)", "COUNT(*)", "accept_pct"),
+        ", SUM(sample_size) AS sampled_pieces, "
+        "SUM(defects_found) AS defects_found FROM inspections "
+        "WHERE status = 'closed' AND inspector != '' GROUP BY inspector "
+        "ORDER BY closed_lots DESC, inspector",
+    ),
     "defect-severity-by-month | Defect counts by month and severity | SELECT "
     "substr(i.inspected_date, 1, 7) AS month, dr.severity, "
     "COUNT(DISTINCT i.id) AS inspections, SUM(dr.count) AS defects "
-    + rt.DEFECT_INSPECTION_FROM + "WHERE i.inspected_date != '' GROUP BY month, dr.severity "
+    + rt.DEFECT_INSPECTION_FROM
+    + "WHERE i.inspected_date != '' GROUP BY month, dr.severity "
     "ORDER BY month DESC, dr.severity",
-) + reports( "rework-closure-cycle | Closed rework cycle days by defect code | SELECT defect_code, "
+) + reports(
+    "rework-closure-cycle | Closed rework cycle days by defect code | SELECT defect_code, "
     "COUNT(*) AS closed_orders, SUM(quantity) AS pieces, "
     "dec_avg(julianday(closed_date) - julianday(opened_date)) AS avg_cycle_days, "
     "MAX(CAST(julianday(closed_date) - julianday(opened_date) AS INTEGER)) "
@@ -96,24 +112,26 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "WHERE status = 'closed' AND closed_date != '' GROUP BY defect_code "
     "ORDER BY avg_cycle_days DESC",
     "audit-finding-age-severity | Open audit findings by severity and age | SELECT "
-    "severity, COUNT(*) AS findings, " + rt.OVERDUE_SUM +
-    "MIN(due_date) AS earliest_due, "
+    "severity, COUNT(*) AS findings, " + rt.OVERDUE_SUM + "MIN(due_date) AS earliest_due, "
     "MAX(CAST(julianday(:as_of) - julianday(due_date) AS INTEGER)) AS max_days_overdue "
     "FROM audit_findings WHERE status = 'open' GROUP BY severity "
     "ORDER BY overdue DESC, severity",
     "invoice-collection-by-month | Invoiced, collected and outstanding by issue month | "
     "SELECT b.currency, substr(i.issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
     "SUM(i.amount_cents) AS invoiced_cents, "
-    "SUM(i.paid_cents) AS collected_cents, " + rt.INVOICE_OUTSTANDING_SUM_COMMA
+    "SUM(i.paid_cents) AS collected_cents, "
+    + rt.INVOICE_OUTSTANDING_SUM_COMMA
     + rt.pct("SUM(i.paid_cents)", "SUM(i.amount_cents)", "collected_pct")
     + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id "
     "GROUP BY b.currency, issue_month ORDER BY issue_month DESC",
-    declared_sql("cost-category-share | Recorded cost actuals by category with share | SELECT "
-    "category, COUNT(*) AS entries, COUNT(DISTINCT po_id) AS orders, "
-    "SUM(amount_cents) AS amount_cents, ",
-    rt.pct("SUM(amount_cents)", "(SELECT SUM(amount_cents) FROM cost_actuals)", "share_pct"),
-    ", MAX(recorded_date) AS latest_recorded "
-    "FROM cost_actuals GROUP BY category ORDER BY amount_cents DESC"),
+    declared_sql(
+        "cost-category-share | Recorded cost actuals by category with share | SELECT "
+        "category, COUNT(*) AS entries, COUNT(DISTINCT po_id) AS orders, "
+        "SUM(amount_cents) AS amount_cents, ",
+        rt.pct("SUM(amount_cents)", "(SELECT SUM(amount_cents) FROM cost_actuals)", "share_pct"),
+        ", MAX(recorded_date) AS latest_recorded "
+        "FROM cost_actuals GROUP BY category ORDER BY amount_cents DESC",
+    ),
     "debit-dispute-ageing | Disputed debit notes by buyer and age | SELECT "
     "b.code AS buyer, COUNT(dn.id) AS disputed_notes, "
     "SUM(dn.amount_cents - dn.paid_cents) AS disputed_cents, "
@@ -161,19 +179,25 @@ OPERATIONS_REPORTS: tuple[Report, ...] = reports(
     "penalty-waiver-rate-by-buyer | Waived share of penalty accruals by buyer | SELECT "
     "b.code AS buyer, COUNT(pa.id) AS accruals, SUM(pa.amount_cents) AS accrued_cents, "
     "SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END) AS waived_cents, "
-    + rt.pct("SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END)",
-             "SUM(pa.amount_cents)", "waived_pct")
+    + rt.pct(
+        "SUM(CASE WHEN pa.status = 'waived' THEN pa.amount_cents ELSE 0 END)",
+        "SUM(pa.amount_cents)",
+        "waived_pct",
+    )
     + ", MAX(pa.days_late) AS max_days_late "
     "FROM penalty_accruals pa JOIN purchase_orders po ON po.id = pa.po_id "
     "JOIN buyers b ON b.id = po.buyer_id GROUP BY b.code "
     "ORDER BY accrued_cents DESC",
-    declared_sql("tna-owner-completion | TNA task completion and "
-    "overdue load by owner | SELECT " + rt.OWNER_OR_UNASSIGNED +
-    "COUNT(*) AS tasks, SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_tasks, ",
-    rt.pct("SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END)", "COUNT(*)", "done_pct"),
-    ", "
-    "SUM(CASE WHEN status != 'done' AND planned_date < :as_of THEN 1 ELSE 0 END) "
-    "AS overdue_tasks, MIN(CASE WHEN status != 'done' THEN planned_date END) "
-    "AS earliest_open_planned FROM tna_tasks GROUP BY owner "
-    "ORDER BY overdue_tasks DESC, tasks DESC"),
+    declared_sql(
+        "tna-owner-completion | TNA task completion and "
+        "overdue load by owner | SELECT "
+        + rt.OWNER_OR_UNASSIGNED
+        + "COUNT(*) AS tasks, SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done_tasks, ",
+        rt.pct("SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END)", "COUNT(*)", "done_pct"),
+        ", "
+        "SUM(CASE WHEN status != 'done' AND planned_date < :as_of THEN 1 ELSE 0 END) "
+        "AS overdue_tasks, MIN(CASE WHEN status != 'done' THEN planned_date END) "
+        "AS earliest_open_planned FROM tna_tasks GROUP BY owner "
+        "ORDER BY overdue_tasks DESC, tasks DESC",
+    ),
 )

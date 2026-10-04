@@ -18,8 +18,10 @@ def quote(
     destination: str,
     rate: str,
     transit: int,
-    valid_until: str) -> None:
-    factory.freight_quote( code,
+    valid_until: str,
+) -> None:
+    factory.freight_quote(
+        code,
         carrier=carrier,
         origin="Alexandria",
         destination=destination,
@@ -33,7 +35,8 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     # Seeded PO-1 ships 2026-04-01 with no milestones scheduled.
     lc_exposure_payload = factory.negative("lc exposure", as_of="2026-03-31")
     assert lc_exposure_payload["verdict"] == "under_scheduled_present"
-    row = only_row( lc_exposure_payload,
+    row = only_row(
+        lc_exposure_payload,
         po="PO-1",
         buyer="B-01",
         po_value_cents=625000,
@@ -46,10 +49,8 @@ def test_lc_exposure_under_scheduled_then_overdue_then_due_soon(factory: Cli) ->
     milestone(factory, "LC-2", 7000, "2026-04-15")
     lc_exposure_payload = factory.negative("lc exposure", as_of="2026-03-31")
     assert lc_exposure_payload["verdict"] == "lc_overdue"
-    row = only_row( lc_exposure_payload,
-        allocated_bp=10000,
-        scheduled_cents=625000,
-        coverage_pct="100.00",
+    row = only_row(
+        lc_exposure_payload, allocated_bp=10000, scheduled_cents=625000, coverage_pct="100.00"
     )
     # 30% of 625,000c overdue since 2026-03-01; 70% due inside horizon.
     assert row["overdue_cents"] == 187500
@@ -200,7 +201,8 @@ def test_trade_risk_reports(factory: Cli) -> None:
     certificate(factory, "CERT-CHEM", "chemical", "2026-04-15")
     factory.ok("certificate transition", key="CERT-CHEM", to="revoked")
     issuers = factory.ok("report run", name="certificate-expiry-by-issuer", as_of="2026-03-31")
-    only_row( issuers,
+    only_row(
+        issuers,
         issuer="Example Audits",
         certificates=4,
         kinds=4,

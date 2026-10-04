@@ -38,19 +38,27 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY id DESC",
     declared_sql(
         "orders-without-matrix-lines | Open orders with no colour-size matrix lines | SELECT "
-    "po.code AS po, b.code AS buyer, po.quantity, "
-    "po.ship_date ", ORDER_BUYER_FROM, OPEN_ORDER_FILTER,
-    "AND NOT EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id) "
-    "ORDER BY po.ship_date, po.code"),
-    declared_sql("styles-without-bom | Styles with no bill of materials lines | SELECT "
-    "s.code AS style, s.category, s.status, COUNT(po.id) AS orders ", rt.STYLE_ORDER_LEFT_FROM,
-    "WHERE NOT EXISTS (SELECT 1 FROM bom_lines bl WHERE bl.style_id = s.id) "
-    "GROUP BY s.code, s.category, s.status ORDER BY orders DESC, style"),
-    declared_sql("styles-without-operations | Styles with no sewing operation sequence | SELECT "
-    "s.code AS style, s.category, s.smv_minutes, COUNT(po.id) AS orders ",
-    rt.STYLE_ORDER_LEFT_FROM,
-    "WHERE NOT EXISTS (SELECT 1 FROM operations op WHERE op.style_id = s.id) "
-    "GROUP BY s.code, s.category, s.smv_minutes ORDER BY orders DESC, style"),
+        "po.code AS po, b.code AS buyer, po.quantity, "
+        "po.ship_date ",
+        ORDER_BUYER_FROM,
+        OPEN_ORDER_FILTER,
+        "AND NOT EXISTS (SELECT 1 FROM po_lines pl WHERE pl.po_id = po.id) "
+        "ORDER BY po.ship_date, po.code",
+    ),
+    declared_sql(
+        "styles-without-bom | Styles with no bill of materials lines | SELECT "
+        "s.code AS style, s.category, s.status, COUNT(po.id) AS orders ",
+        rt.STYLE_ORDER_LEFT_FROM,
+        "WHERE NOT EXISTS (SELECT 1 FROM bom_lines bl WHERE bl.style_id = s.id) "
+        "GROUP BY s.code, s.category, s.status ORDER BY orders DESC, style",
+    ),
+    declared_sql(
+        "styles-without-operations | Styles with no sewing operation sequence | SELECT "
+        "s.code AS style, s.category, s.smv_minutes, COUNT(po.id) AS orders ",
+        rt.STYLE_ORDER_LEFT_FROM,
+        "WHERE NOT EXISTS (SELECT 1 FROM operations op WHERE op.style_id = s.id) "
+        "GROUP BY s.code, s.category, s.smv_minutes ORDER BY orders DESC, style",
+    ),
     "buyers-without-orders | Buyers with no purchase orders recorded | SELECT "
     "b.code AS buyer, b.country, b.status, b.payment_terms_days "
     "FROM buyers b WHERE NOT EXISTS "
@@ -94,8 +102,9 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "CASE WHEN julianday(:as_of) - julianday(i.due_date) <= 0 THEN 'current' "
     "WHEN julianday(:as_of) - julianday(i.due_date) <= 30 THEN '1_30' "
     "WHEN julianday(:as_of) - julianday(i.due_date) <= 60 THEN '31_60' "
-    "ELSE 'over_60' END AS age_bucket, COUNT(*) AS invoices, " + rt.OUTSTANDING_SUM +
-    "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status NOT IN ('paid', 'void') "
+    "ELSE 'over_60' END AS age_bucket, COUNT(*) AS invoices, "
+    + rt.OUTSTANDING_SUM
+    + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status NOT IN ('paid', 'void') "
     "GROUP BY b.currency, age_bucket ORDER BY outstanding_cents DESC",
     "certificates-by-kind-status | Certificates by kind and status with soonest expiry | SELECT "
     "kind, status, COUNT(*) AS certificates, MIN(expiry_date) AS soonest_expiry "
@@ -112,11 +121,14 @@ PIPELINE_REPORTS: tuple[Report, ...] = reports(
     "CAST(julianday(:as_of) - julianday(so.sent_date) AS INTEGER) AS age_days "
     "FROM subcontract_orders so WHERE so.status IN ('sent', 'partially_received') "
     "ORDER BY age_days DESC, subcontract",
-    declared_sql("wash-batches-open | Planned and running wash batches by recipe | SELECT "
-    "wr.code AS recipe, wr.process, wb.status, COUNT(*) AS batches, "
-    "SUM(wb.quantity) AS garments FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
-    "WHERE wb.status IN ('planned', 'running') "
-    "GROUP BY wr.code, wr.process, wb.status ORDER BY garments DESC, recipe"),
+    declared_sql(
+        "wash-batches-open | Planned and running wash batches by recipe | SELECT "
+        "wr.code AS recipe, wr.process, wb.status, COUNT(*) AS batches, "
+        "SUM(wb.quantity) AS garments FROM wash_batches wb ",
+        rt.WASH_RECIPE_JOIN,
+        "WHERE wb.status IN ('planned', 'running') "
+        "GROUP BY wr.code, wr.process, wb.status ORDER BY garments DESC, recipe",
+    ),
     "label-batches-void-share | Label batches and void share by kind | SELECT "
     "kind, COUNT(*) AS batches, SUM(label_count) AS labels, "
     "SUM(CASE WHEN status = 'void' THEN label_count ELSE 0 END) AS void_labels "

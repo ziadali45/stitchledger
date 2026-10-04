@@ -24,14 +24,16 @@ def move_bundle(session: Session, key: object, *, to_stage: str, actor: str) -> 
         target = STAGES.index(to_stage)
         if target != current + 1:
             next_stage = STAGES[current + 1] if current + 1 < len(STAGES) else "none"
-            refuse("stage_skip",
+            refuse(
+                "stage_skip",
                 f"bundle moves one stage at a time: {bundle['stage']} -> {next_stage}",
                 **{"from": bundle["stage"], "to": to_stage},
             )
         values: dict[str, str | int | None] = {"stage": to_stage}
         if to_stage == "shipped":
             values["status"] = "shipped"
-        session.update("bundles",
+        session.update(
+            "bundles",
             row_int(bundle, "id"),
             values,
             action="bundle.move",
@@ -47,7 +49,9 @@ def wip_by_stage(session: Session) -> Payload:
         " GROUP BY stage"
     )
     by_stage = {str(r["stage"]): r for r in wip_by_stage_rows}
-    out = [ { "stage": stage,
+    out = [
+        {
+            "stage": stage,
             "bundles": row_int(by_stage[stage], "bundles") if stage in by_stage else 0,
             "pieces": row_int(by_stage[stage], "pieces") if stage in by_stage else 0,
         }
@@ -88,7 +92,9 @@ def line_efficiency(session: Session, line_id: int, *, entry_date: date) -> Payl
     )
     shift_minutes = row_int(efficiency_line, "shift_minutes")
     attended = Decimal(line_efficiency_operators) * Decimal(shift_minutes)
-    return {"line": efficiency_line["code"], "date": entry_date.isoformat(),
+    return {
+        "line": efficiency_line["code"],
+        "date": entry_date.isoformat(),
         "produced": produced,
         "defects": defects,
         "dhu": str(v.quantize(Decimal(defects * 100) / produced)) if produced else "0",
@@ -107,7 +113,8 @@ def hourly_profile(session: Session, line_id: int, *, entry_date: date) -> Paylo
         (line_id, entry_date.isoformat()),
     )
     peak = max(hourly_rows, key=lambda r: row_int(r, "produced"), default=None)
-    return {"line_id": line_id,
+    return {
+        "line_id": line_id,
         "date": entry_date.isoformat(),
         "peak_hour": peak["hour"] if peak else None,
         "peak_produced": peak["produced"] if peak else 0,
@@ -131,7 +138,8 @@ def cut_reconciliation(session: Session, po_id: int) -> Payload:
         (po_id, po_id, po_id, po_id),
     )
     ordered = row_int(cut_reconciliation_order, "quantity")
-    return {"po": cut_reconciliation_order["code"],
+    return {
+        "po": cut_reconciliation_order["code"],
         "ordered": ordered,
         "planned": row_int(cut_reconciliation_row, "planned"),
         "bundled": row_int(cut_reconciliation_row, "bundled"),

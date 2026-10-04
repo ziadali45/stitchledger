@@ -15,7 +15,6 @@ history through the normal/tightened/reduced switching rules,
 with the exact probability of ending in each severity.
 """
 
-
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -100,7 +99,8 @@ defect_trend_board = board_row(
     " total_current=total('current_defects');"
     " total_prior=total('prior_defects');"
     " rising_categories=names_where('state', 'rising', 'category')",
-    params=( "current_start",
+    params=(
+        "current_start",
         "as_of",
         "prior_start",
         "current_start",
@@ -126,14 +126,17 @@ defect_trend_board = board_row(
 
 inspector_calibration_board = board_row(
     "inspector_calibration_board",
-    declared_sql("SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector,"
-    " COUNT(*) AS lots,", rt.ACCEPTED_CASE, rt.REJECTED_CASE,
-    " COALESCE(SUM(sample_size), 0) AS sampled,"
-    " COALESCE(SUM(defects_found), 0) AS defects"
-    " FROM inspections WHERE status = 'closed'"
-    " AND inspected_date IS NOT NULL"
-    " AND inspected_date > ? AND inspected_date <= ?"
-    " GROUP BY inspector ORDER BY lots DESC, inspector"),
+    declared_sql(
+        "SELECT COALESCE(NULLIF(inspector, ''), 'unrecorded') AS inspector, COUNT(*) AS lots,",
+        rt.ACCEPTED_CASE,
+        rt.REJECTED_CASE,
+        " COALESCE(SUM(sample_size), 0) AS sampled,"
+        " COALESCE(SUM(defects_found), 0) AS defects"
+        " FROM inspections WHERE status = 'closed'"
+        " AND inspected_date IS NOT NULL"
+        " AND inspected_date > ? AND inspected_date <= ?"
+        " GROUP BY inspector ORDER BY lots DESC, inspector",
+    ),
     "inspector; lots; accepted; rejected;"
     " _accept_rate=accepted * 100 / lots if lots else dec(0);"
     " accept_rate_pct=str(q(_accept_rate)); sampled; defects;"
@@ -228,17 +231,11 @@ def aql_oc_analysis(
     history = parse_lot_history(lot_history)
 
     producer_risk, consumer_risk = risk_points(lot, plan, aql, ltpd, chosen_model)
-    balanced = (
-        producer_risk <= PRODUCER_RISK_LIMIT_PCT
-        and consumer_risk <= CONSUMER_RISK_LIMIT_PCT
-    )
+    balanced = producer_risk <= PRODUCER_RISK_LIMIT_PCT and consumer_risk <= CONSUMER_RISK_LIMIT_PCT
     base_points = [oc_point(lot, plan, rate, chosen_model) for rate in rates]
     rows = [
         oc_row(
-            point,
-            oc_point(lot, alternative, point.rate_pct, chosen_model)
-            if alternative
-            else None,
+            point, oc_point(lot, alternative, point.rate_pct, chosen_model) if alternative else None
         )
         for point in base_points
     ]

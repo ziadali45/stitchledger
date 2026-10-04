@@ -31,8 +31,7 @@ freight_quote_board = board_row(
     " spread_pct=pct_text(dearest - cheapest, cheapest) if cheapest else None;"
     " fastest_transit_days; expiring_soon; already_expired",
     "'quotes_stale' if total('already_expired') else 'quotes_current'",
-    "expiring_days=expiring_days; lanes=len(entries);"
-    " already_expired=total('already_expired')",
+    "expiring_days=expiring_days; lanes=len(entries); already_expired=total('already_expired')",
     params=("as_of", "as_of", "expiring_window", "as_of"),
     board_params="expiring_days:int=14:0..180",
     derive="expiring_window=day_modifier(expiring_days, '+')",
@@ -59,8 +58,7 @@ booking_cutoff_board = board_row(
     " WHERE status IN ('booked', 'confirmed')"
     " AND cutoff_date <= date(?, ?)"
     " GROUP BY carrier, method ORDER BY nearest_cutoff, carrier, method",
-    "carrier; method; bookings; orders; nearest_cutoff;"
-    " cutoff_passed; cutoff_within_week",
+    "carrier; method; bookings; orders; nearest_cutoff; cutoff_passed; cutoff_within_week",
     "'cutoff_missed' if total('cutoff_passed') else 'cutoffs_ahead'",
     "horizon_days=horizon_days; carrier_methods=len(entries);"
     " cutoff_passed=total('cutoff_passed');"
@@ -113,30 +111,32 @@ lc_milestone_board = board_row(
 
 penalty_exposure_board = board_row(
     "penalty_exposure_board",
-    declared_sql("SELECT po.code AS po, b.currency,"
-    " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
-    "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
-    "   AS accrued_cents,"
-    " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
-    "   WHERE a.po_id = po.id AND a.status = 'waived'), 0) AS waived_cents,"
-    " COALESCE((SELECT MAX(a.days_late) FROM penalty_accruals a"
-    "   WHERE a.po_id = po.id), 0) AS max_days_late,"
-    " COALESCE((SELECT SUM(d.amount_cents - d.paid_cents) FROM debit_notes d"
-    "   WHERE d.po_id = po.id"
-    "   AND d.status IN ('issued', 'accepted', 'disputed')), 0)"
-    "   AS debit_outstanding_cents,"
-    " COALESCE((SELECT COUNT(*) FROM debit_notes d"
-    "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes", rt.ORDER_FROM,
-    " JOIN buyers b ON b.id = po.buyer_id"
-    " WHERE EXISTS (SELECT 1 FROM penalty_accruals a WHERE a.po_id = po.id)"
-    "    OR EXISTS (SELECT 1 FROM debit_notes d WHERE d.po_id = po.id)"
-    " ORDER BY b.currency,"
-    "   accrued_cents + debit_outstanding_cents DESC, po.code"),
+    declared_sql(
+        "SELECT po.code AS po, b.currency,"
+        " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
+        "   WHERE a.po_id = po.id AND a.status = 'accrued'), 0)"
+        "   AS accrued_cents,"
+        " COALESCE((SELECT SUM(a.amount_cents) FROM penalty_accruals a"
+        "   WHERE a.po_id = po.id AND a.status = 'waived'), 0) AS waived_cents,"
+        " COALESCE((SELECT MAX(a.days_late) FROM penalty_accruals a"
+        "   WHERE a.po_id = po.id), 0) AS max_days_late,"
+        " COALESCE((SELECT SUM(d.amount_cents - d.paid_cents) FROM debit_notes d"
+        "   WHERE d.po_id = po.id"
+        "   AND d.status IN ('issued', 'accepted', 'disputed')), 0)"
+        "   AS debit_outstanding_cents,"
+        " COALESCE((SELECT COUNT(*) FROM debit_notes d"
+        "   WHERE d.po_id = po.id AND d.status = 'disputed'), 0) AS disputed_notes",
+        rt.ORDER_FROM,
+        " JOIN buyers b ON b.id = po.buyer_id"
+        " WHERE EXISTS (SELECT 1 FROM penalty_accruals a WHERE a.po_id = po.id)"
+        "    OR EXISTS (SELECT 1 FROM debit_notes d WHERE d.po_id = po.id)"
+        " ORDER BY b.currency,"
+        "   accrued_cents + debit_outstanding_cents DESC, po.code",
+    ),
     "po; currency; accrued_cents; waived_cents; max_days_late;"
     " debit_outstanding_cents; disputed_notes;"
     " total_exposure_cents=accrued_cents + debit_outstanding_cents",
-    "'penalty_exposure_open' if any_positive('total_exposure_cents')"
-    " else 'penalty_exposure_clear'",
+    "'penalty_exposure_open' if any_positive('total_exposure_cents') else 'penalty_exposure_clear'",
     "orders=len(entries);"
     " total_exposure_cents_by_currency=totals_by('currency', 'total_exposure_cents')",
     doc="""Late-delivery penalty accruals and debit notes outstanding by order.

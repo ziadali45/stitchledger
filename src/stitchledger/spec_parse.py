@@ -60,8 +60,18 @@ def _parse_entity(declared: str) -> Entity:
             if not separator or key in options:
                 raise ValueError(f"entity {name}: bad option token {token!r}")
             options[key] = value
-    unknown = set(options) - {"table", "create", "read", "money", "status", "created", "guarded",
-                              "guarded_to", "validators", "create_validators"}
+    unknown = set(options) - {
+        "table",
+        "create",
+        "read",
+        "money",
+        "status",
+        "created",
+        "guarded",
+        "guarded_to",
+        "validators",
+        "create_validators",
+    }
     if unknown:
         raise ValueError(f"entity {name}: unknown options {sorted(unknown)}")
     status_field = options.get("status", "status")
@@ -84,11 +94,13 @@ def _parse_entity(declared: str) -> Entity:
         ),
         create_validators=(
             tuple(options.get("create_validators", "").split(","))
-            if "create_validators" in options else ()
+            if "create_validators" in options
+            else ()
         ),
     )
     for label, permission in (
-        ("create", entity.create_permission), ("read", entity.read_permission)
+        ("create", entity.create_permission),
+        ("read", entity.read_permission),
     ):
         if permission not in PERMISSIONS:
             raise ValueError(f"entity {name}: unknown {label} permission {permission!r}")

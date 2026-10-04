@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-SUSTAINABILITY_DEPTH_CALCS = model_rows("production",
+SUSTAINABILITY_DEPTH_CALCS = model_rows(
+    "production",
     "solar-self-consumption|generated_kwh exported_kwh consumption_kwh|"
     "generated:positive:generated_kwh,exported:decimal:exported_kwh,"
     "consumption:positive:consumption_kwh|"
@@ -96,7 +97,8 @@ SUSTAINABILITY_DEPTH_CALCS = model_rows("production",
     "volume, and the worst period is stated beside the trend it might contradict.",
 )
 
-ENERGY_DEPTH_CALCS = model_rows("planning",
+ENERGY_DEPTH_CALCS = model_rows(
+    "planning",
     "peak-demand-shaving|peak_kw target_kw shaveable_kw:t|peak:positive:peak_kw,"
     "target:positive:target_kw,shaveable:decimal_list:shaveable_kw|"
     "!2:out_of_range:target_kw must sit below peak_kw:target_kw:target >= peak;"

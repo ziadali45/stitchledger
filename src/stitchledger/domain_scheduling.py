@@ -46,7 +46,8 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
     with session.transaction():
         book_shipment_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if book_shipment_order["status"] not in OPEN_PO:
-            refuse("order_not_open",
+            refuse(
+                "order_not_open",
                 f"purchase order is {book_shipment_order['status']}, not open for booking",
             )
         active = session.scalar_int(
@@ -55,7 +56,8 @@ def book_shipment(session: Session, raw: dict[str, object], *, actor: str) -> Pa
             (row_int(book_shipment_order, "id"),),
         )
         if active:
-            refuse("booking_exists",
+            refuse(
+                "booking_exists",
                 "order already has an active booking; cancel or reschedule it first",
             )
         record = create_record(session, entity("shipment-booking"), raw)
@@ -76,7 +78,8 @@ def advance_booking(session: Session, booking_id: int, *, to_status: str, actor:
             po_id = row_int(booking, "po_id")
             release = shipment_release_check(session, po_id)
             if not release["releasable"]:
-                refuse("shipment_not_released",
+                refuse(
+                    "shipment_not_released",
                     "final audit has not accepted this order; it cannot load",
                     details={"release": release},
                 )
@@ -101,10 +104,12 @@ def reschedule_booking(
     with session.transaction():
         booking = fetch_record(session, "shipment-booking", booking_id)
         if booking["status"] not in ("booked", "confirmed"):
-            refuse("booking_locked",
+            refuse(
+                "booking_locked",
                 f"booking is {booking['status']}; only booked/confirmed can reschedule",
             )
-        session.update("shipment_bookings",
+        session.update(
+            "shipment_bookings",
             booking_id,
             {"etd": etd, "eta": eta, "cutoff_date": cutoff_date},
             action="shipment-booking.reschedule",
@@ -117,17 +122,21 @@ def reschedule_booking(
 
 schedule_board = board_row(
     "schedule_board",
-    declared_sql("SELECT po.code AS po_code, po.quantity, po.ship_date,"
-    " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
-    " b.status AS booking_status,"
-    " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
-    "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
-    " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
-    "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-    "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result", rt.ORDER_FROM,
-    " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
-    "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')", OPEN_PO_WHERE,
-    rt.ORDER_BY_SHIP_DATE),
+    declared_sql(
+        "SELECT po.code AS po_code, po.quantity, po.ship_date,"
+        " b.code AS booking_code, b.carrier, b.method, b.etd, b.cutoff_date,"
+        " b.status AS booking_status,"
+        " COALESCE((SELECT SUM(c.quantity) FROM cartons c WHERE c.po_id = po.id"
+        "   AND c.status IN ('packed', 'labelled', 'shipped')), 0) AS packed,"
+        " (SELECT i.result FROM inspections i WHERE i.po_id = po.id"
+        "   AND i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
+        "   ORDER BY i.inspected_date DESC, i.id DESC LIMIT 1) AS final_result",
+        rt.ORDER_FROM,
+        " LEFT JOIN shipment_bookings b ON b.po_id = po.id"
+        "   AND b.status IN ('booked', 'confirmed', 'loaded', 'sailed')",
+        OPEN_PO_WHERE,
+        rt.ORDER_BY_SHIP_DATE,
+    ),
     "po_code; quantity; packed; ship_date; booking_code; carrier; method;"
     " etd; cutoff_date; booking_status;"
     " final_result=final_result or 'none';"
@@ -201,15 +210,14 @@ def quote_comparison(session: Session, po_id: int, *, cbm: str, as_of: date) -> 
     }
 
 
-
 consolidation_plan = board_row(
     "consolidation_plan",
     "SELECT b.code AS buyer_code, strftime('%Y-W%W', po.ship_date) AS ship_week,"
     " COUNT(*) AS orders, SUM(po.quantity) AS quantity,"
     " SUM(CASE WHEN bk.id IS NOT NULL THEN 1 ELSE 0 END) AS booked,"
     " MIN(bk.cutoff_date) AS earliest_cutoff, MIN(po.ship_date) AS first_ship_date"
-    + rt.ORDER_BUYER_FROM_SQL +
-    " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
+    + rt.ORDER_BUYER_FROM_SQL
+    + " LEFT JOIN shipment_bookings bk ON bk.po_id = po.id"
     "   AND bk.status IN ('booked', 'confirmed', 'loaded')"
     " WHERE po.status IN ('confirmed', 'in_production') AND po.ship_date >= ?"
     " GROUP BY b.code, ship_week ORDER BY ship_week, b.code",
@@ -224,4 +232,3 @@ consolidation_plan = board_row(
     cutoff in each group so a forwarder call can cover the group.
     """,
 )
-

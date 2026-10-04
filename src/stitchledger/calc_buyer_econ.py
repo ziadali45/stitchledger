@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_BUYER_ECON_ROWS_1 = model_rows("finance",
+_BUYER_ECON_ROWS_1 = model_rows(
+    "finance",
     "credit-insurance-cost|exposure_cents:i premium_bp:bp expected_loss_bp:bp "
     "deductible_bp:bp=0|exposure:positive_int+dec:exposure_cents,"
     "premium_rate:bp_frac:premium_bp,loss_rate:bp_frac:expected_loss_bp,"

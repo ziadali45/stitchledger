@@ -85,8 +85,9 @@ def _ratio(part: int, whole: int) -> Decimal:
     return Decimal(0) if not whole else Decimal(part) / Decimal(whole)
 
 
-def _invoices(session: Session, buyer_id: int,
-              as_of: date) -> tuple[list[dict[str, object]], int, int]:
+def _invoices(
+    session: Session, buyer_id: int, as_of: date
+) -> tuple[list[dict[str, object]], int, int]:
     """Counted invoices enriched once; future/void counted apart."""
     rows = session.fetchall(
         "SELECT code, amount_cents, paid_cents, issued_date, due_date, status"
@@ -106,14 +107,21 @@ def _invoices(session: Session, buyer_id: int,
         due = v.parse_date(row["due_date"], "due_date")
         amount, paid = row_int(row, "amount_cents"), row_int(row, "paid_cents")
         balance = amount - paid
-        counted.append({
-            "code": str(row["code"]), "status": str(row["status"]),
-            "issued": issued, "due": due, "amount_cents": amount,
-            "paid_cents": paid, "balance_cents": balance,
-            "term_days": (due - issued).days,
-            "days_overdue": max(0, (as_of - due).days),
-            "matured": due <= as_of, "open": balance > 0,
-        })
+        counted.append(
+            {
+                "code": str(row["code"]),
+                "status": str(row["status"]),
+                "issued": issued,
+                "due": due,
+                "amount_cents": amount,
+                "paid_cents": paid,
+                "balance_cents": balance,
+                "term_days": (due - issued).days,
+                "days_overdue": max(0, (as_of - due).days),
+                "matured": due <= as_of,
+                "open": balance > 0,
+            }
+        )
     return counted, excluded_future, excluded_void
 
 
@@ -121,8 +129,9 @@ def _sum(rows: list[dict[str, object]], key: str) -> int:
     return sum(_int(row[key]) for row in rows)
 
 
-def _window(invoices: list[dict[str, object]], as_of: date,
-            window: int, back: int) -> dict[str, object]:
+def _window(
+    invoices: list[dict[str, object]], as_of: date, window: int, back: int
+) -> dict[str, object]:
     """Invoices issued in one trailing window, ``back`` windows ago."""
     end = as_of - timedelta(days=back * window)
     start = end - timedelta(days=window)
@@ -130,8 +139,10 @@ def _window(invoices: list[dict[str, object]], as_of: date,
     invoiced, paid = _sum(rows, "amount_cents"), _sum(rows, "paid_cents")
     return {
         "from_date": (start + timedelta(days=1)).isoformat(),
-        "to_date": end.isoformat(), "invoices": len(rows),
-        "invoiced_cents": invoiced, "paid_cents": paid,
+        "to_date": end.isoformat(),
+        "invoices": len(rows),
+        "invoiced_cents": invoiced,
+        "paid_cents": paid,
         "outstanding_cents": invoiced - paid,
         "collection_pct": None if not invoiced else v.percent_text(paid, invoiced),
     }
@@ -146,20 +157,25 @@ def _cohorts(invoices: list[dict[str, object]]) -> list[dict[str, object]]:
     for month in sorted(cohorts):
         rows = cohorts[month]
         invoiced, paid = _sum(rows, "amount_cents"), _sum(rows, "paid_cents")
-        overdue = sum(_int(r["balance_cents"]) for r in rows
-                      if r["matured"] and r["open"])
-        result.append({
-            "month": month, "invoices": len(rows),
-            "settled_invoices": sum(1 for r in rows if not r["open"]),
-            "invoiced_cents": invoiced, "paid_cents": paid,
-            "outstanding_cents": invoiced - paid, "overdue_cents": overdue,
-            "collection_pct": None if not invoiced else v.percent_text(paid, invoiced),
-        })
+        overdue = sum(_int(r["balance_cents"]) for r in rows if r["matured"] and r["open"])
+        result.append(
+            {
+                "month": month,
+                "invoices": len(rows),
+                "settled_invoices": sum(1 for r in rows if not r["open"]),
+                "invoiced_cents": invoiced,
+                "paid_cents": paid,
+                "outstanding_cents": invoiced - paid,
+                "overdue_cents": overdue,
+                "collection_pct": None if not invoiced else v.percent_text(paid, invoiced),
+            }
+        )
     return result
 
 
-def _score(invoices: list[dict[str, object]],
-           terms: int) -> tuple[Decimal, list[dict[str, object]]]:
+def _score(
+    invoices: list[dict[str, object]], terms: int
+) -> tuple[Decimal, list[dict[str, object]]]:
     """Deductions from 100; see the module docstring for weights."""
     invoiced = _sum(invoices, "amount_cents")
     outstanding = _sum(invoices, "balance_cents")
@@ -168,32 +184,34 @@ def _score(invoices: list[dict[str, object]],
     overdue = _sum(overdue_rows, "balance_cents")
     matured_invoiced = _sum(matured, "amount_cents")
     matured_paid = _sum(matured, "paid_cents")
-    cent_days = sum(_int(r["balance_cents"]) * _int(r["days_overdue"])
-                    for r in overdue_rows)
+    cent_days = sum(_int(r["balance_cents"]) * _int(r["days_overdue"]) for r in overdue_rows)
     severity_days = _ratio(cent_days, overdue)
-    untouched = sum(_int(r["balance_cents"]) for r in overdue_rows
-                    if not _int(r["paid_cents"]))
-    stretched = sum(_int(r["amount_cents"]) for r in invoices
-                    if _int(r["term_days"]) > terms)
+    untouched = sum(_int(r["balance_cents"]) for r in overdue_rows if not _int(r["paid_cents"]))
+    stretched = sum(_int(r["amount_cents"]) for r in invoices if _int(r["term_days"]) > terms)
     deductions = [
         ("overdue_share", 30, Decimal(30) * _ratio(overdue, outstanding)),
-        ("matured_collection", 25,
-         Decimal(25) * (1 - _ratio(matured_paid, matured_invoiced))
-         if matured_invoiced else Decimal(0)),
-        ("overdue_severity", 20,
-         Decimal(20) * min(severity_days, Decimal(90)) / Decimal(90)),
+        (
+            "matured_collection",
+            25,
+            Decimal(25) * (1 - _ratio(matured_paid, matured_invoiced))
+            if matured_invoiced
+            else Decimal(0),
+        ),
+        ("overdue_severity", 20, Decimal(20) * min(severity_days, Decimal(90)) / Decimal(90)),
         ("untouched_overdue", 15, Decimal(15) * _ratio(untouched, overdue)),
         ("terms_stretch", 10, Decimal(10) * _ratio(stretched, invoiced)),
     ]
-    components = [{"signal": name, "max_deduction": cap,
-                   "deduction": _text(amount)}
-                  for name, cap, amount in deductions]
+    components = [
+        {"signal": name, "max_deduction": cap, "deduction": _text(amount)}
+        for name, cap, amount in deductions
+    ]
     score = Decimal(100) - sum(amount for _, _, amount in deductions)
     return score, components
 
 
-def _forecast(invoices: list[dict[str, object]], as_of: date,
-              forecast_days: int, delay: int) -> dict[str, object]:
+def _forecast(
+    invoices: list[dict[str, object]], as_of: date, forecast_days: int, delay: int
+) -> dict[str, object]:
     """Open balances in 30-day expected-collection legs, exact cents."""
     open_rows = [r for r in invoices if r["open"]]
     outstanding = _sum(open_rows, "balance_cents")
@@ -208,35 +226,46 @@ def _forecast(invoices: list[dict[str, object]], as_of: date,
                 rows.append(row)
         cents = _sum(rows, "balance_cents")
         cumulative += cents
-        legs.append({
-            "from_date": (as_of + timedelta(days=start)).isoformat(),
-            "to_date": (as_of + timedelta(days=end - 1)).isoformat(),
-            "invoices": len(rows), "expected_cents": cents,
-            "expected_amount": v.format_money(cents),
-            "cumulative_cents": cumulative,
-            "cumulative_pct": (None if not outstanding
-                               else v.percent_text(cumulative, outstanding)),
-        })
-    beyond_rows = [r for r in open_rows
-                   if (max(as_of, _day(r["due"]) + timedelta(days=delay))
-                       - as_of).days >= forecast_days]
+        legs.append(
+            {
+                "from_date": (as_of + timedelta(days=start)).isoformat(),
+                "to_date": (as_of + timedelta(days=end - 1)).isoformat(),
+                "invoices": len(rows),
+                "expected_cents": cents,
+                "expected_amount": v.format_money(cents),
+                "cumulative_cents": cumulative,
+                "cumulative_pct": (
+                    None if not outstanding else v.percent_text(cumulative, outstanding)
+                ),
+            }
+        )
+    beyond_rows = [
+        r
+        for r in open_rows
+        if (max(as_of, _day(r["due"]) + timedelta(days=delay)) - as_of).days >= forecast_days
+    ]
     beyond = _sum(beyond_rows, "balance_cents")
-    expected_dates = [max(as_of, _day(r["due"]) + timedelta(days=delay))
-                      for r in open_rows]
+    expected_dates = [max(as_of, _day(r["due"]) + timedelta(days=delay)) for r in open_rows]
     return {
-        "legs": legs, "within_horizon_cents": cumulative,
+        "legs": legs,
+        "within_horizon_cents": cumulative,
         "within_horizon_amount": v.format_money(cumulative),
-        "beyond_horizon_cents": beyond, "beyond_horizon_invoices": len(beyond_rows),
+        "beyond_horizon_cents": beyond,
+        "beyond_horizon_invoices": len(beyond_rows),
         "remaining_cents": beyond,
-        "next_expected_date": (min(expected_dates).isoformat()
-                               if expected_dates else None),
-        "last_expected_date": (max(expected_dates).isoformat()
-                               if expected_dates else None),
+        "next_expected_date": (min(expected_dates).isoformat() if expected_dates else None),
+        "last_expected_date": (max(expected_dates).isoformat() if expected_dates else None),
     }
 
 
-def _behaviour(session: Session, buyer_id: int, as_of: date,
-               forecast_days: int, window: int, delay_override: int) -> BoardResult:
+def _behaviour(
+    session: Session,
+    buyer_id: int,
+    as_of: date,
+    forecast_days: int,
+    window: int,
+    delay_override: int,
+) -> BoardResult:
     buyer = fetch_record(session, "buyer", buyer_id)
     currency, status = str(buyer["currency"]), str(buyer["status"])
     terms = _int(buyer["payment_terms_days"])
@@ -251,8 +280,7 @@ def _behaviour(session: Session, buyer_id: int, as_of: date,
     matured_paid = _sum(matured, "paid_cents")
     current_cents = _sum(current_rows, "balance_cents")
     overdue_cents = _sum(overdue_rows, "balance_cents")
-    cent_days = sum(_int(r["balance_cents"]) * _int(r["days_overdue"])
-                    for r in overdue_rows)
+    cent_days = sum(_int(r["balance_cents"]) * _int(r["days_overdue"]) for r in overdue_rows)
     derived_delay = _ratio(cent_days, matured_invoiced)
     if delay_override >= 0:
         delay, delay_source = delay_override, "stated"
@@ -261,8 +289,17 @@ def _behaviour(session: Session, buyer_id: int, as_of: date,
         delay_source = "derived"
 
     score, components = _score(invoices, terms)
-    band = ("exemplary" if score >= 85 else "steady" if score >= 70
-            else "watch" if score >= 50 else "poor" if score >= 30 else "critical")
+    band = (
+        "exemplary"
+        if score >= 85
+        else "steady"
+        if score >= 70
+        else "watch"
+        if score >= 50
+        else "poor"
+        if score >= 30
+        else "critical"
+    )
     verdict = "payment_no_history" if not invoices else f"payment_{band}"
 
     trailing = _window(invoices, as_of, window, 0)
@@ -284,56 +321,73 @@ def _behaviour(session: Session, buyer_id: int, as_of: date,
     largest = max(open_rows, key=lambda r: _int(r["balance_cents"]), default=None)
     stretched = [r for r in invoices if _int(r["term_days"]) > terms]
     weighted_term = _ratio(
-        sum(_int(r["amount_cents"]) * _int(r["term_days"]) for r in invoices), invoiced)
+        sum(_int(r["amount_cents"]) * _int(r["term_days"]) for r in invoices), invoiced
+    )
     settled = [r for r in invoices if not r["open"]]
     part_paid = [r for r in invoices if 0 < _int(r["paid_cents"]) < _int(r["amount_cents"])]
     untouched = [r for r in invoices if not _int(r["paid_cents"])]
 
     return verdict, {
-        "mode": "payment_behaviour", "buyer": buyer["code"],
-        "buyer_status": status, "currency": currency, "as_of": as_of.isoformat(),
-        "payment_terms_days": terms, "forecast_days": forecast_days,
+        "mode": "payment_behaviour",
+        "buyer": buyer["code"],
+        "buyer_status": status,
+        "currency": currency,
+        "as_of": as_of.isoformat(),
+        "payment_terms_days": terms,
+        "forecast_days": forecast_days,
         "window_days": window,
         "expected_delay": {
-            "days": delay, "source": delay_source,
+            "days": delay,
+            "source": delay_source,
             "derived_days": _text(derived_delay, "0.01"),
             "overdue_cent_days": cent_days,
             "matured_invoiced_cents": matured_invoiced,
         },
         "totals": {
-            "invoices": len(invoices), "invoiced_cents": invoiced,
-            "invoiced_amount": v.format_money(invoiced), "paid_cents": paid,
+            "invoices": len(invoices),
+            "invoiced_cents": invoiced,
+            "invoiced_amount": v.format_money(invoiced),
+            "paid_cents": paid,
             "paid_amount": v.format_money(paid),
             "outstanding_cents": outstanding,
             "outstanding_amount": v.format_money(outstanding),
             "collection_pct": None if not invoiced else v.percent_text(paid, invoiced),
-            "excluded_future": excluded_future, "excluded_void": excluded_void,
+            "excluded_future": excluded_future,
+            "excluded_void": excluded_void,
         },
         "matured": {
-            "invoices": len(matured), "invoiced_cents": matured_invoiced,
+            "invoices": len(matured),
+            "invoiced_cents": matured_invoiced,
             "paid_cents": matured_paid,
             "outstanding_cents": matured_invoiced - matured_paid,
-            "collection_pct": (None if not matured_invoiced
-                               else v.percent_text(matured_paid, matured_invoiced)),
+            "collection_pct": (
+                None if not matured_invoiced else v.percent_text(matured_paid, matured_invoiced)
+            ),
         },
         "open": {
-            "invoices": len(open_rows), "current_cents": current_cents,
-            "overdue_cents": overdue_cents, "overdue_invoices": len(overdue_rows),
+            "invoices": len(open_rows),
+            "current_cents": current_cents,
+            "overdue_cents": overdue_cents,
+            "overdue_invoices": len(overdue_rows),
             "weighted_days_overdue": _text(_ratio(cent_days, overdue_cents)),
-            "oldest_overdue_days": max((_int(r["days_overdue"]) for r in overdue_rows),
-                                       default=None),
+            "oldest_overdue_days": max(
+                (_int(r["days_overdue"]) for r in overdue_rows), default=None
+            ),
             "largest_invoice": None if largest is None else largest["code"],
             "largest_cents": None if largest is None else largest["balance_cents"],
-            "largest_share_pct": (None if largest is None or not outstanding
-                                  else v.percent_text(_int(largest["balance_cents"]),
-                                                      outstanding)),
+            "largest_share_pct": (
+                None
+                if largest is None or not outstanding
+                else v.percent_text(_int(largest["balance_cents"]), outstanding)
+            ),
         },
         "pattern": {
-            "settled_invoices": len(settled), "part_paid_invoices": len(part_paid),
+            "settled_invoices": len(settled),
+            "part_paid_invoices": len(part_paid),
             "untouched_invoices": len(untouched),
-            "untouched_overdue_cents": sum(_int(r["balance_cents"])
-                                           for r in overdue_rows
-                                           if not _int(r["paid_cents"])),
+            "untouched_overdue_cents": sum(
+                _int(r["balance_cents"]) for r in overdue_rows if not _int(r["paid_cents"])
+            ),
         },
         "terms": {
             "weighted_term_days": _text(weighted_term) if invoiced else None,
@@ -342,19 +396,28 @@ def _behaviour(session: Session, buyer_id: int, as_of: date,
         },
         "score": {
             "score": None if not invoices else _text(score),
-            "band": None if not invoices else band, "components": components,
+            "band": None if not invoices else band,
+            "components": components,
         },
         "cohorts": _cohorts(invoices),
         "windows": {
-            "trailing": trailing, "prior": prior,
-            "invoiced_change_pct": (None if not prior_invoiced else v.percent_text(
-                trailing_invoiced - prior_invoiced, prior_invoiced)),
+            "trailing": trailing,
+            "prior": prior,
+            "invoiced_change_pct": (
+                None
+                if not prior_invoiced
+                else v.percent_text(trailing_invoiced - prior_invoiced, prior_invoiced)
+            ),
         },
         "dso": {
-            "dso_days": dso(outstanding), "best_possible_dso_days": dso(current_cents),
+            "dso_days": dso(outstanding),
+            "best_possible_dso_days": dso(current_cents),
             "overdue_dso_days": dso(overdue_cents),
-            "terms_gap_days": (None if not trailing_invoiced else _text(
-                Decimal(outstanding * window) / Decimal(trailing_invoiced) - terms)),
+            "terms_gap_days": (
+                None
+                if not trailing_invoiced
+                else _text(Decimal(outstanding * window) / Decimal(trailing_invoiced) - terms)
+            ),
             "trailing_invoiced_cents": trailing_invoiced,
         },
         "forecast": forecast,
@@ -362,8 +425,12 @@ def _behaviour(session: Session, buyer_id: int, as_of: date,
 
 
 def buyer_payment_profile(
-    session: Session, buyer_id: int, *, as_of: date,
-    behaviour_forecast_days: int = 0, behaviour_window_days: int = 0,
+    session: Session,
+    buyer_id: int,
+    *,
+    as_of: date,
+    behaviour_forecast_days: int = 0,
+    behaviour_window_days: int = 0,
     expected_delay_days: int = -1,
 ) -> BoardResult:
     """Invoice ageing, weighted days overdue and penalty recovery.
@@ -380,12 +447,13 @@ def buyer_payment_profile(
     if not forecast:
         if window or delay >= 0:
             raise out_of_range(
-                "--behaviour-window-days/--expected-delay-days need "
-                "--behaviour-forecast-days", field="behaviour_forecast_days")
+                "--behaviour-window-days/--expected-delay-days need --behaviour-forecast-days",
+                field="behaviour_forecast_days",
+            )
         return _profile(session, buyer_id, as_of=as_of)
     if window and window < _MIN_WINDOW:
         raise out_of_range(
             f"behaviour_window_days must be at least {_MIN_WINDOW} when stated",
-            field="behaviour_window_days")
-    return _behaviour(session, buyer_id, as_of, forecast,
-                      window or _DEFAULT_WINDOW, delay)
+            field="behaviour_window_days",
+        )
+    return _behaviour(session, buyer_id, as_of, forecast, window or _DEFAULT_WINDOW, delay)

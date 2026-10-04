@@ -180,5 +180,3 @@ WORKWEAR_CASES = calc_rows(
 @calc_cases(WORKWEAR_CASES, group="quality")
 def test_workwear_exact_outcomes() -> None:
     """Workwear case table above carries the exact assertions."""
-
-

@@ -18,7 +18,9 @@ from stitchledger.render import BoardResult
 from stitchledger.store import Session, row_decimal
 
 
-def cutting_stock_plan(session: Session, *,
+def cutting_stock_plan(
+    session: Session,
+    *,
     fabric_code: str,
     colour: str,
     lay_length_m: str,
@@ -27,7 +29,8 @@ def cutting_stock_plan(session: Session, *,
     min_remnant_m: str = "0",
     pooled: bool = False,
     pooled_orders: str = "",
-    remnant_value_per_m: str = "0") -> BoardResult:
+    remnant_value_per_m: str = "0",
+) -> BoardResult:
     """Plan lays from free rolls of one fabric and colour.
 
     Shade lots are named per roll in the plan rather than filtered
@@ -54,9 +57,7 @@ def cutting_stock_plan(session: Session, *,
     if pooled and not pooled_orders:
         raise out_of_range("pooled needs pooled_orders", field="pooled_orders")
     if not pooled and (pooled_orders or remnant_value):
-        raise out_of_range(
-            "pooled_orders and remnant_value_per_m need pooled", field="pooled"
-        )
+        raise out_of_range("pooled_orders and remnant_value_per_m need pooled", field="pooled")
     roll_rows = session.fetchall(
         "SELECT fr.code, fr.shade_lot,"
         " dec_sub(fr.inspected_m, COALESCE(dec_sum(CASE WHEN r.status IN ('held','issued')"
@@ -67,7 +68,8 @@ def cutting_stock_plan(session: Session, *,
         " GROUP BY fr.id ORDER BY fr.code",
         (fabric_code, colour),
     )
-    candidates = [ (str(row["code"]), str(row["shade_lot"]), row_decimal(row, "free_m"))
+    candidates = [
+        (str(row["code"]), str(row["shade_lot"]), row_decimal(row, "free_m"))
         for row in roll_rows
         if row_decimal(row, "free_m") > 0
     ]
@@ -80,7 +82,9 @@ def cutting_stock_plan(session: Session, *,
         verdict = "fragmented_remnants"
     else:
         verdict = "covered"
-    payload: dict[str, object] = { "fabric_code": fabric_code, "colour": colour,
+    payload: dict[str, object] = {
+        "fabric_code": fabric_code,
+        "colour": colour,
         "lay_length_m": str(lay_length),
         "end_loss_m": str(end_loss),
         "min_remnant_m": str(min_remnant),

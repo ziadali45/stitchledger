@@ -6,8 +6,9 @@ from tests.conftest import Cli, index_by, outcome_run, ship_order
 
 
 def _certificate(factory: Cli, code: str, kind: str, issued: str, expiry: str) -> None:
-    factory.certificate(code, kind=kind, issuer="Example Audits",
-                        issued_date=issued, expiry_date=expiry)
+    factory.certificate(
+        code, kind=kind, issuer="Example Audits", issued_date=issued, expiry_date=expiry
+    )
 
 
 def _certificates(factory: Cli, rows: tuple[tuple[str, str, str, str], ...]) -> None:
@@ -16,11 +17,24 @@ def _certificates(factory: Cli, rows: tuple[tuple[str, str, str, str], ...]) -> 
         _certificate(factory, code, kind, issued, expiry)
 
 
-def _finding(factory: Cli, code: str, category: str, severity: str, description: str,
-             due_date: str, **fields: object) -> None:
+def _finding(
+    factory: Cli,
+    code: str,
+    category: str,
+    severity: str,
+    description: str,
+    due_date: str,
+    **fields: object,
+) -> None:
     """Seed one audit finding; scope fields state only when scoped."""
-    factory.audit_finding(code, category=category, severity=severity,
-                          description=description, due_date=due_date, **fields)
+    factory.audit_finding(
+        code,
+        category=category,
+        severity=severity,
+        description=description,
+        due_date=due_date,
+        **fields,
+    )
 
 
 def _graph(factory: Cli, as_of: str, *, outcome: str = "negative", **fields: object) -> dict:
@@ -29,8 +43,13 @@ def _graph(factory: Cli, as_of: str, *, outcome: str = "negative", **fields: obj
 
 
 def test_certificate_lapse_blocks_only_orders_shipping_after_cover(factory: Cli) -> None:
-    _certificates(factory, (("CERT-1", "social_audit", "2025-01-01", "2026-03-15"),
-                            ("CERT-2", "organic", "2025-01-01", "2026-12-31")))
+    _certificates(
+        factory,
+        (
+            ("CERT-1", "social_audit", "2025-01-01", "2026-03-15"),
+            ("CERT-2", "organic", "2025-01-01", "2026-12-31"),
+        ),
+    )
     factory.purchase_order("PO-2", quantity=500, ship_date="2026-03-10")
 
     graph = _graph(factory, "2026-03-01")
@@ -88,14 +107,29 @@ def test_finding_chains_rank_by_orders_affected_and_scope(factory: Cli) -> None:
     factory.buyer("B-02", name="Second Buyer")
     factory.purchase_order("PO-9", buyer_id="B-02", quantity=200, ship_date="2026-04-05")
     _finding(factory, "FND-1", "safety", "critical", "Blocked fire exit", "2026-03-15")
-    for code, action, due in (("CAPA-1", "Clear exit corridor", "2026-03-10"),
-                              ("CAPA-2", "Monthly exit drill", "2026-04-10")):
+    for code, action, due in (
+        ("CAPA-1", "Clear exit corridor", "2026-03-10"),
+        ("CAPA-2", "Monthly exit drill", "2026-04-10"),
+    ):
         factory.capa_action(code, action=action, owner="Rahim", due_date=due)
     # Factory-wide: raw create, so no seeded buyer scopes it.
-    factory.ok("audit-finding create", code="FND-FW", category="safety", severity="critical",
-               description="Fire alarm untested", due_date="2026-03-25")
-    _finding(factory, "FND-2", "documentation", "major", "Missing training record",
-             "2026-04-15", buyer_id="B-02")
+    factory.ok(
+        "audit-finding create",
+        code="FND-FW",
+        category="safety",
+        severity="critical",
+        description="Fire alarm untested",
+        due_date="2026-03-25",
+    )
+    _finding(
+        factory,
+        "FND-2",
+        "documentation",
+        "major",
+        "Missing training record",
+        "2026-04-15",
+        buyer_id="B-02",
+    )
 
     graph = _graph(factory, "2026-03-20")
     assert graph["blocked_orders"] == 2
@@ -155,9 +189,14 @@ def test_closable_critical_still_blocks_until_closed(factory: Cli, capa_finding:
 
 
 def test_coverage_gap_revoked_and_typed_refusals(factory: Cli) -> None:
-    _certificates(factory, (("CERT-1", "social_audit", "2025-01-01", "2026-03-15"),
-                            ("CERT-2", "social_audit", "2026-04-10", "2027-04-09"),
-                            ("CERT-3", "chemical", "2025-01-01", "2027-01-01")))
+    _certificates(
+        factory,
+        (
+            ("CERT-1", "social_audit", "2025-01-01", "2026-03-15"),
+            ("CERT-2", "social_audit", "2026-04-10", "2027-04-09"),
+            ("CERT-3", "chemical", "2025-01-01", "2027-01-01"),
+        ),
+    )
     factory.ok("certificate transition", key="CERT-3", to="revoked")
 
     graph = _graph(factory, "2026-03-01")
@@ -174,8 +213,14 @@ def test_coverage_gap_revoked_and_typed_refusals(factory: Cli) -> None:
 
     _graph(factory, "2026-03-01", outcome="refused", order_code="PO-404", error="not_found")
     factory.buyer("B-02", name="Second Buyer")
-    _graph(factory, "2026-03-01", outcome="refused", buyer_code="B-02",
-           order_code="PO-1", error="scope_mismatch")
+    _graph(
+        factory,
+        "2026-03-01",
+        outcome="refused",
+        buyer_code="B-02",
+        order_code="PO-1",
+        error="scope_mismatch",
+    )
     ship_order(factory, "PO-1")
     _graph(factory, "2026-03-01", outcome="refused", order_code="PO-1", error="order_not_open")
     empty = _graph(factory, "2026-03-01", outcome="ok")

@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-SUPPLY_MODEL_CALCS = model_rows("production",
+SUPPLY_MODEL_CALCS = model_rows(
+    "production",
     "fabric-booking-cover|booked_m required_m wastage_bp:bp=0|booked:positive,"
     "required:positive,wastage:bp_frac|need=required * (1 + wastage);cover=booked / "
     "need|covered short booked >= need|need_m~=need;cover_pct=pct(booked, need);"

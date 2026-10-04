@@ -62,8 +62,7 @@ def _rank(grade: str) -> int:
 
 
 def propose_assignment(
-    operations: Sequence[BalancingOperation],
-    roster: Sequence[BalancingOperator],
+    operations: Sequence[BalancingOperation], roster: Sequence[BalancingOperator]
 ) -> AssignmentProposal:
     """Greedy skill-constrained assignment minimising bottleneck cycle.
 
@@ -151,8 +150,7 @@ def propose_assignment(
         pitch = None
     else:
         bottleneck = min(
-            work,
-            key=lambda i: (-(cycles[i] or Decimal(0)), -operations[i].smv, operations[i].seq),
+            work, key=lambda i: (-(cycles[i] or Decimal(0)), -operations[i].smv, operations[i].seq)
         )
         pitch = cycles[bottleneck]
     return AssignmentProposal(
@@ -181,9 +179,7 @@ def optimisation_payload(
     for operation, station, cycle in zip(
         operations, proposal.assignments, proposal.cycles, strict=True
     ):
-        utilisation = (
-            cycle / pitch_after * 100 if cycle is not None and pitch_after else None
-        )
+        utilisation = cycle / pitch_after * 100 if cycle is not None and pitch_after else None
         rows.append(
             {
                 "seq": operation.seq,
@@ -193,9 +189,7 @@ def optimisation_payload(
                 "operators": [operator.code for operator in station],
                 "operator_grades": [operator.grade for operator in station],
                 "capacity": str(sum((op.efficiency for op in station), Decimal(0))),
-                "cycle_minutes": (
-                    str(v.quantize(cycle, "0.0001")) if cycle is not None else None
-                ),
+                "cycle_minutes": (str(v.quantize(cycle, "0.0001")) if cycle is not None else None),
                 "utilisation_pct": (
                     str(v.quantize(utilisation, "0.01")) if utilisation is not None else None
                 ),
@@ -216,9 +210,7 @@ def optimisation_payload(
                 for operator in station
             )
     bottleneck = (
-        operations[proposal.bottleneck_index]
-        if proposal.bottleneck_index is not None
-        else None
+        operations[proposal.bottleneck_index] if proposal.bottleneck_index is not None else None
     )
     return {
         "method": "greedy_longest_processing_time_skill_constrained",
@@ -241,9 +233,7 @@ def optimisation_payload(
         if pitch_before > 0
         else None,
         "balance_efficiency_after_pct": (
-            str(v.quantize(theoretical_pitch / pitch_after * 100, "0.01"))
-            if pitch_after
-            else None
+            str(v.quantize(theoretical_pitch / pitch_after * 100, "0.01")) if pitch_after else None
         ),
         # Operator efficiency already sits inside the proposed cycle
         # times, so output after is not scaled by efficiency_bp again.
@@ -251,9 +241,7 @@ def optimisation_payload(
             str(v.quantize(Decimal(60) / pitch_after, "0.01")) if pitch_after else None
         ),
         "shift_output_after": (
-            str(v.quantize(Decimal(shift_minutes) / pitch_after, "0.01"))
-            if pitch_after
-            else None
+            str(v.quantize(Decimal(shift_minutes) / pitch_after, "0.01")) if pitch_after else None
         ),
         "bottleneck_operation": bottleneck.name if bottleneck else None,
         "bottleneck_cycle_minutes": (
@@ -303,8 +291,7 @@ def target_payload(
             0
             if operation.smv == 0
             else max(
-                1,
-                int((operation.smv / required_pitch).to_integral_value(rounding=ROUND_CEILING)),
+                1, int((operation.smv / required_pitch).to_integral_value(rounding=ROUND_CEILING))
             )
         )
         needed.append(count)

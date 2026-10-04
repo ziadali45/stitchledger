@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_RELIABILITY_ROWS_1 = model_rows("production",
+_RELIABILITY_ROWS_1 = model_rows(
+    "production",
     "oee-score|planned_minutes:i downtime_minutes:i ideal_pieces:i actual_pieces:i "
     "good_pieces:i|planned:positive_int:planned_minutes,downtime:integer:downtime_minutes,"
     "ideal:positive_int:ideal_pieces,actual:integer:actual_pieces,good:integer:good_pieces|"
@@ -70,7 +71,7 @@ _RELIABILITY_ROWS_1 = model_rows("production",
     "be positive to price payback:annual_saving <= 0;payback=Decimal(cost) / annual_saving|"
     "replace keep_repairing payback <= 3|annual_saving_cents=v.quantize(annual_saving, '1');"
     "payback_years=v.quantize(payback);five_year_net_cents=v.quantize(annual_saving * 5 - cost,"
-    " '1')|New machine cost against downtime and repair savings per year.."
+    " '1')|New machine cost against downtime and repair savings per year..",
 )
 
 RELIABILITY_CALCS = calcs_from(__name__) + _RELIABILITY_ROWS_1

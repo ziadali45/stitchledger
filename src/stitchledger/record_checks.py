@@ -38,7 +38,8 @@ class UpdateCheck:
     changed: frozenset[str]
 
     def guard(self, field_name: str, message: str, floor: object) -> NoReturn:
-        refuse("update_guard",
+        refuse(
+            "update_guard",
             f"{self.entity.name} {field_name} {message}",
             entity=self.entity.name,
             field=field_name,
@@ -126,9 +127,7 @@ _TRANSITION_GUARDS: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 
-def check_transition_guard(
-    session: Session, entity: Entity, current: Row, to_status: str
-) -> None:
+def check_transition_guard(session: Session, entity: Entity, current: Row, to_status: str) -> None:
     """Refuse a declared transition its dependents still contradict.
 
     Runs inside the transition's write transaction, after the
@@ -141,7 +140,8 @@ def check_transition_guard(
     reason, probe = guard
     blockers = session.scalar_int(probe, (row_int(current, "id"),) * probe.count("?"))
     if blockers:
-        refuse("transition_guard",
+        refuse(
+            "transition_guard",
             f"{entity.name} cannot move to {to_status}: {reason}",
             entity=entity.name,
             to=to_status,
@@ -155,17 +155,20 @@ def _buyer_currency(check: UpdateCheck) -> None:
     # amendments all reference the order), so either dependent
     # locks the currency: redenominating would silently rewrite
     # the meaning of historical amounts, cancelled orders included.
-    if "currency" in check.changed and _exists(check.session,
+    if "currency" in check.changed and _exists(
+        check.session,
         "SELECT (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = ?)"
         " + (SELECT COUNT(*) FROM invoices WHERE buyer_id = ?) AS n",
-        row_int(check.current, "id"), ):
+        row_int(check.current, "id"),
+    ):
         check.guard("currency", "cannot change with orders or invoices", "buyer-money records")
 
 
 def _po_floor(check: UpdateCheck) -> None:
     po_id = row_int(check.current, "id")
     quantity = row_int(check.merged, "quantity")
-    check.sql_floor("quantity",
+    check.sql_floor(
+        "quantity",
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM shipments"
         " WHERE po_id = ? AND status != 'cancelled'",
         "shipped pieces",
@@ -195,7 +198,9 @@ def _po_reassign(check: UpdateCheck) -> None:
     )
     row = check.session.fetch_aggregate(dependents, (po_id, po_id, po_id, po_id, po_id))
     if row_int(row, "n") > 0 or row_text(check.current, "status") in (
-        "shipped", "closed", "cancelled"
+        "shipped",
+        "closed",
+        "cancelled",
     ):
         check.reassign(("buyer_id", "style_id"), "dependent records exist")
 
@@ -237,7 +242,8 @@ def _subcontract_floor(check: UpdateCheck) -> None:
 
 
 def _cutplan_floor(check: UpdateCheck) -> None:
-    bundled = check.sql_floor("planned_qty",
+    bundled = check.sql_floor(
+        "planned_qty",
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM bundles WHERE cut_plan_id = ?",
         "bundled pieces",
     )
@@ -248,7 +254,8 @@ def _cutplan_floor(check: UpdateCheck) -> None:
 def _bundle_quantity(check: UpdateCheck) -> None:
     # Only live rework constrains the bundle: a done or scrapped
     # order is history, and shrinking below its pieces is honest.
-    check.sql_floor("quantity",
+    check.sql_floor(
+        "quantity",
         "SELECT COALESCE(MAX(quantity), 0) AS n FROM rework_orders"
         " WHERE bundle_id = ? AND status IN ('open', 'in_progress')",
         "open rework pieces",
@@ -258,7 +265,8 @@ def _bundle_quantity(check: UpdateCheck) -> None:
 
 
 def _line_roster(check: UpdateCheck) -> None:
-    check.sql_floor("operators",
+    check.sql_floor(
+        "operators",
         "SELECT COUNT(*) AS n FROM line_operators WHERE line_id = ? AND status = 'active'",
         "active roster",
     )
@@ -272,20 +280,21 @@ def _inspection_floor(check: UpdateCheck) -> None:
 
 def _carton_reassign(check: UpdateCheck) -> None:
     linked = _exists(
-        check.session, "SELECT COUNT(*) AS n FROM shipment_cartons WHERE carton_id = ?",
+        check.session,
+        "SELECT COUNT(*) AS n FROM shipment_cartons WHERE carton_id = ?",
         row_int(check.current, "id"),
     )
     if linked or row_text(check.current, "status") == "shipped":
         # The packing list states colour, size mix and weight; once
         # linked or shipped those are the shipped facts, not edits.
         check.reassign(
-            ("po_id", "quantity", "colour", "size_mix", "gross_weight_kg"),
-            "the carton is shipped",
+            ("po_id", "quantity", "colour", "size_mix", "gross_weight_kg"), "the carton is shipped"
         )
 
 
 def _shipment_floor(check: UpdateCheck) -> None:
-    cartoned = check.sql_floor("quantity",
+    cartoned = check.sql_floor(
+        "quantity",
         "SELECT COALESCE(SUM(c.quantity), 0) AS n FROM shipment_cartons sc"
         " JOIN cartons c ON c.id = sc.carton_id WHERE sc.shipment_id = ?",
         "cartoned pieces",
@@ -325,20 +334,21 @@ def _sample_reassign(check: UpdateCheck) -> None:
 
 
 def other_active_admins(session: Session, actor_id: int) -> int:
-    return session.scalar_int( "SELECT COUNT(*) AS n FROM actors WHERE role = 'admin'"
-        " AND status = 'active' AND id != ?",
+    return session.scalar_int(
+        "SELECT COUNT(*) AS n FROM actors WHERE role = 'admin' AND status = 'active' AND id != ?",
         (actor_id,),
     )
 
 
 def _last_admin(check: UpdateCheck) -> None:
     """Demoting the last active admin would lock out administration."""
-    if ( "role" in check.changed
+    if (
+        "role" in check.changed
         and row_text(check.current, "role") == "admin"
         and row_text(check.current, "status") == "active"
-        and other_active_admins(check.session, row_int(check.current, "id")) == 0 ):
-        refuse("last_admin", "the last active admin cannot be demoted",
-            actor=check.current["code"])
+        and other_active_admins(check.session, row_int(check.current, "id")) == 0
+    ):
+        refuse("last_admin", "the last active admin cannot be demoted", actor=check.current["code"])
 
 
 UPDATE_VALIDATOR_FNS: dict[str, Validator] = {

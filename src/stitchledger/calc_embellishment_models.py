@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-EMBELLISHMENT_MODEL_CALCS = model_rows("production",
+EMBELLISHMENT_MODEL_CALCS = model_rows(
+    "production",
     "embroidery-machine-output|heads:i stitches_per_minute:i stitches_per_garment:i "
     "efficiency_bp:bp|head_count:positive_int,speed:positive_int,"
     "stitches_each:positive_int,efficiency:bp_frac|garments_hour=Decimal(head_count * "

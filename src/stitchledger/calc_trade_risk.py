@@ -15,7 +15,8 @@ from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 from stitchledger.engine import finance as C
 
 
-@C( "audit_fee_cents:i validity_months:i prep_days:i"
+@C(
+    "audit_fee_cents:i validity_months:i prep_days:i"
     " staff_cost_cents_per_day:i orders_per_year:i months_until_expiry:i"
 )
 def certificate_renewal_plan(values: Values) -> CalcResult:
@@ -48,7 +49,8 @@ def certificate_renewal_plan(values: Values) -> CalcResult:
     }
 
 
-@C( "cbm current_rate_cents_per_cbm:i locked_rate_cents_per_cbm:i"
+@C(
+    "cbm current_rate_cents_per_cbm:i locked_rate_cents_per_cbm:i"
     " lock_fee_cents:i expected_increase_bp:bp probability_bp:bp"
 )
 def freight_rate_lock(values: Values) -> CalcResult:
@@ -85,7 +87,8 @@ def freight_rate_lock(values: Values) -> CalcResult:
     }
 
 
-_TRADE_RISK_ROWS_1 = model_rows("finance",
+_TRADE_RISK_ROWS_1 = model_rows(
+    "finance",
     "packing-credit-interest|loan_cents:i annual_bp:bp days:i order_value_cents:i|"
     "loan:positive_int:loan_cents,packing_credit_rate:bp_frac:annual_bp,"
     "packing_credit_days:positive_int:days,order_value:positive_int:order_value_cents|"
@@ -137,7 +140,7 @@ _TRADE_RISK_ROWS_1 = model_rows("finance",
     "proceeds_cents=v.quantize(proceeds, '1');effective_annual_pct=v.quantize(effective)|"
     "Proceeds and effective annual cost of selling a receivable.~Bank discount is taken on the "
     "face value over a 360-day year, the effective cost is measured on the proceeds actually "
-    "received, which is the number comparable with borrowing."
+    "received, which is the number comparable with borrowing.",
 )
 
 TRADE_RISK_CALCS = calcs_from(__name__) + _TRADE_RISK_ROWS_1

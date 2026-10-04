@@ -23,8 +23,7 @@ METER_COST_SUM = "SUM(mr.cost_cents) AS cost_cents "
 STOCK_VALUE_SUM = "SUM(quantity * unit_cost_cents) AS stock_value_cents "
 CERT_NEXT_EXPIRY = "MIN(expiry_date) AS next_expiry FROM certificates "
 METER_READING_LEFT_FROM = (
-    "FROM utility_meters um LEFT JOIN "
-    "meter_readings mr ON mr.meter_id = um.id "
+    "FROM utility_meters um LEFT JOIN meter_readings mr ON mr.meter_id = um.id "
 )
 METER_KIND_GROUP = "GROUP BY um.kind ORDER BY cost_cents DESC, um.kind"
 RESERVATION_ORDER_FROM = "FROM reservations r JOIN purchase_orders po ON po.id = r.po_id "

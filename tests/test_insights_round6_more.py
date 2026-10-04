@@ -32,8 +32,6 @@ ROUND6_MORE_REPORTS = [
 ]
 
 
-
-
 def test_every_round6_more_report_runs_on_seeded_factory(factory: Cli) -> None:
     assert_reports(factory, ROUND6_MORE_REPORTS)
 
@@ -74,7 +72,8 @@ def test_debit_note_recovery_outstanding(factory: Cli) -> None:
 
 
 def test_audit_finding_due_horizon_overdue(factory: Cli) -> None:
-    factory.audit_finding( "AF-1",
+    factory.audit_finding(
+        "AF-1",
         category="safety",
         severity="critical",
         description="Blocked exit",

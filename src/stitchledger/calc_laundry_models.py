@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-LAUNDRY_MODEL_CALCS = model_rows("production",
+LAUNDRY_MODEL_CALCS = model_rows(
+    "production",
     "enzyme-dose-plan|garment_kg dose_pct_owf bath_litres enzyme_cost_cents_per_kg:i|"
     "garment:positive,dose_pct:positive,bath:positive,cost_per_kg:positive_int|"
     "!2:out_of_range:dose_pct_owf must be below 100:dose_pct_owf:dose_pct >= 100;"

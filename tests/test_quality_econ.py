@@ -57,8 +57,7 @@ def test_cost_of_quality_over_budget_with_penalty(factory: Cli) -> None:
 
 def test_defect_cost_severity_weighted(factory: Cli) -> None:
     open_final(factory, "INS-F")
-    factory.defect_record( defect_code="OPEN_SEAM", count=2, severity="critical"
-    )
+    factory.defect_record(defect_code="OPEN_SEAM", count=2, severity="critical")
     factory.defect_record(defect_code="SHADE", category="fabric", count=10, severity="minor")
     defect_cost_result = factory.ok("quality defect-cost", cost_cents_per_defect=100)
     assert defect_cost_result["total_cents"] == 2000

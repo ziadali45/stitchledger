@@ -91,15 +91,14 @@ def test_production_defect_days_report(factory: Cli) -> None:
 
 def test_cartons_unweighed_and_invoices_overdue(factory: Cli) -> None:
     factory.carton("CTN-NOWEIGHT", quantity=50, gross_weight_kg="0")
-    factory.invoice( "INV-OLD",
-        amount_cents="1000.00",
-        issued_date="2026-02-01",
-        due_date="2026-03-01",
+    factory.invoice(
+        "INV-OLD", amount_cents="1000.00", issued_date="2026-02-01", due_date="2026-03-01"
     )
     cartons_unweighed_cartons = factory.ok(
         "report run", name="cartons-unweighed", as_of="2026-03-25"
     )
-    assert [ cartons_unweighed_entry["carton"]
+    assert [
+        cartons_unweighed_entry["carton"]
         for cartons_unweighed_entry in cartons_unweighed_cartons["rows"]
     ] == ["CTN-NOWEIGHT"]
     cartons_unweighed_invoices = factory.ok(

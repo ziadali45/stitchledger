@@ -38,8 +38,13 @@ def test_stowage_oracle_optimal_and_balanced(factory: Cli) -> None:
     # 200kg over 100kg payload bounds the plan at two containers;
     # first-fit decreasing reaches it with no weight spread.
     assert_fields(
-        plan, ffd_containers=2, containers_used=2, lower_bound_containers=2,
-        optimality_gap_containers=0, placed_cartons=5, unplaced_cartons=[],
+        plan,
+        ffd_containers=2,
+        containers_used=2,
+        lower_bound_containers=2,
+        optimality_gap_containers=0,
+        placed_cartons=5,
+        unplaced_cartons=[],
         mean_weight_utilisation_pct="100.00",
     )
     assert plan["weight_balance"]["spread_kg"] == "0.000"
@@ -55,8 +60,12 @@ def test_stowage_local_search_empties_a_container(factory: Cli) -> None:
     # container; relocate/swap search empties it, then balancing
     # narrows the 100/53 split to 99/54.
     assert_fields(
-        plan, ffd_containers=3, containers_used=2, lower_bound_containers=2,
-        optimality_gap_containers=0, placed_cartons=6,
+        plan,
+        ffd_containers=3,
+        containers_used=2,
+        lower_bound_containers=2,
+        optimality_gap_containers=0,
+        placed_cartons=6,
     )
     assert plan["weight_balance"]["spread_kg"] == "45.000"
     for row in plan["stowage_rows"]:
@@ -105,9 +114,7 @@ def test_stowage_unweighed_carton_placed_by_volume_and_named(factory: Cli) -> No
     assert plan["stowage_rows"][0]["gross_kg"] == "10.000"
 
 
-@pytest.mark.parametrize(
-    "field", ["max_containers", "max_cartons_per_container"]
-)
+@pytest.mark.parametrize("field", ["max_containers", "max_cartons_per_container"])
 def test_stowage_negative_caps_refused(factory: Cli, field: str) -> None:
     make_weighted(factory, ["10"])
     payload = factory.unusable(

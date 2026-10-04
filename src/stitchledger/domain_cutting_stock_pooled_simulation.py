@@ -80,22 +80,17 @@ def _sequential_plan(
                 order_of.append(cut.code)
         if shared_remnants:
             remaining = [
-                (code, shade, free - spent.get(code, Decimal(0)))
-                for code, shade, free in remaining
+                (code, shade, free - spent.get(code, Decimal(0))) for code, shade, free in remaining
             ]
         else:
             remaining = [row for row in remaining if row[0] not in spent]
     solver = "exact_search" if methods == {"exact_search"} else "best_fit_greedy"
-    method = (
-        f"shared_remnant_sequential_{solver}" if shared_remnants else f"per_order_{solver}"
-    )
+    method = f"shared_remnant_sequential_{solver}" if shared_remnants else f"per_order_{solver}"
     return multi_order_plan([opened[code] for code in order_of], orders, end_loss_m, method)
 
 
 def _exact_pooled_plan(
-    usable: list[tuple[str, str, Decimal]],
-    orders: tuple[OrderDemand, ...],
-    end_loss_m: Decimal,
+    usable: list[tuple[str, str, Decimal]], orders: tuple[OrderDemand, ...], end_loss_m: Decimal
 ) -> MultiOrderPlan:
     """Exact pooled assignment by DP over rolls and remaining lays.
 
@@ -110,9 +105,7 @@ def _exact_pooled_plan(
     Objective = tuple[int, Decimal, int, Decimal, Decimal]
     memo: dict[tuple[int, tuple[int, ...]], tuple[Objective, tuple[PooledCut, ...]]] = {}
 
-    def distributions(
-        free_m: Decimal, remaining: tuple[int, ...]
-    ) -> list[tuple[int, ...]]:
+    def distributions(free_m: Decimal, remaining: tuple[int, ...]) -> list[tuple[int, ...]]:
         rows: list[tuple[int, ...]] = []
 
         def build(position: int, left_m: Decimal, taken: list[int]) -> None:
@@ -128,9 +121,7 @@ def _exact_pooled_plan(
         build(0, free_m, [])
         return rows
 
-    def search(
-        index: int, remaining: tuple[int, ...]
-    ) -> tuple[Objective, tuple[PooledCut, ...]]:
+    def search(index: int, remaining: tuple[int, ...]) -> tuple[Objective, tuple[PooledCut, ...]]:
         if index == len(usable) or not any(remaining):
             return (0, Decimal(0), 0, Decimal(0), Decimal(0)), ()
         key = (index, remaining)
@@ -141,8 +132,7 @@ def _exact_pooled_plan(
         for taken in distributions(free_m, remaining):
             lays = sum(taken)
             used = sum(
-                (effectives[position] * count for position, count in enumerate(taken)),
-                Decimal(0),
+                (effectives[position] * count for position, count in enumerate(taken)), Decimal(0)
             )
             remnant = free_m - used
             suffix, suffix_cuts = search(
@@ -160,18 +150,22 @@ def _exact_pooled_plan(
             )
             if best is None or objective < best[0]:
                 cut = (
-                    PooledCut(
-                        code=code,
-                        shade_lot=shade_lot,
-                        free_m=free_m,
-                        lays_by_order=tuple(
-                            (orders[position].code, count)
-                            for position, count in enumerate(taken)
-                            if count
+                    (
+                        PooledCut(
+                            code=code,
+                            shade_lot=shade_lot,
+                            free_m=free_m,
+                            lays_by_order=tuple(
+                                (orders[position].code, count)
+                                for position, count in enumerate(taken)
+                                if count
+                            ),
+                            used_m=used,
                         ),
-                        used_m=used,
-                    ),
-                ) if lays else ()
+                    )
+                    if lays
+                    else ()
+                )
                 best = (objective, cut + suffix_cuts)
         assert best is not None  # the all-zero distribution always exists
         memo[key] = best
@@ -196,8 +190,10 @@ class PooledSimulation:
     def payload(self) -> Payload:
         base, pooled, rate = self.per_order, self.pooled, self.remnant_value_per_m
         verdict = (
-            "pooled_better" if pooled.objective() < base.objective()
-            else "per_order_better" if base.objective() < pooled.objective()
+            "pooled_better"
+            if pooled.objective() < base.objective()
+            else "per_order_better"
+            if base.objective() < pooled.objective()
             else "equal"
         )
         return {
@@ -230,8 +226,8 @@ class PooledSimulation:
                 "reusable_m": str(pooled.reusable_m - base.reusable_m),
                 "reusable_remnant_value": str((pooled.reusable_m - base.reusable_m) * rate),
                 "net_fabric_value": str(
-                    ((pooled.opened_m - pooled.reusable_m)
-                     - (base.opened_m - base.reusable_m)) * rate
+                    ((pooled.opened_m - pooled.reusable_m) - (base.opened_m - base.reusable_m))
+                    * rate
                 ),
             },
         }
@@ -257,8 +253,7 @@ def pooled_cutting_simulation(
         validate_cutting_inputs(order.lay_length_m, order.lays_required, end_loss_m)
     if not remnant_value_per_m.is_finite() or remnant_value_per_m < 0:
         raise out_of_range(
-            "remnant_value_per_m must be finite and not negative",
-            field="remnant_value_per_m",
+            "remnant_value_per_m must be finite and not negative", field="remnant_value_per_m"
         )
     boundary = min(order.effective_lay_m(end_loss_m) for order in orders)
     usable = usable_rolls(candidates, boundary)
@@ -269,9 +264,7 @@ def pooled_cutting_simulation(
     for order in orders:
         combinations *= order.lays_required + 1
     assignment_bound = max(len(usable), 1) * combinations * combinations
-    exact_available = (
-        len(usable) <= EXACT_ROLL_LIMIT and assignment_bound <= POOLED_EXACT_BOUND
-    )
+    exact_available = len(usable) <= EXACT_ROLL_LIMIT and assignment_bound <= POOLED_EXACT_BOUND
     pooled = (
         _exact_pooled_plan(usable, orders, end_loss_m)
         if exact_available

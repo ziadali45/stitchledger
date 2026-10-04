@@ -24,14 +24,18 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY days_late DESC, code",
     declared_sql(
         "buyer-open-value-share | Open order value share by buyer | SELECT b.code AS buyer, "
-    "COUNT(po.id) AS orders, SUM(po.quantity * po.unit_price_cents) AS value_cents, ",
-    rt.pct("SUM(po.quantity * po.unit_price_cents)",
-             "(SELECT SUM(quantity * unit_price_cents) FROM purchase_orders "
-             "WHERE status IN ('confirmed','in_production'))", "share_pct")
-    , "FROM buyers b "
-    "JOIN purchase_orders po ON po.buyer_id = b.id "
-    "WHERE po.status IN ('confirmed','in_production') GROUP BY b.code "
-    "ORDER BY value_cents DESC"),
+        "COUNT(po.id) AS orders, SUM(po.quantity * po.unit_price_cents) AS value_cents, ",
+        rt.pct(
+            "SUM(po.quantity * po.unit_price_cents)",
+            "(SELECT SUM(quantity * unit_price_cents) FROM purchase_orders "
+            "WHERE status IN ('confirmed','in_production'))",
+            "share_pct",
+        ),
+        "FROM buyers b "
+        "JOIN purchase_orders po ON po.buyer_id = b.id "
+        "WHERE po.status IN ('confirmed','in_production') GROUP BY b.code "
+        "ORDER BY value_cents DESC",
+    ),
     "style-open-quantity | Open pieces by style and category | SELECT s.code AS style, "
     "s.category, COUNT(po.id) AS orders, SUM(po.quantity) AS pieces, "
     "MIN(po.ship_date) AS next_ship FROM styles s JOIN purchase_orders po "
@@ -50,8 +54,9 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY points_per_100m COLLATE DEC DESC",
     "reservations-stale-held | Held reservations on orders shipping within fourteen days | "
     "SELECT r.code AS reservation, po.code AS "
-    "po, po.ship_date, r.metres, fr.code AS roll " + rt.RESERVATION_ORDER_FROM +
-    "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
+    "po, po.ship_date, r.metres, fr.code AS roll "
+    + rt.RESERVATION_ORDER_FROM
+    + "JOIN fabric_rolls fr ON fr.id = r.roll_id WHERE r.status = 'held' "
     "AND po.ship_date <= date(:as_of, '+14 days') ORDER BY po.ship_date, r.code",
     "cut-plans-low-efficiency | Cut plans under eighty percent marker efficiency | SELECT "
     "cp.code AS cut_plan, po.code AS po, cp.efficiency_bp, cp.planned_qty, cp.status "
@@ -63,8 +68,9 @@ RISK_REPORTS: tuple[Report, ...] = reports(
     "FROM bundles WHERE status = 'open' GROUP BY stage ORDER BY pieces DESC",
     "production-defect-days | Days with defects over five per hundred produced | SELECT "
     "sl.code AS line, pe.entry_date, SUM(pe.produced) AS produced, SUM(pe.defects) AS defects, "
-    + rt.pct("SUM(pe.defects)", "SUM(pe.produced)", "dhu") + PRODUCTION_LINE_FROM +
-    "GROUP BY sl.code, pe.entry_date HAVING dhu > 5 "
+    + rt.pct("SUM(pe.defects)", "SUM(pe.produced)", "dhu")
+    + PRODUCTION_LINE_FROM
+    + "GROUP BY sl.code, pe.entry_date HAVING dhu > 5 "
     "ORDER BY pe.entry_date DESC, dhu DESC",
     "inspections-pending-ageing | Open inspections by kind with oldest creation | SELECT kind, "
     "COUNT(*) AS inspections, SUM(lot_size) AS lot_pieces, MIN(created_at) AS oldest_created "

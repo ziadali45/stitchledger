@@ -19,8 +19,12 @@ STOCK_REPORTS: tuple[Report, ...] = reports(
     "production-by-order | Produced, defects and defect rate by purchase order | SELECT po.code "
     "AS po, COUNT(pe.id) AS entries, COALESCE(SUM(pe.produced), 0) AS produced, "
     "COALESCE(SUM(pe.defects), 0) AS defects, "
-    + pct("COALESCE(SUM(pe.defects), 0)", "COALESCE(SUM(pe.produced), 0)",
-          "defect_rate_pct", zero=True)
+    + pct(
+        "COALESCE(SUM(pe.defects), 0)",
+        "COALESCE(SUM(pe.produced), 0)",
+        "defect_rate_pct",
+        zero=True,
+    )
     + "FROM "
     "purchase_orders po LEFT JOIN production_entries pe ON pe.po_id = po.id GROUP BY po.code "
     "ORDER BY po.code",

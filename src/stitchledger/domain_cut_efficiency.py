@@ -24,8 +24,7 @@ cut_efficiency_board = board_row(
     " below_floor=below_floor;"
     " state='wasteful' if dec(mean_bp) < 8000 else 'efficient'",
     "'markers_wasteful' if n_state('wasteful') else 'markers_efficient'",
-    "status_groups=len(entries); plans=total('plans');"
-    " wasteful_groups=n_state('wasteful')",
+    "status_groups=len(entries); plans=total('plans'); wasteful_groups=n_state('wasteful')",
     doc="""Cut plans, planned pieces and efficiency spread by status.
 
     Cancelled plans never cut and stay out; a status group whose

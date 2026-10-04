@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_COMMERCIAL_ROWS_1 = model_rows("finance",
+_COMMERCIAL_ROWS_1 = model_rows(
+    "finance",
     "discount-ladder-margin|tiers:t discounts_bp:t quantity:i price_cents:i "
     "cost_cents:i|tiers:int_list,discounts:int_list,quantity:positive_int,"
     "price:positive_int+dec,cost:positive_int+dec|paired=paired_lengths(tiers, "

@@ -172,12 +172,10 @@ meter_freshness_board = board_row(
     "meter; kind; unit; readings; last_reading;"
     " age_days=days_since(last_reading) if last_reading else None;"
     " stale=age_days is None or age_days > threshold",
-    "'stale_meter_present' if n_where('stale', True)"
-    " else 'fresh' if entries else 'no_meters'",
+    "'stale_meter_present' if n_where('stale', True) else 'fresh' if entries else 'no_meters'",
     "stale_days=threshold; meters=len(entries);"
     " stale_meters=sorted(names_where('stale', True, 'meter'))",
-    sort_by="(age_days is not None,"
-    " -age_days if age_days is not None else 0, meter)",
+    sort_by="(age_days is not None, -age_days if age_days is not None else 0, meter)",
     board_params="stale_days:int=35:7..365",
     derive="threshold=stale_days",
     doc="Active meters by days since last reading; never-read is stale.",

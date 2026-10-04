@@ -14,20 +14,23 @@ from stitchledger.sql_fragments import declared_sql
 
 machine_downtime_pareto = board_row(
     "machine_downtime_pareto",
-    declared_sql("SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"
-    " maintenance_cost_cents, machines_affected,"
-    " SUM(downtime_minutes) OVER (ORDER BY downtime_minutes DESC, machine_kind"
-    "   ROWS UNBOUNDED PRECEDING) AS cumulative_minutes FROM ("
-    " SELECT m.kind AS machine_kind, COUNT(*) AS jobs,"
-    " SUM(j.downtime_minutes) AS downtime_minutes,"
-    " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
-    "   AS breakdown_minutes,"
-    " SUM(j.cost_cents) AS maintenance_cost_cents,"
-    " COUNT(DISTINCT j.machine_id) AS machines_affected", rt.MAINTENANCE_MACHINE_FROM,
-    " WHERE j.status = 'done' AND j.completed_date != ''"
-    " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
-    " GROUP BY m.kind)"
-    " ORDER BY downtime_minutes DESC, machine_kind"),
+    declared_sql(
+        "SELECT machine_kind, jobs, downtime_minutes, breakdown_minutes,"
+        " maintenance_cost_cents, machines_affected,"
+        " SUM(downtime_minutes) OVER (ORDER BY downtime_minutes DESC, machine_kind"
+        "   ROWS UNBOUNDED PRECEDING) AS cumulative_minutes FROM ("
+        " SELECT m.kind AS machine_kind, COUNT(*) AS jobs,"
+        " SUM(j.downtime_minutes) AS downtime_minutes,"
+        " SUM(CASE WHEN j.kind = 'breakdown' THEN j.downtime_minutes ELSE 0 END)"
+        "   AS breakdown_minutes,"
+        " SUM(j.cost_cents) AS maintenance_cost_cents,"
+        " COUNT(DISTINCT j.machine_id) AS machines_affected",
+        rt.MAINTENANCE_MACHINE_FROM,
+        " WHERE j.status = 'done' AND j.completed_date != ''"
+        " AND j.completed_date > date(?, ?) AND j.completed_date <= ?"
+        " GROUP BY m.kind)"
+        " ORDER BY downtime_minutes DESC, machine_kind",
+    ),
     "machine_kind; jobs; machines_affected; downtime_minutes;"
     " breakdown_minutes; downtime_hours=q(downtime_minutes / 60);"
     " share_pct=pct_text(downtime_minutes, total_downtime_minutes);"
@@ -36,8 +39,7 @@ machine_downtime_pareto = board_row(
     "'downtime_concentrated' if entries"
     " and max(vals('downtime_minutes')) * 2 > total('downtime_minutes')"
     " else 'downtime_spread'",
-    "days=days; machine_kinds=len(entries);"
-    " total_downtime_minutes=total('downtime_minutes')",
+    "days=days; machine_kinds=len(entries); total_downtime_minutes=total('downtime_minutes')",
     params=("as_of", "window_modifier", "as_of"),
     board_params="days:int=90:7..365",
     derive="window_modifier=day_modifier(days, '-')",
@@ -64,8 +66,7 @@ maintenance_overdue_board = board_row(
     " GROUP BY j.kind ORDER BY overdue_jobs DESC, j.kind",
     "job_kind; overdue_jobs; machines_affected; oldest_scheduled;"
     " max_days_overdue; jobs_over_month",
-    "'maintenance_backlogged' if total('jobs_over_month')"
-    " else 'maintenance_current'",
+    "'maintenance_backlogged' if total('jobs_over_month') else 'maintenance_current'",
     "job_kinds=len(entries); overdue_jobs=total('overdue_jobs');"
     " jobs_over_month=total('jobs_over_month')",
     doc="""Scheduled maintenance past its date, grouped by job kind.
@@ -93,8 +94,7 @@ utility_cost_board = board_row(
     " cost_share_pct=pct_text(cost_cents, total_cost_cents);"
     " cost_per_day_cents=q(cost_cents / days)",
     "'utility_cost_recorded' if entries else 'no_meter_readings'",
-    "days=days; utility_kinds=len(entries);"
-    " total_cost_cents=total('cost_cents')",
+    "days=days; utility_kinds=len(entries); total_cost_cents=total('cost_cents')",
     params=("as_of", "window_modifier", "as_of"),
     board_params="days:int=30:1..366",
     derive="window_modifier=day_modifier(days, '-')",
@@ -116,15 +116,15 @@ subcontractor_performance_board = board_row(
     " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
     "     THEN quantity - received_qty ELSE 0 END) AS overdue_open_qty,"
     " SUM(CASE WHEN status IN ('sent', 'partially_received') AND due_date < ?"
-    "     THEN 1 ELSE 0 END) AS overdue_orders" + rt.SUBCONTRACT_FROM +
-    " GROUP BY vendor ORDER BY overdue_open_qty DESC, vendor",
+    "     THEN 1 ELSE 0 END) AS overdue_orders"
+    + rt.SUBCONTRACT_FROM
+    + " GROUP BY vendor ORDER BY overdue_open_qty DESC, vendor",
     "vendor; orders; sent_qty; received_qty; rejected_qty;"
     " received_pct=pct_text(received_qty, sent_qty);"
     " reject_pct_of_received=pct_text(rejected_qty, received_qty)"
     " if received_qty else None;"
     " overdue_orders; overdue_open_qty; order_value_cents",
-    "'subcontract_overdue' if total('overdue_open_qty')"
-    " else 'subcontract_current'",
+    "'subcontract_overdue' if total('overdue_open_qty') else 'subcontract_current'",
     "vendors=len(entries); overdue_open_qty=total('overdue_open_qty')",
     doc="""Subcontract vendor yield, rejection and overdue open quantity.
 

@@ -16,13 +16,17 @@ final_audit_readiness = board_row(
     "final_audit_readiness",
     "SELECT po.code AS po, po.ship_date,"
     " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
-    + rt.INSPECTION_COUNT_SUBQUERY +
-    "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
-    "   AS accepted_finals," + rt.INSPECTION_COUNT_SUBQUERY +
-    "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'reject')"
-    "   AS rejected_finals," + rt.INSPECTION_COUNT_SUBQUERY +
-    "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
-    + rt.ORDER_FROM + OPEN_PO_WHERE + rt.ORDER_BY_SHIP_DATE,
+    + rt.INSPECTION_COUNT_SUBQUERY
+    + "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'accept')"
+    "   AS accepted_finals,"
+    + rt.INSPECTION_COUNT_SUBQUERY
+    + "   AND i.kind = 'final' AND i.status = 'closed' AND i.result = 'reject')"
+    "   AS rejected_finals,"
+    + rt.INSPECTION_COUNT_SUBQUERY
+    + "   AND i.kind = 'final' AND i.status = 'open') AS open_finals"
+    + rt.ORDER_FROM
+    + OPEN_PO_WHERE
+    + rt.ORDER_BY_SHIP_DATE,
     "po; ship_date; days_to_ship; accepted_finals; rejected_finals;"
     " open_finals;"
     " state='ready' if accepted_finals else 'rejected_unresolved' if rejected_finals"
@@ -43,21 +47,24 @@ final_audit_readiness = board_row(
 
 defect_escape_board = board_row(
     "defect_escape_board",
-    declared_sql("SELECT po.code AS po, b.code AS buyer, po.ship_date,"
-    " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
-    "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
-    " COALESCE((SELECT SUM(i.sample_size) FROM inspections i"
-    "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-    "   AND i.status = 'closed'), 0) AS sampled,"
-    " COALESCE((SELECT SUM(i.defects_found) FROM inspections i"
-    "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-    "   AND i.status = 'closed'), 0) AS defects,"
-    " COALESCE((SELECT SUM(d.count) FROM defect_records d"
-    "   JOIN inspections i ON i.id = d.inspection_id"
-    "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
-    "   AND d.severity = 'critical'), 0) AS critical_defects",
-    rt.ORDER_BUYER_FROM_SQL, OPEN_PO_WHERE,
-    rt.ORDER_BY_SHIP_DATE),
+    declared_sql(
+        "SELECT po.code AS po, b.code AS buyer, po.ship_date,"
+        " COALESCE((SELECT SUM(c.quantity) FROM cartons c"
+        "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
+        " COALESCE((SELECT SUM(i.sample_size) FROM inspections i"
+        "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
+        "   AND i.status = 'closed'), 0) AS sampled,"
+        " COALESCE((SELECT SUM(i.defects_found) FROM inspections i"
+        "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
+        "   AND i.status = 'closed'), 0) AS defects,"
+        " COALESCE((SELECT SUM(d.count) FROM defect_records d"
+        "   JOIN inspections i ON i.id = d.inspection_id"
+        "   WHERE i.po_id = po.id AND i.kind IN ('final', 'pre_shipment')"
+        "   AND d.severity = 'critical'), 0) AS critical_defects",
+        rt.ORDER_BUYER_FROM_SQL,
+        OPEN_PO_WHERE,
+        rt.ORDER_BY_SHIP_DATE,
+    ),
     "po; buyer; ship_date; packed; sampled; defects_found=defects;"
     " _rate=defects / sampled if sampled else None;"
     " defect_rate_pct=q(_rate * 100) if _rate is not None else None;"

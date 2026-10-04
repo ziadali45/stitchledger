@@ -21,7 +21,8 @@ def test_setting_values_validated(factory: Cli) -> None:
         ("aql_default", "3.0"),
         ("overhead_bp_default", "10001"),
         ("certificate_warn_days", "0"),
-        ("certificate_warn_days", "366"), ):
+        ("certificate_warn_days", "366"),
+    ):
         setting_values_refused = factory.refused(
             "settings set", key=key, value=setting_values_value, expect=2
         )

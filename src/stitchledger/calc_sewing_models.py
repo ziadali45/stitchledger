@@ -15,7 +15,6 @@ from stitchledger.errors import out_of_range
 # needle, bobbin/looper and cover threads at balanced tension.
 
 
-
 THREAD_SPLIT = {
     "lockstitch": (Decimal("1.6"), Decimal("1.6"), Decimal("0")),
     "overlock3": (Decimal("1.4"), Decimal("3.2"), Decimal("3.2")),
@@ -24,7 +23,8 @@ THREAD_SPLIT = {
 }
 
 
-_SEWING_ROWS_1 = model_rows("production",
+_SEWING_ROWS_1 = model_rows(
+    "production",
     "stitch-density-convert|spi|spi:positive|per_cm=spi / CM_PER_INCH;"
     "length_mm=Decimal(10) / per_cm|='fine' if spi >= 12 else 'standard' if spi >= 8 "
     "else 'coarse'|spi~;stitches_per_cm~0.001=per_cm;stitch_length_mm~0.001=length_mm;"
@@ -56,7 +56,8 @@ def seam_thread_split(values: Values) -> dict[str, object]:
     needle = seam_total * needle_factor
     looper = seam_total * looper_factor
     cover = seam_total * cover_factor
-    return {"stitch_class": stitch_class,
+    return {
+        "stitch_class": stitch_class,
         "seam_metres": v.quantize(seam_total, "0.1"),
         "needle_thread_m": v.quantize(needle, "0.1"),
         "looper_thread_m": v.quantize(looper, "0.1"),
@@ -87,7 +88,8 @@ def needle_size_select(values: Values) -> CalcResult:
         low, high, verdict = 90, 110, "heavy"
     else:
         low, high, verdict = 110, 130, "extra_heavy"
-    return verdict, { "sewn_weight_gsm": v.quantize(total, "0.1"),
+    return verdict, {
+        "sewn_weight_gsm": v.quantize(total, "0.1"),
         "needle_nm_low": low,
         "needle_nm_high": high,
         "needle_nm_start": (low + high) // 2,
@@ -95,7 +97,8 @@ def needle_size_select(values: Values) -> CalcResult:
     }
 
 
-_SEWING_ROWS_2 = model_rows("production",
+_SEWING_ROWS_2 = model_rows(
+    "production",
     "buttonhole-cycle-plan|buttonholes_per_garment cycle_seconds handling_seconds "
     "garments:i|per_garment:positive_int,cycle:positive,handling:decimal,"
     "garments:positive_int|seconds_each=cycle + handling;total_seconds=seconds_each * "
@@ -146,7 +149,4 @@ _SEWING_ROWS_2 = model_rows("production",
     "tensile tester.",
 )
 
-SEWING_MODEL_CALCS = (
-    calcs_from(__name__) + _SEWING_ROWS_1 +
-    _SEWING_ROWS_2
-)
+SEWING_MODEL_CALCS = calcs_from(__name__) + _SEWING_ROWS_1 + _SEWING_ROWS_2

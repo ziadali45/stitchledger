@@ -123,7 +123,8 @@ def capex_depreciation_schedule(values: Values) -> CalcResult:
     }
 
 
-_FINANCE_ROWS_1 = model_rows("finance",
+_FINANCE_ROWS_1 = model_rows(
+    "finance",
     "duty-deferral-benefit|duty_cents:i deferral_days:i cost_of_capital_bp:bp "
     "fee_cents:i=0|duty:positive_int+dec,deferral_days:positive_int,"
     "capital_rate:bp_frac,fee:integer+dec|!2:out_of_range:deferral_days cannot exceed "
@@ -176,9 +177,8 @@ def insurance_premium_allocation(values: Values) -> CalcResult:
     }
 
 
-
-
-_FINANCE_ROWS_2 = model_rows("finance",
+_FINANCE_ROWS_2 = model_rows(
+    "finance",
     "chargeback-reserve|shipments:i claim_rate_bp:bp avg_chargeback_cents:i "
     "dispute_success_bp:bp=0|shipments:positive_int,claim_rate:bp_frac,"
     "average_chargeback:positive_int+dec,dispute_success:bp_frac|"
@@ -203,7 +203,4 @@ _FINANCE_ROWS_2 = model_rows("finance",
     "rate. Both tax and uplift share are stated for contract approval.",
 )
 
-FINANCE_MODEL_CALCS = (
-    calcs_from(__name__) + _FINANCE_ROWS_1 +
-    _FINANCE_ROWS_2
-)
+FINANCE_MODEL_CALCS = calcs_from(__name__) + _FINANCE_ROWS_1 + _FINANCE_ROWS_2

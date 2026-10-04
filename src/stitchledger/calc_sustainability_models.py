@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_SUSTAINABILITY_ROWS_1 = model_rows("production",
+_SUSTAINABILITY_ROWS_1 = model_rows(
+    "production",
     "effluent-reuse-balance|inflow_m3_day treatment_loss_bp:bp reuse_demand_m3_day "
     "discharge_limit_m3_day|inflow:positive,loss_fraction:bp_frac,reuse_demand:decimal,"
     "discharge_limit:decimal|!2:out_of_range:treatment_loss_bp must be below "
@@ -119,7 +120,8 @@ _SUSTAINABILITY_ROWS_1 = model_rows("production",
 )
 
 
-_SUSTAINABILITY_ROWS_2 = model_rows("production",
+_SUSTAINABILITY_ROWS_2 = model_rows(
+    "production",
     "deadstock-reuse-value|fabric_metres usable_bp:bp replacement_rate_cents_per_m "
     "storage_months:i storage_rate_cents_per_m_month testing_cost_cents:i|"
     "fabric_metres:positive:fabric_metres,usable_fraction:bp_frac:usable_bp,"
@@ -140,7 +142,4 @@ _SUSTAINABILITY_ROWS_2 = model_rows("production",
 )
 
 
-SUSTAINABILITY_MODEL_CALCS = (
-    calcs_from(__name__) + _SUSTAINABILITY_ROWS_1 +
-    _SUSTAINABILITY_ROWS_2
-)
+SUSTAINABILITY_MODEL_CALCS = calcs_from(__name__) + _SUSTAINABILITY_ROWS_1 + _SUSTAINABILITY_ROWS_2

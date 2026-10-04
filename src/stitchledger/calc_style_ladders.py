@@ -28,13 +28,20 @@ def style_target_headroom(values: Values) -> CalcResult:
     targets = values.int_list("target_costs_cents")
     styles = paired_lengths(estimated, targets, "estimated_costs_cents/target_costs_cents")
     if any(target <= 0 for target in targets):
-        raise out_of_range("target_costs_cents entries must be positive",
-                            field="target_costs_cents")
-    overruns = [est - target for est, target in zip(estimated, targets, strict=True)
-                if est > target]
-    worst_overrun = max((pct(Decimal(est - target), Decimal(target))
-                         for est, target in zip(estimated, targets, strict=True)
-                         if est > target), default=Decimal(0))
+        raise out_of_range(
+            "target_costs_cents entries must be positive", field="target_costs_cents"
+        )
+    overruns = [
+        est - target for est, target in zip(estimated, targets, strict=True) if est > target
+    ]
+    worst_overrun = max(
+        (
+            pct(Decimal(est - target), Decimal(target))
+            for est, target in zip(estimated, targets, strict=True)
+            if est > target
+        ),
+        default=Decimal(0),
+    )
     total_estimated = sum(estimated)
     total_target = sum(targets)
     headroom = total_target - total_estimated
@@ -44,7 +51,9 @@ def style_target_headroom(values: Values) -> CalcResult:
         verdict = "style_target_tight"
     else:
         verdict = "style_target_covered"
-    return verdict, { "styles": styles, "total_estimated_cents": total_estimated,
+    return verdict, {
+        "styles": styles,
+        "total_estimated_cents": total_estimated,
         "total_target_cents": total_target,
         "headroom_cents": headroom,
         "styles_over_target": len(overruns),
@@ -67,8 +76,9 @@ def consumption_variance_ladder(values: Values) -> CalcResult:
     lines = paired_lengths(planned, actual, "planned_consumption/actual_consumption")
     tolerance_bp = values.integer("tolerance_bp")
     if any(figure <= 0 for figure in planned):
-        raise out_of_range("planned_consumption entries must be positive",
-                            field="planned_consumption")
+        raise out_of_range(
+            "planned_consumption entries must be positive", field="planned_consumption"
+        )
     variances = [pct(act - plan, plan) for plan, act in zip(planned, actual, strict=True)]
     tolerance_pct = Decimal(tolerance_bp) / 100
     over_tolerance = sum(1 for variance in variances if variance > tolerance_pct)
@@ -81,7 +91,8 @@ def consumption_variance_ladder(values: Values) -> CalcResult:
         verdict = "consumption_watch"
     else:
         verdict = "consumption_within"
-    return verdict, { "bom_lines": lines,
+    return verdict, {
+        "bom_lines": lines,
         "total_planned_consumption": v.quantize(total_planned, "0.0001"),
         "total_actual_consumption": v.quantize(total_actual, "0.0001"),
         "total_variance_pct": total_variance,
@@ -109,7 +120,8 @@ def trim_line_load(values: Values) -> CalcResult:
         verdict = "trim_load_present"
     else:
         verdict = "trim_load_light"
-    return verdict, { "styles": len(trim_lines),
+    return verdict, {
+        "styles": len(trim_lines),
         "total_trim_lines": sum(trim_lines),
         "mean_trim_lines": v.quantize(Decimal(sum(trim_lines)) / len(trim_lines)),
         "largest_trim_load": max(trim_lines),
@@ -130,8 +142,9 @@ def barcode_coverage_ladder(values: Values) -> CalcResult:
     barcoded = values.int_list("barcoded_per_style")
     styles = paired_lengths(skus, barcoded, "skus_per_style/barcoded_per_style")
     if any(done > total for total, done in zip(skus, barcoded, strict=True)):
-        raise out_of_range("barcoded_per_style cannot exceed skus_per_style",
-                            field="barcoded_per_style")
+        raise out_of_range(
+            "barcoded_per_style cannot exceed skus_per_style", field="barcoded_per_style"
+        )
     total_skus = sum(skus)
     total_barcoded = sum(barcoded)
     coverage = pct(Decimal(total_barcoded), Decimal(total_skus)) if total_skus else Decimal(0)
@@ -141,14 +154,18 @@ def barcode_coverage_ladder(values: Values) -> CalcResult:
         verdict = "barcode_nearly_complete"
     else:
         verdict = "barcode_gaps"
-    return verdict, { "styles": styles, "total_skus": total_skus,
+    return verdict, {
+        "styles": styles,
+        "total_skus": total_skus,
         "barcoded_skus": total_barcoded,
         "missing_barcodes": total_skus - total_barcoded,
         "barcode_coverage_pct": coverage,
-        "fully_covered_styles": sum(1 for total, done in zip(skus, barcoded, strict=True)
-                                     if done == total),
-        "styles_with_gaps": sum(1 for total, done in zip(skus, barcoded, strict=True)
-                                 if done < total),
+        "fully_covered_styles": sum(
+            1 for total, done in zip(skus, barcoded, strict=True) if done == total
+        ),
+        "styles_with_gaps": sum(
+            1 for total, done in zip(skus, barcoded, strict=True) if done < total
+        ),
     }
 
 
@@ -173,7 +190,8 @@ def sku_depth_profile(values: Values) -> CalcResult:
         verdict = "sku_depth_shallow_present"
     else:
         verdict = "sku_depth_deep"
-    return verdict, { "skus": len(depths),
+    return verdict, {
+        "skus": len(depths),
         "total_units": total_units,
         "mean_sku_depth": v.quantize(Decimal(total_units) / len(depths)),
         "shallow_skus": len(shallow),
@@ -202,7 +220,8 @@ def style_development_ageing(values: Values) -> CalcResult:
         verdict = "development_ageing"
     else:
         verdict = "development_fresh"
-    return verdict, { "styles": len(ageing),
+    return verdict, {
+        "styles": len(ageing),
         "mean_development_days": v.quantize(Decimal(sum(ageing)) / len(ageing)),
         "oldest_style_days": max(ageing),
         "styles_over_limit": over_limit,

@@ -47,7 +47,8 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
     for measurement, rules in sorted(by_measurement.items()):
         sizes = [str(rule["size"]) for rule in rules]
         if base_size not in sizes:
-            refuse("base_size_missing",
+            refuse(
+                "base_size_missing",
                 f"measurement {measurement} has no rule for base size {base_size!r}",
                 measurement=measurement,
                 sizes=sizes,
@@ -74,7 +75,8 @@ def grade_chart(session: Session, style_id: int, *, base_size: str) -> BoardResu
                     "within_tolerance": within,
                 }
             )
-    return ("drift" if drifted else "consistent"), { "style": chart_style["code"],
+    return ("drift" if drifted else "consistent"), {
+        "style": chart_style["code"],
         "base_size": base_size,
         "measurements": len(by_measurement),
         "rows": chart,
@@ -141,11 +143,13 @@ def allocate_matrix(
         )
         available = row_int(matrix_order, "quantity") - other_total
         if available < 0:
-            refuse("matrix_over_allocated",
+            refuse(
+                "matrix_over_allocated",
                 f"other colours allocate {other_total} of {row_int(matrix_order, 'quantity')}",
             )
         if existing and not replace:
-            refuse("matrix_exists",
+            refuse(
+                "matrix_exists",
                 f"colour {colour} already has {len(existing)} matrix lines; pass replace",
                 lines=len(existing),
             )
@@ -160,7 +164,9 @@ def allocate_matrix(
         for (size, ratio), allocate_matrix_quantity in zip(pairs, quantities, strict=True):
             if allocate_matrix_quantity == 0:
                 continue
-            created.append( create_record(session,
+            created.append(
+                create_record(
+                    session,
                     entity("po-line"),
                     {
                         "po_id": po_id,
@@ -171,7 +177,9 @@ def allocate_matrix(
                 )
             )
             created[-1]["ratio"] = ratio
-        return {"po": matrix_order["code"], "colour": colour,
+        return {
+            "po": matrix_order["code"],
+            "colour": colour,
             "allocated": sum(quantities),
             "available": available,
             "replaced": len(existing),
@@ -180,7 +188,8 @@ def allocate_matrix(
 
 
 def consumption_by_size(
-    session: Session, style_id: int, *, base_size: str, base_consumption: object) -> Payload:
+    session: Session, style_id: int, *, base_size: str, base_consumption: object
+) -> Payload:
     """Scale fabric consumption per size from chest grade steps.
 
     Consumption grows with the graded chest measurement relative to the
@@ -221,13 +230,19 @@ def _fraction_text(value: Fraction) -> str:
 def _mismatch(allocated: list[int], expected: list[Fraction]) -> tuple[Fraction, Fraction]:
     """(leftover, shortage) of an integer allocation against exact demand."""
     leftover = sum(
-        (Fraction(pieces) - want for pieces, want in zip(allocated, expected, strict=True)
-         if pieces > want),
+        (
+            Fraction(pieces) - want
+            for pieces, want in zip(allocated, expected, strict=True)
+            if pieces > want
+        ),
         Fraction(0),
     )
     shortage = sum(
-        (want - Fraction(pieces) for pieces, want in zip(allocated, expected, strict=True)
-         if want > pieces),
+        (
+            want - Fraction(pieces)
+            for pieces, want in zip(allocated, expected, strict=True)
+            if want > pieces
+        ),
         Fraction(0),
     )
     return leftover, shortage
@@ -281,25 +296,30 @@ def _grade_consistency(
                 graded.append(size)
         for size in sorted({size for size in sizes if sizes.count(size) > 1}):
             issues.append(
-                {"kind": "duplicate_size", "measurement": measurement, "size": size,
-                 "rows": sizes.count(size)}
+                {
+                    "kind": "duplicate_size",
+                    "measurement": measurement,
+                    "size": size,
+                    "rows": sizes.count(size),
+                }
             )
         if canonical is None:
             canonical = sizes
         elif set(sizes) != set(canonical):
             issues.append(
-                {"kind": "size_set_mismatch", "measurement": measurement,
-                 "missing": [size for size in canonical if size not in sizes],
-                 "extra": [size for size in sizes if size not in canonical]}
+                {
+                    "kind": "size_set_mismatch",
+                    "measurement": measurement,
+                    "missing": [size for size in canonical if size not in sizes],
+                    "extra": [size for size in sizes if size not in canonical],
+                }
             )
         elif sizes != canonical:
             issues.append(
                 {"kind": "size_order_mismatch", "measurement": measurement, "sizes": sizes}
             )
         if base_size not in sizes:
-            issues.append(
-                {"kind": "base_size_missing", "measurement": measurement, "sizes": sizes}
-            )
+            issues.append({"kind": "base_size_missing", "measurement": measurement, "sizes": sizes})
             continue
         base_index = sizes.index(base_size)
         base_row = rows[base_index]
@@ -308,15 +328,23 @@ def _grade_consistency(
         steps = sorted({row_decimal(row, "grade_step") for row in rows})
         if len(steps) > 1:
             issues.append(
-                {"kind": "inconsistent_grade_step", "measurement": measurement,
-                 "base_step": str(step), "steps": [str(each) for each in steps]}
+                {
+                    "kind": "inconsistent_grade_step",
+                    "measurement": measurement,
+                    "base_step": str(step),
+                    "steps": [str(each) for each in steps],
+                }
             )
         for index, row in enumerate(rows):
             drift = row_decimal(row, "base_value") - (base_value + step * (index - base_index))
             if abs(drift) > row_decimal(row, "tolerance"):
                 issues.append(
-                    {"kind": "drift", "measurement": measurement, "size": row["size"],
-                     "drift": str(v.quantize(drift, "0.01"))}
+                    {
+                        "kind": "drift",
+                        "measurement": measurement,
+                        "size": row["size"],
+                        "drift": str(v.quantize(drift, "0.01")),
+                    }
                 )
     for size in curve_sizes:
         if size not in graded:
@@ -374,8 +402,8 @@ def size_curve(
     elif history:
         basis = history
     else:
-        refuse("no_size_history",
-            f"style {style['code']} has no order history; state a --demand curve",
+        refuse(
+            "no_size_history", f"style {style['code']} has no order history; state a --demand curve"
         )
     basis_total = sum(qty for _, qty in basis)
     run = basis_total if quantity is None else v.positive_int(quantity, "quantity")
@@ -393,8 +421,7 @@ def size_curve(
     # Stated demand is absolute; history only states shares, so its
     # expected demand is the run split by those shares, exactly.
     expected = [
-        Fraction(weight) if simulated else Fraction(run * weight, basis_total)
-        for weight in weights
+        Fraction(weight) if simulated else Fraction(run * weight, basis_total) for weight in weights
     ]
     allocated, leftover, shortage = propose_size_ratio(weights, run, expected)
     history_by_size = dict(history)
@@ -416,14 +443,19 @@ def size_curve(
         over = max(Fraction(allocated[index]) - expected[index], Fraction(0))
         under = max(expected[index] - allocated[index], Fraction(0))
         rows.append(
-            {"size": size, "basis_qty": weights[index], "share_bp": share_bp[index],
-             "expected": _fraction_text(expected[index]), "allocated": allocated[index],
-             "leftover": _fraction_text(over), "shortage": _fraction_text(under),
-             "baseline_allocated": baseline[index], "graded": size in graded}
+            {
+                "size": size,
+                "basis_qty": weights[index],
+                "share_bp": share_bp[index],
+                "expected": _fraction_text(expected[index]),
+                "allocated": allocated[index],
+                "leftover": _fraction_text(over),
+                "shortage": _fraction_text(under),
+                "baseline_allocated": baseline[index],
+                "graded": size in graded,
+            }
         )
-    proposed = ",".join(
-        f"{size}:{pieces}" for size, pieces in zip(sizes, allocated, strict=True)
-    )
+    proposed = ",".join(f"{size}:{pieces}" for size, pieces in zip(sizes, allocated, strict=True))
     return ("inconsistent" if issues else "consistent"), {
         "style": style["code"],
         "base_size": base_size,

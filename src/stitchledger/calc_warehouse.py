@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_WAREHOUSE_ROWS_1 = model_rows("planning",
+_WAREHOUSE_ROWS_1 = model_rows(
+    "planning",
     "label-roll-usage|labels:i labels_per_roll:i waste_bp:bp=200|labels:positive_int:labels,"
     "per_roll:positive_int:labels_per_roll,waste_bp:bp_frac:waste_bp|!2:out_of_range:waste_bp "
     "must be within 0..9999:waste_bp:not 0 <= waste_bp < 1;usable=floor(Decimal(per_roll) * (1 "

@@ -75,10 +75,6 @@ PLAUSIBLE_MAX_PCT = Decimal(200)
 _FORECAST_DEFAULTS: dict[str, object] = {"horizon_days": 14, "target_efficiency_pct": "85"}
 
 
-
-
-
-
 def _fraction_text(value: Fraction, places: str = "0.01") -> str:
     """Exact rational as display text, half-up at stated places."""
     with precise():
@@ -162,19 +158,25 @@ def _slope_pct_per_day(days: list[tuple[int, Fraction]]) -> Fraction:
 
 
 def _confidence(usable_days: int, r_squared: Decimal) -> str:
-    return verdict_of((usable_days >= 10 and r_squared >= Decimal("0.8"), "higher"),
-                      (usable_days >= 5 and r_squared >= Decimal("0.5"), "moderate"),
-                      default="low")
+    return verdict_of(
+        (usable_days >= 10 and r_squared >= Decimal("0.8"), "higher"),
+        (usable_days >= 5 and r_squared >= Decimal("0.5"), "moderate"),
+        default="low",
+    )
 
 
 def _load_lines(session: Session, as_of: date, window: int) -> list[_Line]:
     window_start = as_of - timedelta(days=window - 1)
     lines = {
-        str(row["code"]): _Line(code=str(row["code"]), status=str(row["status"]),
-                                operators=row_int(row, "operators"),
-                                shift_minutes=row_int(row, "shift_minutes"))
+        str(row["code"]): _Line(
+            code=str(row["code"]),
+            status=str(row["status"]),
+            operators=row_int(row, "operators"),
+            shift_minutes=row_int(row, "shift_minutes"),
+        )
         for row in session.fetchall(
-            "SELECT code, status, operators, shift_minutes FROM sewing_lines ORDER BY code", ())
+            "SELECT code, status, operators, shift_minutes FROM sewing_lines ORDER BY code", ()
+        )
     }
     for row in session.fetchall(
         "SELECT sl.code AS line, COALESCE(SUM(pe.produced), 0) AS produced"
@@ -235,7 +237,8 @@ def _forecast_line(
         "window_produced": window_produced,
         "window_defects": window_defects,
         "window_dhu": quotient_text(window_defects * 100, window_produced),
-        "earned_minutes": _q2(earned), "attended_minutes": attended,
+        "earned_minutes": _q2(earned),
+        "attended_minutes": attended,
         "window_efficiency_pct": quotient_text(earned * 100, attended),
         "cumulative_produced": cumulative,
         "target_efficiency_pct": _q2(target_pct),
@@ -324,8 +327,12 @@ def _forecast_line(
             if step >= horizon and days_to_target is not None:
                 break
 
-    state = verdict_of((implausible, "implausible"), (fit.exponent < -PLATEAU_BAND, "declining"),
-                       (fit.exponent > PLATEAU_BAND, "learning"), default="plateau")
+    state = verdict_of(
+        (implausible, "implausible"),
+        (fit.exponent < -PLATEAU_BAND, "declining"),
+        (fit.exponent > PLATEAU_BAND, "learning"),
+        default="plateau",
+    )
     forecast_defects = (
         forecast_produced * window_defects / window_produced if window_produced else Decimal(0)
     )
@@ -345,7 +352,8 @@ def _forecast_line(
         forecast_avg_daily=quotient_text(forecast_produced, forecast_days),
         forecast_efficiency_pct=quotient_text(forecast_produced * 100, capacity * forecast_days),
         forecast_end_efficiency_pct=decimal_text(
-            end_efficiency * 100 if end_efficiency is not None else None),
+            end_efficiency * 100 if end_efficiency is not None else None
+        ),
         meets_target=(end_efficiency is not None and end_efficiency * 100 >= target_pct),
         days_to_target=days_to_target,
         target_date=(
@@ -369,7 +377,8 @@ def line_efficiency_forecast(
     """Learning-curve forecast per sewing line; writes nothing."""
     window, horizon = v.int_ranges(
         window_days=(window_days, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS),
-        horizon_days=(horizon_days, 1, MAX_HORIZON_DAYS))
+        horizon_days=(horizon_days, 1, MAX_HORIZON_DAYS),
+    )
     target_pct = v.decimal_range(target_efficiency_pct, "target_efficiency_pct", "0", "200")
     window_start = as_of - timedelta(days=window - 1)
     forecast = [
@@ -380,14 +389,19 @@ def line_efficiency_forecast(
     ]
     rows = [row for row, _ in forecast]
     states = [str(row["state"]) for row in rows]
-    below_target = count_where(rows, lambda row: row["state"] not in
-                               ("insufficient_data", "implausible") and not row["meets_target"])
+    below_target = count_where(
+        rows,
+        lambda row: (
+            row["state"] not in ("insufficient_data", "implausible") and not row["meets_target"]
+        ),
+    )
     verdict = verdict_of(
         ("declining" in states, "efficiency_declining"),
         ("implausible" in states, "forecast_implausible"),
         (bool(below_target), "efficiency_below_target"),
         ("insufficient_data" in states or not rows, "forecast_insufficient_data"),
-        default="efficiency_forecast_ok")
+        default="efficiency_forecast_ok",
+    )
     forecast_total = sum((total for _, total in forecast if total is not None), Decimal(0))
     return board_payload(
         as_of,
@@ -398,8 +412,10 @@ def line_efficiency_forecast(
         horizon_days=horizon,
         target_efficiency_pct=_q2(target_pct),
         lines=len(rows),
-        **{state: states.count(state) for state in
-           ("learning", "plateau", "declining", "implausible", "insufficient_data")},
+        **{
+            state: states.count(state)
+            for state in ("learning", "plateau", "declining", "implausible", "insufficient_data")
+        },
         below_target=below_target,
         forecast_produced=_q2(forecast_total),
     )
@@ -422,10 +438,16 @@ def line_efficiency_trend_or_forecast(
     """
     stated = {"horizon_days": horizon_days, "target_efficiency_pct": target_efficiency_pct}
     return mode_result(
-        mode, default="trend", other="forecast", stated=stated, defaults=_FORECAST_DEFAULTS,
+        mode,
+        default="trend",
+        other="forecast",
+        stated=stated,
+        defaults=_FORECAST_DEFAULTS,
         run_default=lambda: line_efficiency_trend(session, as_of=as_of, window_days=window_days),
-        run_other=lambda: line_efficiency_forecast(session, as_of=as_of,
-                                                  window_days=window_days, **stated))
+        run_other=lambda: line_efficiency_forecast(
+            session, as_of=as_of, window_days=window_days, **stated
+        ),
+    )
 
 
 __all__ = ["line_efficiency_forecast", "line_efficiency_trend_or_forecast"]

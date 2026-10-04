@@ -59,20 +59,31 @@ __all__ = ["REPORTS", "Report", "list_reports", "run_report", "search_records"]
 # plain read -- the viewer role -- never runs them). The audit-log
 # activity report is admin, like audit list itself.
 _FAMILIES: tuple[tuple[str, tuple[Report, ...]], ...] = (
-    ("write", ORDERS_REPORTS), ("finance", FINANCE_REPORTS),
-    ("fabric", STOCK_REPORTS), ("write", RISK_REPORTS),
-    ("write", OPERATIONS_REPORTS), ("write", ROUND6_REPORTS),
-    ("write", ROUND6_MORE_REPORTS), ("write", TIMING_REPORTS),
-    ("write", AGEING_REPORTS), ("write", VELOCITY_REPORTS),
-    ("write", STRUCTURE_REPORTS), ("production", PIPELINE_REPORTS),
+    ("write", ORDERS_REPORTS),
+    ("finance", FINANCE_REPORTS),
+    ("fabric", STOCK_REPORTS),
+    ("write", RISK_REPORTS),
+    ("write", OPERATIONS_REPORTS),
+    ("write", ROUND6_REPORTS),
+    ("write", ROUND6_MORE_REPORTS),
+    ("write", TIMING_REPORTS),
+    ("write", AGEING_REPORTS),
+    ("write", VELOCITY_REPORTS),
+    ("write", STRUCTURE_REPORTS),
+    ("production", PIPELINE_REPORTS),
     ("production", PRODUCTION_DEEP_REPORTS),
-    ("quality", QUALITY_DEEP_REPORTS), ("finance", FINANCE_DEEP_REPORTS),
+    ("quality", QUALITY_DEEP_REPORTS),
+    ("finance", FINANCE_DEEP_REPORTS),
     ("write", OPERATIONS_DEEP_REPORTS),
-    ("quality", LAB_COMPLIANCE_REPORTS), ("quality", COMPLIANCE_REPORTS),
-    ("quality", QUALITY_OPERATION_REPORTS), ("quality", LABEL_SAMPLE_REPORTS),
+    ("quality", LAB_COMPLIANCE_REPORTS),
+    ("quality", COMPLIANCE_REPORTS),
+    ("quality", QUALITY_OPERATION_REPORTS),
+    ("quality", LABEL_SAMPLE_REPORTS),
     ("production", FLOOR_FLOW_REPORTS),
-    ("finance", COMMERCIAL_DEPTH_REPORTS), ("fabric", SUPPLY_REPORTS),
-    ("production", PLANNING_REPORTS), ("production", WORKPLACE_REPORTS),
+    ("finance", COMMERCIAL_DEPTH_REPORTS),
+    ("fabric", SUPPLY_REPORTS),
+    ("production", PLANNING_REPORTS),
+    ("production", WORKPLACE_REPORTS),
     ("write", ORDER_DEPTH_REPORTS),
 )
 
@@ -89,23 +100,29 @@ if len(BY_NAME) != len(REPORTS):  # one home per report name
 
 def list_reports() -> dict[str, object]:
     list_reports_rows = [
-        {"name": report.name, "description": report.description,
-         "permission": report.permission}
+        {"name": report.name, "description": report.description, "permission": report.permission}
         for report in REPORTS
     ]
     return {"total": len(list_reports_rows), "rows": list_reports_rows}
 
 
-def run_report(session: Session, name: str, *, as_of: date, limit: int = 50,
+def run_report(
+    session: Session,
+    name: str,
+    *,
+    as_of: date,
+    limit: int = 50,
     permissions: frozenset[str] | None = None,
 ) -> dict[str, object]:
     report = BY_NAME.get(name)
     if report is None:
         fail("unknown_report", f"unknown report {name!r}", report=name)
     if permissions is not None and report.permission not in permissions:
-        refuse("permission_denied",
+        refuse(
+            "permission_denied",
             f"report {name!r} needs permission {report.permission!r}",
-            report=name, permission=report.permission,
+            report=name,
+            permission=report.permission,
         )
     if not 1 <= limit <= 500:
         raise out_of_range("limit must be between 1 and 500", field="limit")
@@ -123,7 +140,8 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50,
     # declaring its own LIMIT counts within that declared cap.
     count_sql = declared_sql("SELECT COUNT(*) AS n FROM (", report.sql.rstrip().rstrip(";"), ")")
     total = session.scalar_int(count_sql, params)
-    return {"report": name,
+    return {
+        "report": name,
         "description": report.description,
         "as_of": as_of.isoformat(),
         "total": total,
@@ -132,8 +150,8 @@ def run_report(session: Session, name: str, *, as_of: date, limit: int = 50,
     }
 
 
-def search_records(session: Session, term: str, *, limit: int = 50,
-    permissions: frozenset[str] | None = None,
+def search_records(
+    session: Session, term: str, *, limit: int = 50, permissions: frozenset[str] | None = None
 ) -> dict[str, object]:
     """Find records by code or name across every coded entity.
 
@@ -176,10 +194,7 @@ def search_records(session: Session, term: str, *, limit: int = 50,
         )
         count_branches.append(
             declared_sql(
-                "SELECT COUNT(*) AS n ",
-                table_sql("FROM {table}", entity.table),
-                " WHERE ",
-                where,
+                "SELECT COUNT(*) AS n ", table_sql("FROM {table}", entity.table), " WHERE ", where
             )
         )
         params.extend([entity.name, pattern])
@@ -202,7 +217,8 @@ def search_records(session: Session, term: str, *, limit: int = 50,
             match["name"] = row["name"]
         grouped.setdefault(str(row["entity"]), []).append(match)
     groups = [{"entity": name, "matches": grouped[name]} for name in order if name in grouped]
-    return {"term": term,
+    return {
+        "term": term,
         "total": search_total,
         "returned": len(search_records_rows),
         "groups": groups,

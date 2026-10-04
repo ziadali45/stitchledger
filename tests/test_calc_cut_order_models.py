@@ -40,7 +40,7 @@ CUT_ORDER_CASES = calc_rows(
 )
 
 CUT_ORDER_REFUSALS = refusal_rows(
-    "marker-nesting-gap|marker_length_m=10;pattern_area_m2=20;fabric_width_m=1.6",
+    "marker-nesting-gap|marker_length_m=10;pattern_area_m2=20;fabric_width_m=1.6"
 )
 
 

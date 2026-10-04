@@ -43,11 +43,9 @@ def _order_value(po: dict[str, object]) -> int:
     return row_int(po, "quantity") * row_int(po, "unit_price_cents")
 
 
-def _insert_accrual(session: Session,
-    order: dict[str, object],
-    raw: dict[str, object], *,
-    week_no: int,
-    cap_bp: int) -> Payload:
+def _insert_accrual(
+    session: Session, order: dict[str, object], raw: dict[str, object], *, week_no: int, cap_bp: int
+) -> Payload:
     """Insert one accrual week for a known order at a known cap.
 
     The single-order path and the nightly sweep share this insert;
@@ -60,9 +58,8 @@ def _insert_accrual(session: Session,
     # Each row carries the incremental week charge so summing rows
     # never double-counts earlier weeks.
     prior = accrual_amount(value, penalty_bp, week_no - 1, cap_bp)
-    record = create_record(session, entity("penalty-accrual"),
-        {**raw, "amount_cents": amount - prior},
-        internal=True,
+    record = create_record(
+        session, entity("penalty-accrual"), {**raw, "amount_cents": amount - prior}, internal=True
     )
     record["po_code"] = order["code"]
     record["cumulative_cents"] = amount
@@ -76,7 +73,8 @@ def create_accrual(session: Session, raw: dict[str, object], *, actor: str = "")
         refuse("not_late", "days_late is zero; nothing to accrue")
     week_no = v.positive_int(raw.get("week_no"), "week_no")
     if week_no != math.ceil(days_late / 7):
-        refuse("week_mismatch",
+        refuse(
+            "week_mismatch",
             f"week_no {week_no} does not match {days_late} late days",
             expected_week=math.ceil(days_late / 7),
         )
@@ -112,7 +110,8 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
             " ORDER BY ship_date, code",
             (as_of.isoformat(),),
         )
-        existing = { (row_int(row, "po_id"), row_int(row, "week_no"))
+        existing = {
+            (row_int(row, "po_id"), row_int(row, "week_no"))
             for row in session.fetchall("SELECT po_id, week_no FROM penalty_accruals")
         }
         cap_bp = _cap_bp(session)
@@ -122,7 +121,8 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
             for week_no in range(1, math.ceil(days_late / 7) + 1):
                 if (order_id, week_no) in existing:
                     continue
-                record = _insert_accrual(session,
+                record = _insert_accrual(
+                    session,
                     order,
                     {
                         "code": f"PEN-{order['code']}-W{week_no}",
@@ -134,14 +134,18 @@ def accrue_penalties(session: Session, *, as_of: date, actor: str) -> Payload:
                     week_no=week_no,
                     cap_bp=cap_bp,
                 )
-                created.append( { "code": record["code"],
+                created.append(
+                    {
+                        "code": record["code"],
                         "po_code": order["code"],
                         "week_no": week_no,
                         "amount_cents": record["amount_cents"],
                     }
                 )
     total = sum(row_int(row, "amount_cents") for row in created)
-    return dated_payload( as_of, created=created,
+    return dated_payload(
+        as_of,
+        created=created,
         created_count=len(created),
         created_cents=total,
         created_usd=v.format_money(total),
@@ -156,7 +160,8 @@ def waive_accrual(session: Session, accrual_id: int, *, reason: str, actor: str)
         accrual = fetch_record(session, "penalty-accrual", accrual_id)
         if accrual["status"] != "accrued":
             raise bad_transition(f"accrual is {accrual['status']}; only accrued can waive")
-        session.update("penalty_accruals",
+        session.update(
+            "penalty_accruals",
             accrual_id,
             {"status": "waived", "waiver_reason": text},
             action="penalty-accrual.waive",
@@ -183,8 +188,9 @@ penalty_exposure = board_row(
     "     THEN pa.amount_cents END), 0) AS invoiced_cents,"
     " COALESCE(SUM(CASE WHEN pa.status = 'waived'"
     "     THEN pa.amount_cents END), 0) AS waived_cents,"
-    " COALESCE(MAX(pa.week_no), 0) AS weeks_accrued" + rt.ORDER_BUYER_FROM_SQL +
-    " LEFT JOIN penalty_accruals pa ON pa.po_id = po.id"
+    " COALESCE(MAX(pa.week_no), 0) AS weeks_accrued"
+    + rt.ORDER_BUYER_FROM_SQL
+    + " LEFT JOIN penalty_accruals pa ON pa.po_id = po.id"
     " WHERE po.penalty_bp_per_week > 0"
     " AND po.status IN ('confirmed', 'in_production', 'shipped')"
     " GROUP BY po.id ORDER BY po.ship_date, po.code",
@@ -211,7 +217,8 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
     """Invoice every accrued penalty week of an order on one debit note."""
     with session.transaction():
         issue_debit_order = fetch_record(session, "purchase-order", raw.get("po_id"))
-        accrued = session.fetchall( "SELECT id, amount_cents FROM penalty_accruals"
+        accrued = session.fetchall(
+            "SELECT id, amount_cents FROM penalty_accruals"
             " WHERE po_id = ? AND status = 'accrued' ORDER BY week_no",
             (row_int(issue_debit_order, "id"),),
         )
@@ -224,9 +231,12 @@ def issue_debit_note(session: Session, raw: dict[str, object], *, actor: str) ->
         for row in accrued:
             # The note link is a column (v16); the audit detail
             # still names it for the trail and for legacy readers.
-            session.update("penalty_accruals", row_int(row, "id"),
+            session.update(
+                "penalty_accruals",
+                row_int(row, "id"),
                 {"status": "invoiced", "debit_note_id": row_int(note, "id")},
-                action="penalty-accrual.invoice", expect={"status": "accrued"},
+                action="penalty-accrual.invoice",
+                expect={"status": "accrued"},
                 detail=f"debit-note id={row_int(note, 'id')}",
             )
         note["po_code"] = issue_debit_order["code"]
@@ -243,12 +253,15 @@ def settle_debit_note(session: Session, note_id: int, *, amount: str, actor: str
             raise bad_transition(f"debit note is {note['status']}; only accepted can settle")
         outstanding = row_int(note, "amount_cents") - row_int(note, "paid_cents")
         if cents > outstanding:
-            refuse("overpayment", f"payment exceeds outstanding {v.format_money(outstanding)}",
+            refuse(
+                "overpayment",
+                f"payment exceeds outstanding {v.format_money(outstanding)}",
                 outstanding_cents=outstanding,
             )
         paid = row_int(note, "paid_cents") + cents
         settled = paid == row_int(note, "amount_cents")
-        session.update("debit_notes",
+        session.update(
+            "debit_notes",
             note_id,
             {"paid_cents": paid, "status": "settled" if settled else "accepted"},
             action="debit-note.settle",
@@ -295,7 +308,8 @@ def _settle_note_accruals(session: Session, note: dict[str, object]) -> int:
             (row_int(note, "po_id"), f"%| debit-note id={note_id}"),
         )
     if not scoped:
-        invoiced = session.fetchall( "SELECT id, amount_cents FROM penalty_accruals"
+        invoiced = session.fetchall(
+            "SELECT id, amount_cents FROM penalty_accruals"
             " WHERE po_id = ? AND status = 'invoiced' ORDER BY week_no, id",
             (row_int(note, "po_id"),),
         )
@@ -308,8 +322,12 @@ def _settle_note_accruals(session: Session, note: dict[str, object]) -> int:
         if running != row_int(note, "amount_cents"):
             scoped = []
     for row in scoped:
-        session.transition("penalty_accruals", row_int(row, "id"), "settled",
-            action="penalty-accrual.settle", expect_status="invoiced",
+        session.transition(
+            "penalty_accruals",
+            row_int(row, "id"),
+            "settled",
+            action="penalty-accrual.settle",
+            expect_status="invoiced",
             detail=f"debit-note id={note_id}",
         )
     return len(scoped)

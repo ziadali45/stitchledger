@@ -43,8 +43,7 @@ def _is_int(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _cap_rows(entries: list[Payload],
-              limit: int | None = None) -> tuple[list[Payload], Payload]:
+def _cap_rows(entries: list[Payload], limit: int | None = None) -> tuple[list[Payload], Payload]:
     """Cut shaped entries to the emitted page, stating the cut.
 
     ``total`` counts every row eligible to emit (after any ``keep``
@@ -96,7 +95,8 @@ def peak_deviation(values: list[Decimal], baseline: Decimal) -> Decimal:
 
 def _row_helpers() -> dict[str, object]:
     """Named exact helpers every declared row expression may call."""
-    return {"q": v.quantize,
+    return {
+        "q": v.quantize,
         "dec": lambda value: Decimal(str(value)),
         "pct_of": _pct_of,
         "pct_text": v.percent_text,
@@ -110,10 +110,12 @@ def _row_helpers() -> dict[str, object]:
 
 def _helpers(as_of: date) -> dict[str, object]:
     """Named exact helpers every declared board expression may call."""
+
     def parse(value: object) -> date:
         return v.parse_date(value, "date")
 
-    return { **_row_helpers(),
+    return {
+        **_row_helpers(),
         "date_of": parse,
         "days_to": lambda value: (parse(value) - as_of).days,
         "days_since": lambda value: (as_of - parse(value)).days,
@@ -121,13 +123,12 @@ def _helpers(as_of: date) -> dict[str, object]:
         "as_of_text": as_of.isoformat(),
         "date_plus": lambda days: (as_of + timedelta(days=int(days))).isoformat(),
         "business_date_plus": lambda days: add_business_days(as_of, int(days)).isoformat(),
-        "business_days_between": lambda start, end: business_days_between(
-            parse(start), parse(end)),
+        "business_days_between": lambda start, end: business_days_between(parse(start), parse(end)),
         "business_days_to": lambda value: business_days_between(as_of, parse(value)),
         "business_days_until": lambda value: business_days_between(
-            as_of - timedelta(days=1), parse(value)),
-        "shift_date": lambda value, days: (
-            parse(value) + timedelta(days=int(days))).isoformat(),
+            as_of - timedelta(days=1), parse(value)
+        ),
+        "shift_date": lambda value, days: (parse(value) + timedelta(days=int(days))).isoformat(),
     }
 
 
@@ -220,19 +221,16 @@ def _entry_helpers(entries: list[Payload]) -> dict[str, object]:
     def count(field: str, value: object) -> int:
         return len(where(field, value))
 
-    return {"entries": entries,
+    return {
+        "entries": entries,
         "n_state": lambda state: count("state", state),
         "total": _total(entries),
         "vals": lambda field: [entry[field] for entry in entries],
         "state_vals": lambda state, field: [entry[field] for entry in where("state", state)],
         "n_where": count,
         "total_where": lambda field, value, summed: _total(where(field, value))(summed),
-        "counts_where": lambda field, values: {
-            value: count(field, value) for value in values
-        },
-        "names_where": lambda field, value, name: [
-            entry[name] for entry in where(field, value)
-        ],
+        "counts_where": lambda field, values: {value: count(field, value) for value in values},
+        "names_where": lambda field, value, name: [entry[name] for entry in where(field, value)],
         "sorted_unique": lambda values: sorted(set(values)),
         "first_where": lambda field, value: next(iter(where(field, value)), None),
         "counts_by": lambda field: _counts_by(entries, field),
@@ -276,9 +274,7 @@ def _uses_prior(field_specs: list[tuple[str, str]]) -> bool:
         except SyntaxError:
             continue
         if any(
-            isinstance(node, ast.Name)
-            and node.id == "prior"
-            and isinstance(node.ctx, ast.Load)
+            isinstance(node, ast.Name) and node.id == "prior" and isinstance(node.ctx, ast.Load)
             for node in ast.walk(tree)
         ):
             return True
@@ -333,15 +329,11 @@ def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, ke
     Field names must be unique identifiers (underscore intermediates
     included), as later fields and counts address them by name.
     """
-    callables = (
-        set(MODEL_HELPERS) | set(_helpers(date.min)) | set(_entry_helpers([]))
-    )
+    callables = set(MODEL_HELPERS) | set(_helpers(date.min)) | set(_entry_helpers([]))
     seen: set[str] = set()
 
     def validate(expr: str) -> None:
-        validate_model_expr(
-            expr, seen, open_names=True, callables=callables, code="bad_board_row"
-        )
+        validate_model_expr(expr, seen, open_names=True, callables=callables, code="bad_board_row")
 
     for name, expr in model_assignments(fields):
         if not name.replace("_", "a").isalnum() or name in seen:
@@ -353,8 +345,5 @@ def _validate_board_row(fields: str, verdict: str, counts: str, sort_by: str, ke
             validate(expr)
     for name, expr in model_assignments(counts):
         if not name.replace("_", "a").isalnum() or name in _CAP_KEYS:
-            fail(
-                "bad_board_row",
-                f"board count {name!r} is not a name or states the row cap",
-            )
+            fail("bad_board_row", f"board count {name!r} is not a name or states the row cap")
         validate(expr)

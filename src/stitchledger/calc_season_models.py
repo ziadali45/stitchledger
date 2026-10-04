@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-SEASON_MODEL_CALCS = model_rows("planning",
+SEASON_MODEL_CALCS = model_rows(
+    "planning",
     "carryover-range-share|carryover_styles:i total_styles:i|"
     "carryover_count:positive_int,total_count:positive_int|"
     "!2:out_of_range:carryover_styles cannot exceed "
@@ -108,7 +109,8 @@ SEASON_MODEL_CALCS = model_rows("planning",
     "must be right first time.",
 )
 
-TRACEABILITY_MODEL_CALCS = model_rows("planning",
+TRACEABILITY_MODEL_CALCS = model_rows(
+    "planning",
     "label-print-capacity|labels:i print_rate_per_minute:i printers:i|"
     "label_count:positive_int,rate:positive_int,printer_count:positive_int|"
     "minutes=Decimal(label_count) / (rate * printer_count)|labels_slow labels_held "

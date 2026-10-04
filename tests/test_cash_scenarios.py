@@ -25,8 +25,9 @@ def _eur_order(factory: Cli) -> None:
 
 def _invoice(factory: Cli, code: str, amount: str, **fields: object) -> None:
     """One book invoice: issued 2026-03-01, due 2026-03-25."""
-    factory.invoice(code, amount_cents=amount, issued_date="2026-03-01",
-                    due_date="2026-03-25", **fields)
+    factory.invoice(
+        code, amount_cents=amount, issued_date="2026-03-01", due_date="2026-03-25", **fields
+    )
 
 
 def seeded_book(factory: Cli) -> None:
@@ -38,8 +39,9 @@ def seeded_book(factory: Cli) -> None:
 
 def forecast(factory: Cli, *, outcome: str = "ok", **scenario: object) -> dict:
     """The cash forecast over the seeded book, in the stated outcome."""
-    return outcome_run(factory, outcome)("finance cash-forecast", as_of=AS_OF,
-                                         weeks=WEEKS, **scenario)
+    return outcome_run(factory, outcome)(
+        "finance cash-forecast", as_of=AS_OF, weeks=WEEKS, **scenario
+    )
 
 
 @pytest.fixture()
@@ -57,7 +59,8 @@ def currencies(scenario: dict) -> tuple[dict, dict]:
 def test_baseline_without_scenario_args_is_identity(book: Cli) -> None:
     baseline = forecast(book)
     assert_fields(
-        baseline, verdict="scheduled",
+        baseline,
+        verdict="scheduled",
         forecast_total_cents_by_currency={"EUR": 162500, "USD": 100000},
     )
     assert len(baseline["rows"]) == 8
@@ -70,18 +73,17 @@ def test_baseline_without_scenario_args_is_identity(book: Cli) -> None:
     assert scenario["first_gap_week"] is None
     eur, usd = currencies(scenario)
     assert_fields(
-        eur, minimum_cumulative_usd_equivalent_cents=62500,
-        baseline_minimum_cumulative_cents=62500,
+        eur, minimum_cumulative_usd_equivalent_cents=62500, baseline_minimum_cumulative_cents=62500
     )
     assert eur["first_gap_week"] is None
     assert eur["baseline_first_gap_week"] is None
     assert_fields(
-        eur, final_cumulative_usd_equivalent_cents=162500,
+        eur,
+        final_cumulative_usd_equivalent_cents=162500,
         pushed_beyond_horizon_usd_equivalent_cents=0,
     )
     assert_fields(
-        usd, minimum_cumulative_usd_equivalent_cents=0,
-        final_cumulative_usd_equivalent_cents=100000,
+        usd, minimum_cumulative_usd_equivalent_cents=0, final_cumulative_usd_equivalent_cents=100000
     )
 
 
@@ -100,10 +102,13 @@ def test_fx_shock_revalues_only_non_usd(book: Cli) -> None:
     assert scenario["first_gap_week"] == "2026-03-16"
     eur, usd = currencies(scenario)
     assert_fields(
-        eur, minimum_cumulative_usd_equivalent_cents=56250,
-        baseline_minimum_cumulative_cents=62500, first_gap_week="2026-03-16",
+        eur,
+        minimum_cumulative_usd_equivalent_cents=56250,
+        baseline_minimum_cumulative_cents=62500,
+        first_gap_week="2026-03-16",
         gap_usd_equivalent_cents_at_first_gap_week=6250,
-        final_cumulative_usd_equivalent_cents=146250, baseline_final_cumulative_cents=162500,
+        final_cumulative_usd_equivalent_cents=146250,
+        baseline_final_cumulative_cents=162500,
     )
     assert usd["first_gap_week"] is None
     assert usd["final_cumulative_usd_equivalent_cents"] == 100000
@@ -119,7 +124,9 @@ def test_delay_shifts_receipts_and_states_pushed_beyond(book: Cli) -> None:
         "2026-04-06": 162500,
     }
     assert_fields(
-        eur, minimum_cumulative_usd_equivalent_cents=0, first_gap_week="2026-03-16",
+        eur,
+        minimum_cumulative_usd_equivalent_cents=0,
+        first_gap_week="2026-03-16",
         gap_usd_equivalent_cents_at_first_gap_week=62500,
         pushed_beyond_horizon_usd_equivalent_cents=0,
     )
@@ -132,12 +139,15 @@ def test_delay_shifts_receipts_and_states_pushed_beyond(book: Cli) -> None:
     pushed = forecast(book, delay_weeks=3)["scenario"]
     eur, usd = currencies(pushed)
     assert_fields(
-        eur, final_cumulative_usd_equivalent_cents=62500,
+        eur,
+        final_cumulative_usd_equivalent_cents=62500,
         pushed_beyond_horizon_usd_equivalent_cents=100000,
     )
     assert_fields(
-        usd, final_cumulative_usd_equivalent_cents=0,
-        pushed_beyond_horizon_usd_equivalent_cents=100000, first_gap_week="2026-03-23",
+        usd,
+        final_cumulative_usd_equivalent_cents=0,
+        pushed_beyond_horizon_usd_equivalent_cents=100000,
+        first_gap_week="2026-03-23",
     )
 
 
@@ -145,7 +155,9 @@ def test_haircut_collects_only_part_of_every_currency(book: Cli) -> None:
     scenario = forecast(book, haircut_bp=2500)["scenario"]
     eur, usd = currencies(scenario)
     assert_fields(
-        eur, minimum_cumulative_usd_equivalent_cents=46875, first_gap_week="2026-03-16",
+        eur,
+        minimum_cumulative_usd_equivalent_cents=46875,
+        first_gap_week="2026-03-16",
         gap_usd_equivalent_cents_at_first_gap_week=15625,
         final_cumulative_usd_equivalent_cents=121875,
     )

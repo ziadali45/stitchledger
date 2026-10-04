@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tests.conftest import Cli, assert_reports, report
 
-NEW_REPORTS = [ "amendments-by-kind",
+NEW_REPORTS = [
+    "amendments-by-kind",
     "bookings-by-status",
     "fit-comments-by-area",
     "machines-by-kind",
@@ -34,7 +35,8 @@ def test_seeded_service_reports(factory: Cli) -> None:
     rows = report(factory, "machines-by-kind")["rows"]
     assert rows == [{"kind": "sewing", "line": "L-1", "machines": 1}]
     factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
-    factory.ok("maintenance-job complete",
+    factory.ok(
+        "maintenance-job complete",
         key="JOB-1",
         completed_date="2026-03-01",
         downtime_minutes=90,

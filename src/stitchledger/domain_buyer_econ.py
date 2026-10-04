@@ -40,30 +40,34 @@ AGEING_BUCKETS = ("current", "1_30", "31_60", "61_90", "over_90")
 
 buyer_risk_board = board_row(
     "buyer_risk_board",
-    declared_sql("SELECT b.code AS buyer, b.currency, b.status,", rt.ORDER_VALUE_SUBQUERY,
-    "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
-    "   AS open_value_cents,"
-    " COALESCE((SELECT SUM(po2.quantity * po2.unit_price_cents)"
-    "   FROM purchase_orders po2 JOIN buyers b2 ON b2.id = po2.buyer_id"
-    "   WHERE b2.currency = b.currency AND b2.status != 'closed'"
-    "   AND po2.status IN ('confirmed','in_production')), 0)"
-    "   AS currency_open_value_cents,"
-    " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
-    "   AND status IN ('confirmed','in_production')) AS open_orders,"
-    " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
-    "   AND status IN ('confirmed','in_production') AND ship_date < ?)"
-    "   AS late_open_orders,"
-    " COALESCE((SELECT SUM(amount_cents) FROM invoices"
-    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS invoiced_cents,"
-    " COALESCE((SELECT SUM(paid_cents) FROM invoices"
-    "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents,", rt.OUTSTANDING_SUBQUERY,
-    "   WHERE buyer_id = b.id AND status IN ('issued','part_paid','overdue')"
-    "   AND due_date < ?), 0) AS overdue_cents,"
-    " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
-    "   AND status != 'closed' AND severity = 'critical') AS critical_open,"
-    " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
-    "   AND status != 'closed' AND severity = 'major') AS major_open"
-    " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code"),
+    declared_sql(
+        "SELECT b.code AS buyer, b.currency, b.status,",
+        rt.ORDER_VALUE_SUBQUERY,
+        "   WHERE buyer_id = b.id AND status IN ('confirmed','in_production')), 0)"
+        "   AS open_value_cents,"
+        " COALESCE((SELECT SUM(po2.quantity * po2.unit_price_cents)"
+        "   FROM purchase_orders po2 JOIN buyers b2 ON b2.id = po2.buyer_id"
+        "   WHERE b2.currency = b.currency AND b2.status != 'closed'"
+        "   AND po2.status IN ('confirmed','in_production')), 0)"
+        "   AS currency_open_value_cents,"
+        " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
+        "   AND status IN ('confirmed','in_production')) AS open_orders,"
+        " (SELECT COUNT(*) FROM purchase_orders WHERE buyer_id = b.id"
+        "   AND status IN ('confirmed','in_production') AND ship_date < ?)"
+        "   AS late_open_orders,"
+        " COALESCE((SELECT SUM(amount_cents) FROM invoices"
+        "   WHERE buyer_id = b.id AND status != 'void'), 0) AS invoiced_cents,"
+        " COALESCE((SELECT SUM(paid_cents) FROM invoices"
+        "   WHERE buyer_id = b.id AND status != 'void'), 0) AS paid_cents,",
+        rt.OUTSTANDING_SUBQUERY,
+        "   WHERE buyer_id = b.id AND status IN ('issued','part_paid','overdue')"
+        "   AND due_date < ?), 0) AS overdue_cents,"
+        " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
+        "   AND status != 'closed' AND severity = 'critical') AS critical_open,"
+        " (SELECT COUNT(*) FROM audit_findings WHERE buyer_id = b.id"
+        "   AND status != 'closed' AND severity = 'major') AS major_open"
+        " FROM buyers b WHERE b.status != 'closed' ORDER BY b.code",
+    ),
     "buyer; currency; status;"
     " _outstanding=invoiced_cents - paid_cents;"
     " _overdue=30 * overdue_cents / _outstanding if _outstanding > 0 else dec(0);"
@@ -95,8 +99,9 @@ buyer_risk_board = board_row(
 
 
 def _bucket(days_overdue: int) -> str:
-    return band_at_most(days_overdue, ((0, "current"), (30, "1_30"), (60, "31_60"),
-                                       (90, "61_90")), "over_90")
+    return band_at_most(
+        days_overdue, ((0, "current"), (30, "1_30"), (60, "31_60"), (90, "61_90")), "over_90"
+    )
 
 
 def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
@@ -118,8 +123,10 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         paid += settled
         due = v.parse_date(invoice["due_date"], "due_date")
         days_overdue = (as_of - due).days
-        if ( invoice["status"] in ("issued", "part_paid", "overdue")
-            and buyer_payment_amount > settled ):
+        if (
+            invoice["status"] in ("issued", "part_paid", "overdue")
+            and buyer_payment_amount > settled
+        ):
             balance = buyer_payment_amount - settled
             outstanding += balance
             ageing[_bucket(days_overdue)] += balance
@@ -130,38 +137,48 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
     # Correlated subqueries, never a joint join: debit notes and
     # penalty accruals on the same order would cross-multiply sums.
     notes = session.fetch_aggregate(
-        declared_sql("SELECT"
-        " COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn", rt.DEBIT_ORDER_JOIN,
-        "   WHERE po.buyer_id = :buyer_id), 0) AS issued_cents,"
-        " COALESCE((SELECT SUM(dn.paid_cents) FROM debit_notes dn", rt.DEBIT_ORDER_JOIN,
-        "   WHERE po.buyer_id = :buyer_id), 0) AS recovered_cents,"
-        " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn"
-        , rt.DEBIT_ORDER_JOIN,
-        "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0) AS open_cents,"
-        , rt.PENALTY_SUBQUERY,
-        "   JOIN purchase_orders po ON po.id = pa.po_id"
-        "   WHERE po.buyer_id = :buyer_id AND pa.status IN ('accrued','invoiced')), 0)"
-        "   AS penalty_open_cents,", rt.PENALTY_SUBQUERY,
-        "   JOIN purchase_orders po ON po.id = pa.po_id"
-        "   WHERE po.buyer_id = :buyer_id AND pa.status = 'waived'), 0)"
-        "   AS penalty_waived_cents"),
+        declared_sql(
+            "SELECT COALESCE((SELECT SUM(dn.amount_cents) FROM debit_notes dn",
+            rt.DEBIT_ORDER_JOIN,
+            "   WHERE po.buyer_id = :buyer_id), 0) AS issued_cents,"
+            " COALESCE((SELECT SUM(dn.paid_cents) FROM debit_notes dn",
+            rt.DEBIT_ORDER_JOIN,
+            "   WHERE po.buyer_id = :buyer_id), 0) AS recovered_cents,"
+            " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn",
+            rt.DEBIT_ORDER_JOIN,
+            "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0) AS open_cents,",
+            rt.PENALTY_SUBQUERY,
+            "   JOIN purchase_orders po ON po.id = pa.po_id"
+            "   WHERE po.buyer_id = :buyer_id AND pa.status IN ('accrued','invoiced')), 0)"
+            "   AS penalty_open_cents,",
+            rt.PENALTY_SUBQUERY,
+            "   JOIN purchase_orders po ON po.id = pa.po_id"
+            "   WHERE po.buyer_id = :buyer_id AND pa.status = 'waived'), 0)"
+            "   AS penalty_waived_cents",
+        ),
         {"buyer_id": buyer_id},
     )
     issued_notes, recovered = field_tuple(notes, row_int, "issued_cents", "recovered_cents")
     buyer_payment_verdict = verdict_of(
         (bool(ageing["over_90"]), "severe_overdue"),
-        (outstanding > ageing["current"], "overdue_present"), (bool(outstanding), "current"),
-        default="settled")
-    return buyer_payment_verdict, dated_payload( as_of, buyer=payment_buyer["code"],
+        (outstanding > ageing["current"], "overdue_present"),
+        (bool(outstanding), "current"),
+        default="settled",
+    )
+    return buyer_payment_verdict, dated_payload(
+        as_of,
+        buyer=payment_buyer["code"],
         currency=payment_buyer["currency"],
         payment_terms_days=payment_buyer["payment_terms_days"],
         invoices=len(buyer_payment_invoices),
         invoiced_cents=invoiced,
         paid_cents=paid,
         outstanding_cents=outstanding,
-        paid_ratio_pct=quotient_text(paid * 100, invoiced), ageing_cents=ageing,
+        paid_ratio_pct=quotient_text(paid * 100, invoiced),
+        ageing_cents=ageing,
         weighted_days_overdue=quotient_text(weighted_days, outstanding, "0.1") or "0.0",
-        oldest_overdue_invoice=oldest_overdue, debit_notes_issued_cents=issued_notes,
+        oldest_overdue_invoice=oldest_overdue,
+        debit_notes_issued_cents=issued_notes,
         debit_notes_recovered_cents=recovered,
         **field_values(notes, row_int, debit_notes_open_cents="open_cents"),
         debit_recovery_pct=quotient_text(recovered * 100, issued_notes),
@@ -169,11 +186,14 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
     )
 
 
-def credit_headroom(session: Session,
-    buyer_id: int, *,
+def credit_headroom(
+    session: Session,
+    buyer_id: int,
+    *,
     as_of: date,
     credit_limit_cents: int,
-    proposed_order_cents: int = 0) -> BoardResult:
+    proposed_order_cents: int = 0,
+) -> BoardResult:
     """Exposure against a stated credit limit, with a proposed order.
 
     Limit, proposed order and exposure are all cents in the buyer's
@@ -183,26 +203,37 @@ def credit_headroom(session: Session,
     credit_headroom_limit = v.positive_int(credit_limit_cents, "credit_limit_cents")
     proposed = v.nonnegative_int(proposed_order_cents, "proposed_order_cents")
     headroom_buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetch_aggregate(declared_sql("SELECT", rt.ORDER_VALUE_SUBQUERY,
-        "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
-        "   AS open_orders_cents,", rt.OUTSTANDING_SUBQUERY,
-        "   WHERE buyer_id = :buyer_id AND status IN ('issued','part_paid','overdue')), 0)"
-        "   AS outstanding_cents,"
-        " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn"
-        , rt.DEBIT_ORDER_JOIN,
-        "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0)"
-        "   AS debit_open_cents"),
+    row = session.fetch_aggregate(
+        declared_sql(
+            "SELECT",
+            rt.ORDER_VALUE_SUBQUERY,
+            "   WHERE buyer_id = :buyer_id AND status IN ('confirmed','in_production')), 0)"
+            "   AS open_orders_cents,",
+            rt.OUTSTANDING_SUBQUERY,
+            "   WHERE buyer_id = :buyer_id AND status IN ('issued','part_paid','overdue')), 0)"
+            "   AS outstanding_cents,"
+            " COALESCE((SELECT SUM(dn.amount_cents - dn.paid_cents) FROM debit_notes dn",
+            rt.DEBIT_ORDER_JOIN,
+            "   WHERE po.buyer_id = :buyer_id AND dn.status != 'settled'), 0)"
+            "   AS debit_open_cents",
+        ),
         {"buyer_id": buyer_id},
     )
     open_orders, outstanding, debit_open = field_tuple(
-        row, row_int, "open_orders_cents", "outstanding_cents", "debit_open_cents")
+        row, row_int, "open_orders_cents", "outstanding_cents", "debit_open_cents"
+    )
     exposure = open_orders + outstanding + debit_open
     utilisation = Decimal(exposure * 100) / Decimal(credit_headroom_limit)
     headroom = credit_headroom_limit - exposure
     credit_headroom_verdict = verdict_of(
-        (exposure > credit_headroom_limit, "over_limit"), (proposed > headroom, "proposed_exceeds"),
-        (utilisation >= 80, "tight"), default="comfortable")
-    return credit_headroom_verdict, dated_payload( as_of, buyer=headroom_buyer["code"],
+        (exposure > credit_headroom_limit, "over_limit"),
+        (proposed > headroom, "proposed_exceeds"),
+        (utilisation >= 80, "tight"),
+        default="comfortable",
+    )
+    return credit_headroom_verdict, dated_payload(
+        as_of,
+        buyer=headroom_buyer["code"],
         currency=headroom_buyer["currency"],
         credit_limit_cents=credit_headroom_limit,
         open_orders_cents=open_orders,

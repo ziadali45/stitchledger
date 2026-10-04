@@ -59,10 +59,17 @@ def test_seeded_marker_waste_and_saving_exact(factory: Cli) -> None:
     assert payload["worst_efficiency_marker"] == "CP-1"
     assert payload["pareto_styles"] == ["ST-100"]
     row = only_row(
-        payload, rank=1, state="below_target", fabric_price_cents_per_m="200.0000",
-        waste_cost_cents=18720, saving_cents=3671, saving_share_pct="100.00",
-        saving_cents_per_garment="3.6706", marker_m_per_garment="0.5200",
-        bom_allowance_m_per_garment="1.2360", allowance_variance_pct="-57.93",
+        payload,
+        rank=1,
+        state="below_target",
+        fabric_price_cents_per_m="200.0000",
+        waste_cost_cents=18720,
+        saving_cents=3671,
+        saving_share_pct="100.00",
+        saving_cents_per_garment="3.6706",
+        marker_m_per_garment="0.5200",
+        bom_allowance_m_per_garment="1.2360",
+        allowance_variance_pct="-57.93",
     )
     assert row["over_allowance"] is False
     (style,) = payload["styles"]
@@ -126,7 +133,9 @@ def test_blended_fabric_price_is_consumption_weighted(factory: Cli) -> None:
     # (1.20x200 + 0.60x500) / 1.80 = 300 cents/m exactly; waste
     # 93.6 m costs 28080, saving 18.3529 m is 5505.88 -> 5506.
     only_row(
-        payload, fabric_codes=["FAB-1", "FAB-9"], fabric_price_cents_per_m="300.0000",
+        payload,
+        fabric_codes=["FAB-1", "FAB-9"],
+        fabric_price_cents_per_m="300.0000",
         bom_allowance_m_per_garment="1.8540",
     )
     assert payload["waste_cost_cents"] == 28080
@@ -165,8 +174,7 @@ def test_unpriced_style_states_metres_not_cents(factory: Cli) -> None:
     assert payload["priced_saving_m"] == "0.0000"
     assert payload["saving_cents"] == 0
     row = only_row(
-        payload, state="unpriced", unpriced_reason="no_fabric_bom", rank=None,
-        saving_cents=None,
+        payload, state="unpriced", unpriced_reason="no_fabric_bom", rank=None, saving_cents=None
     )
     assert row["below_target"] is True
     assert payload["styles"][0]["saving_cents"] is None
@@ -225,6 +233,4 @@ def test_refusals_name_the_bad_parameter(factory: Cli) -> None:
         ({"mode": "fabric_waste", "target_efficiency_bp": 10001}, "out_of_range", 2),
         ({"mode": "fabric_waste", "style_code": "ST-404"}, "not_found", 1),
     ):
-        factory.refused(
-            "planning cut-efficiency", as_of=AS_OF, expect=expect, error=code, **fields
-        )
+        factory.refused("planning cut-efficiency", as_of=AS_OF, expect=expect, error=code, **fields)

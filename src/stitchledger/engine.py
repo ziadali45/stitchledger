@@ -195,10 +195,20 @@ def _param(spec: ParamSpec) -> Param:
 _CALC_NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # Values accessors a declared read may name, with optional +dec wrap.
-_READ_ACCESSORS = frozenset({
-    "decimal", "integer", "positive", "positive_int", "nonnegative_int",
-    "bp_frac", "text", "text_list", "decimal_list", "int_list",
-})
+_READ_ACCESSORS = frozenset(
+    {
+        "decimal",
+        "integer",
+        "positive",
+        "positive_int",
+        "nonnegative_int",
+        "bp_frac",
+        "text",
+        "text_list",
+        "decimal_list",
+        "int_list",
+    }
+)
 
 
 def _declared_params(params: str, owner: str) -> tuple[Param, ...]:
@@ -212,9 +222,7 @@ def _declared_params(params: str, owner: str) -> tuple[Param, ...]:
     return declared
 
 
-def _read_specs(
-    reads: str, declared: tuple[Param, ...], owner: str
-) -> list[tuple[str, str, str]]:
+def _read_specs(reads: str, declared: tuple[Param, ...], owner: str) -> list[tuple[str, str, str]]:
     """Parse declared reads: ``var:accessor:param`` or positional.
 
     The positional form ``var:accessor`` reads the parameter declared
@@ -306,9 +314,7 @@ def _validate_model_row(
         validate_model_expr(verdict[1:], env)
     elif verdict != "-":
         verdict_parts = verdict.split(" ", 2)
-        if len(verdict_parts) != 3 or not all(
-            _IDENT.match(part) for part in verdict_parts[:2]
-        ):
+        if len(verdict_parts) != 3 or not all(_IDENT.match(part) for part in verdict_parts[:2]):
             fail("bad_model_row", f"{name} verdict {verdict!r} is malformed")
         validate_model_expr(verdict_parts[2], env)
     field_names: set[str] = set()
@@ -328,14 +334,7 @@ class CalcGroup:
         self.group = group
         self._rows: list[Calc] = []
 
-    def _register(
-        self,
-        name: str,
-        params: str,
-        summary: str,
-        fn: CalcFn,
-        module: str = "",
-    ) -> Calc:
+    def _register(self, name: str, params: str, summary: str, fn: CalcFn, module: str = "") -> Calc:
         """The one registration path: function and model rows alike."""
         calc = Calc(
             name=name,
@@ -383,9 +382,7 @@ class CalcGroup:
             if len(segments) != 7:
                 fail("bad_model_row", f"declared row {row[:60]!r} has no seven segments")
             name, params, reads, derived, verdict, fields, summary = segments
-            declared = _validate_model_row(
-                name, params, reads, derived, verdict, fields, summary
-            )
+            declared = _validate_model_row(name, params, reads, derived, verdict, fields, summary)
             read_specs = _read_specs(reads, declared, name)
             derived_specs = [
                 ("guard", chunk[1:]) if chunk.startswith("!") else ("assign", chunk)

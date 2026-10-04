@@ -34,7 +34,8 @@ def test_shipment_documents_complete(factory: Cli, packed: Cli, final_accepted: 
 
 
 def test_shipment_documents_names_missing_pieces(
-    factory: Cli, packed: Cli, final_accepted: Cli) -> None:
+    factory: Cli, packed: Cli, final_accepted: Cli
+) -> None:
     ship(factory)
     shipment_documents_result = factory.refused("shipment documents", key="SHP-1")
     assert shipment_documents_result["verdict"] == "incomplete"
@@ -62,7 +63,8 @@ def test_buyer_concentration_diversified(factory: Cli) -> None:
     assert buyer_concentration_result["open_value_cents"] == 1875000
     assert buyer_concentration_result["top_share_pct"] == "33.33"
     assert buyer_concentration_result["herfindahl"] == "3333"
-    assert [row["share_pct"] for row in buyer_concentration_result["rows"]] == [ "33.33",
+    assert [row["share_pct"] for row in buyer_concentration_result["rows"]] == [
+        "33.33",
         "33.33",
         "33.33",
     ]

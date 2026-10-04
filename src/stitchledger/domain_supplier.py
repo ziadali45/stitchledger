@@ -62,8 +62,12 @@ def supplier_scorecard(session: Session, *, supplier: object) -> Payload:
     """Inspection and lab-test record for one fabric supplier."""
     name = v.require_text(supplier, "supplier", max_len=200)
     result = declared_rows(
-        session, _SUPPLIER_SQL, (name, name), _SUPPLIER_FIELDS,
-        "'scorecard'", "suppliers=len(entries)",
+        session,
+        _SUPPLIER_SQL,
+        (name, name),
+        _SUPPLIER_FIELDS,
+        "'scorecard'",
+        "suppliers=len(entries)",
     )
     rows = cast("list[Payload]", cast("tuple[str, Payload]", result)[1]["rows"])
     if not rows:

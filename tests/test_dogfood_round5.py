@@ -24,7 +24,9 @@ from stitchledger.engine import run_calc
 def _seed_workshop(factory: Cli) -> None:
     factory.machine()
     factory.maintenance_job(kind="breakdown", scheduled_date="2026-03-01")
-    factory.ok("maintenance-job complete", key="JOB-1",
+    factory.ok(
+        "maintenance-job complete",
+        key="JOB-1",
         completed_date="2026-03-02",
         downtime_minutes=180,
         cost="40.00",
@@ -90,8 +92,7 @@ def test_planning_boards_agree_on_seeded_story(factory: Cli) -> None:
 def test_incentive_board_after_calculation(factory: Cli) -> None:
     factory.incentive_scheme()
     factory.line_operator(name="Operator OP-1")
-    factory.line_operator( operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000
-    )
+    factory.line_operator(operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000)
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     calculated = factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
     assert calculated["total_cents"] == 2810
@@ -101,7 +102,8 @@ def test_incentive_board_after_calculation(factory: Cli) -> None:
 
 
 def test_new_calculator_families_price_the_story() -> None:
-    load_profile = run_calc( "utility-load-profile",
+    load_profile = run_calc(
+        "utility-load-profile",
         {
             "hourly_kw": "100,200,300,200",
             "demand_rate_cents_per_kw": "500",

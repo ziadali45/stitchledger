@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-LAB_CASES = calc_rows( "moisture-regain|conditioned_mass_g,oven_dry_mass_g",
+LAB_CASES = calc_rows(
+    "moisture-regain|conditioned_mass_g,oven_dry_mass_g",
     "1085;1000|regain_pct=8.50;moisture_content_pct=7.83;corrected_mass_g=1085.00;"
     "mass_difference_g=0.00;verdict=regain_at_target",
     "1120;1000|regain_pct=12.00;moisture_content_pct=10.71;mass_difference_g=35.00;"
@@ -31,8 +32,7 @@ LAB_CASES = calc_rows( "moisture-regain|conditioned_mass_g,oven_dry_mass_g",
     "slider_share_of_max_pct=80.00;verdict=zipper_pass",
     "650;500;12;10|slider_margin_n=-2.0;slider_share_of_max_pct=120.00;verdict=zipper_stiff",
     "colour-rub-fastness-grade|dry_grade,wet_grade",
-    "4.5;3.5|dry_margin_grades=0.5;wet_margin_grades=0.5;worst_grade=3.5;"
-    "verdict=rub_fastness_pass",
+    "4.5;3.5|dry_margin_grades=0.5;wet_margin_grades=0.5;worst_grade=3.5;verdict=rub_fastness_pass",
     "4;2.5|wet_margin_grades=-0.5;worst_grade=2.5;verdict=wet_rub_failed",
     "lab-dip-delta-e|l_standard,l_batch,a_standard,a_batch,b_standard,b_batch",
     "50;50.6;10;9.7;-5;-4.6|delta_e=0.781;delta_l=0.60;delta_a=-0.30;delta_b=0.40;"
@@ -48,7 +48,8 @@ def test_lab_calculator_exact_outcomes() -> None:
     """Lab calculator exact outcomes case table carries the assertions."""
 
 
-LAB_REFUSALS = refusal_rows( "moisture-regain|conditioned_mass_g=900;oven_dry_mass_g=1000",
+LAB_REFUSALS = refusal_rows(
+    "moisture-regain|conditioned_mass_g=900;oven_dry_mass_g=1000",
     "colour-rub-fastness-grade|dry_grade=4.3;wet_grade=3.5",
     "button-pull-strength|min_pull_force_n=105;samples=20;failures=21",
 )

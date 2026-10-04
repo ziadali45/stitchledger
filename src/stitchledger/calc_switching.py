@@ -33,8 +33,6 @@ def _aoq_pct(lot: int, sample: int, accept: int, rate_pct: Decimal) -> Decimal:
     return pa * rate_pct * Decimal(lot - sample) / Decimal(lot)
 
 
-
-
 @C("lot_size:i sample_size:i accept_no:i")
 def aoql(values: Values) -> dict[str, object]:
     """Worst average outgoing quality over a defect-rate scan."""
@@ -47,13 +45,15 @@ def aoql(values: Values) -> dict[str, object]:
         if outgoing > worst_aoq:
             worst_aoq = outgoing
             worst_rate = rate_pct
-    return {"aoql_pct": v.quantize(worst_aoq, "0.0001"),
+    return {
+        "aoql_pct": v.quantize(worst_aoq, "0.0001"),
         "at_defect_rate_pct": v.quantize(worst_rate),
         "scan_step_pct": "0.05",
     }
 
 
-_SWITCHING_ROWS_1 = model_rows("quality",
+_SWITCHING_ROWS_1 = model_rows(
+    "quality",
     "producer-consumer-risk|sample_size:i accept_no:i aql_pct ltpd_pct|"
     "sample:positive_int:sample_size,accept:integer:accept_no,aql_pct:decimal:aql_pct,"
     "ltpd_pct:decimal:ltpd_pct|"
@@ -131,16 +131,13 @@ def sprt_boundaries(values: Values) -> dict[str, object]:
     slope = ((1 - p1) / (1 - p2)).ln() / denom
     accept_intercept = -((1 - beta) / alpha).ln() / denom
     reject_intercept = ((1 - alpha) / beta).ln() / denom
-    return {"slope_defectives_per_piece": v.quantize(slope, "0.0001"),
+    return {
+        "slope_defectives_per_piece": v.quantize(slope, "0.0001"),
         "accept_intercept": v.quantize(accept_intercept, "0.0001"),
         "reject_intercept": v.quantize(reject_intercept, "0.0001"),
         "accept_line": "defectives <= accept_intercept + slope * inspected",
         "reject_line": "defectives >= reject_intercept + slope * inspected",
     }
-
-
-
-
 
 
 SWITCHING_CALCS = calcs_from(__name__) + _SWITCHING_ROWS_1

@@ -60,7 +60,8 @@ def test_cost_variance_over_target(factory: Cli) -> None:
     for category, cost_variance_amount in (
         ("fabric", "3000.00"),
         ("labour", "1200.00"),
-        ("overhead", "500.00"), ):
+        ("overhead", "500.00"),
+    ):
         factory.cost_actual(category=category, amount_cents=cost_variance_amount)
     cost_variance_payload = factory.negative("purchase-order cost-variance", key="PO-1")
     assert cost_variance_payload["verdict"] == "over_target"
@@ -88,7 +89,8 @@ def test_buyer_scorecard_attention_and_healthy(factory: Cli) -> None:
     assert healthy["orders"] == 1
     assert healthy["order_value_cents"] == 625000
     make_invoice(factory, amount="1000.00")
-    factory.audit_finding( category="safety",
+    factory.audit_finding(
+        category="safety",
         severity="critical",
         description="Blocked fire exit",
         due_date="2026-03-15",

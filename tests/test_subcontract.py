@@ -11,11 +11,7 @@ from stitchledger.engine import run_calc
 
 def subcontract(cli: Cli, code: str = "SUB-1", quantity: int = 500) -> dict:
     return cli.subcontract_order(
-        code,
-        vendor="PrintCo",
-        process="printing",
-        quantity=quantity,
-        rate_cents_per_piece="0.80",
+        code, vendor="PrintCo", process="printing", quantity=quantity, rate_cents_per_piece="0.80"
     )
 
 

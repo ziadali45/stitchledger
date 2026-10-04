@@ -15,7 +15,8 @@ from stitchledger.engine import Values, calcs_from, model_rows
 from stitchledger.engine import planning as C
 from stitchledger.errors import fail
 
-_DISPATCH_ROWS_1 = model_rows("planning",
+_DISPATCH_ROWS_1 = model_rows(
+    "planning",
     "dispatch-tardiness|job_a_minutes job_a_due_days job_b_minutes job_b_due_days "
     "daily_capacity_minutes|minutes_a:positive:job_a_minutes,due_a:decimal:job_a_due_days,"
     "minutes_b:positive:job_b_minutes,due_b:decimal:job_b_due_days,"
@@ -68,7 +69,8 @@ def heijunka_mix(values: Values) -> dict[str, object]:
             break
         allocated[index] += 1
     a_pieces, b_pieces, other_pieces = allocated
-    return {"style_a_pieces": a_pieces,
+    return {
+        "style_a_pieces": a_pieces,
         "style_b_pieces": b_pieces,
         "other_pieces": other_pieces,
         "style_a_interval_minutes": v.quantize(shift / a_pieces, "0.01") if a_pieces else None,
@@ -76,9 +78,8 @@ def heijunka_mix(values: Values) -> dict[str, object]:
     }
 
 
-
-
-_DISPATCH_ROWS_2 = model_rows("planning",
+_DISPATCH_ROWS_2 = model_rows(
+    "planning",
     "changeover-sequence|styles:i changeover_minutes available_minutes runs_per_style:i=1|"
     "styles:positive_int:styles,runs:positive_int:runs_per_style,"
     "changeover:positive:changeover_minutes,available:positive:available_minutes|"

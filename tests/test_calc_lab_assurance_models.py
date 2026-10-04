@@ -16,16 +16,14 @@ LAB_ASSURANCE_CASES = calc_rows(
     "102.5;100;1|z_score=2.5000;verdict=questionable",
     "96;100;1|z_score=-4.0000;deviation_pct=-4.00;verdict=action_required",
     "repeatability-limit|within_sd,mean_value,replicates",
-    "0.5;50;4|repeatability_limit=1.4000;cv_pct=1.00;standard_error=0.2500;"
-    "verdict=repeatable",
+    "0.5;50;4|repeatability_limit=1.4000;cv_pct=1.00;standard_error=0.2500;verdict=repeatable",
     "5;50;4|cv_pct=10.00;verdict=repeatability_wide",
     "reproducibility-limit|within_sd,between_sd,mean_value",
     "3;4;100|reproducibility_limit=14.0000;total_sd=5.0000;"
     "between_variance_share_pct=64.00;verdict=reproducible",
     "3;4;40|verdict=reproducibility_wide",
     "detection-limit-blank|blank_sd,slope,limit_of_interest",
-    "0.03;0.1;5|lod=0.9900;loq=3.0000;loq_share_of_interest_pct=60.00;"
-    "verdict=detectable",
+    "0.03;0.1;5|lod=0.9900;loq=3.0000;loq_share_of_interest_pct=60.00;verdict=detectable",
     "0.03;0.1;2|loq_share_of_interest_pct=150.00;verdict=detection_too_coarse",
     "spike-recovery|spiked_result,unspiked_result,added_amount",
     "95;20;80|recovery_pct=93.75;recovered_amount=75.0000;bias_pct=-6.25;"
@@ -40,8 +38,7 @@ LAB_ASSURANCE_CASES = calc_rows(
     "relative_residual_pct=2.00;verdict=calibration_linear",
     "56;50;200|residual_pct_full_scale=3.00;verdict=calibration_curved",
     "duplicate-rpd|first_result,second_result",
-    "98;102|mean_result=100.0000;rpd_pct=4.00;difference=4.0000;"
-    "verdict=duplicates_agree",
+    "98;102|mean_result=100.0000;rpd_pct=4.00;difference=4.0000;verdict=duplicates_agree",
     "90;110|rpd_pct=20.00;verdict=duplicates_diverge",
     "specimen-conditioning-equilibrium|mass_now_g,mass_previous_g,interval_hours",
     "100.05;100;2|mass_change_pct=0.0500;change_per_hour_pct=0.0250;"
@@ -102,19 +99,15 @@ CHEMICAL_SCREEN_CASES = calc_rows(
     "residue_a_share_pct=42.86;verdict=weighted_within_limit",
     "0.6;0.3;2;1|weighted_mg_kg=1.2000;verdict=weighted_over_limit",
     "solvent-residue-decay|initial_mg_kg,hourly_loss_bp,hours,limit_mg_kg",
-    "100;1000;10;40|remaining_mg_kg=34.8678;cleared_pct=65.13;"
-    "verdict=residue_cleared",
+    "100;1000;10;40|remaining_mg_kg=34.8678;cleared_pct=65.13;verdict=residue_cleared",
     "100;1000;10;20|remaining_mg_kg=34.8678;verdict=residue_persists",
 )
 
 CHEMICAL_SCREEN_REFUSALS = refusal_rows(
     "apeo-sum-concentration|np_mg_kg=0;op_mg_kg=0;limit_mg_kg=100",
-    "pah-marker-worst-share|bap_mg_kg=9;total_pah_mg_kg=8;bap_limit_mg_kg=1;"
-    "total_limit_mg_kg=10",
-    "solvent-residue-decay|initial_mg_kg=100;hourly_loss_bp=10000;hours=10;"
-    "limit_mg_kg=40",
-    "cadmium-release-rate|released_ug=3.5;area_cm2=0;exposure_hours=168;"
-    "limit_ug_cm2_week=0.5",
+    "pah-marker-worst-share|bap_mg_kg=9;total_pah_mg_kg=8;bap_limit_mg_kg=1;total_limit_mg_kg=10",
+    "solvent-residue-decay|initial_mg_kg=100;hourly_loss_bp=10000;hours=10;limit_mg_kg=40",
+    "cadmium-release-rate|released_ug=3.5;area_cm2=0;exposure_hours=168;limit_ug_cm2_week=0.5",
 )
 
 
@@ -137,8 +130,7 @@ PHYSICAL_LAB_CASES = calc_rows(
     "92;96|opacity_pct=95.83;contrast_gap=4.0000;minimum_pct=95.00;verdict=opaque",
     "80;96|opacity_pct=83.33;verdict=translucent",
     "yellowness-index|tristimulus_x,tristimulus_y,tristimulus_z,max_yi",
-    "90;92;80;35|yellowness_index=33.04;margin_to_max=1.96;x_minus_z=10.0000;"
-    "verdict=white_enough",
+    "90;92;80;35|yellowness_index=33.04;margin_to_max=1.96;x_minus_z=10.0000;verdict=white_enough",
     "90;92;60;35|yellowness_index=56.09;verdict=yellowed",
     "uv-protection-factor|uv_transmittance_bp,required_upf",
     "250;40|upf=40.0;blocked_pct=97.50;transmittance_pct=2.50;verdict=upf_held",
@@ -191,8 +183,7 @@ GARMENT_PERFORMANCE_CASES = calc_rows(
     "2700;3;800|fill_power=900;margin=100;verdict=fill_held",
     "2100;3;800|fill_power=700;margin=-100;verdict=fill_flat",
     "feather-down-content|down_g,feather_g,other_g,claim_down_bp",
-    "80;15;5;8000|down_pct=80.00;feather_pct=15.00;other_pct=5.00;"
-    "verdict=content_held",
+    "80;15;5;8000|down_pct=80.00;feather_pct=15.00;other_pct=5.00;verdict=content_held",
     "70;25;5;8000|down_pct=70.00;verdict=content_short",
     "chain-custody-claimable|certified_kg,total_kg,process_loss_bp,claim_bp",
     "900;1000;500;8000|claimable_kg=855.0000;claimable_share_pct=85.50;"
@@ -201,33 +192,28 @@ GARMENT_PERFORMANCE_CASES = calc_rows(
     "organic-content-shortfall|organic_kg,total_kg,claim_bp",
     "95;100;9500|organic_share_pct=95.00;shortfall_kg=0.0000;"
     "conventional_kg=5.0000;verdict=organic_claim_held",
-    "80;100;9500|organic_share_pct=80.00;shortfall_kg=15.0000;"
-    "verdict=organic_claim_short",
+    "80;100;9500|organic_share_pct=80.00;shortfall_kg=15.0000;verdict=organic_claim_short",
     "needle-damage-rate|holes,specimens,stitches_per_specimen,max_per_1000",
     "12;10;600;5|holes_per_1000_stitches=2.0000;holes_per_specimen=1.2000;"
     "total_stitches=6000;verdict=needle_damage_held",
     "60;10;600;5|holes_per_1000_stitches=10.0000;verdict=needle_damage_high",
     "seam-grin-opening|opening_mm,load_n,limit_mm",
-    "1.5;50;2|margin_mm=0.5000;opening_per_newton_mm=0.0300;"
-    "verdict=seam_closed",
+    "1.5;50;2|margin_mm=0.5000;opening_per_newton_mm=0.0300;verdict=seam_closed",
     "3;50;2|margin_mm=-1.0000;verdict=seam_grins",
     "buttonhole-tear-margin|tear_force_n,button_diameter_mm,required_n",
     "120;15;100|margin_n=20.0000;force_per_mm_diameter=8.0000;margin_pct=20.00;"
     "verdict=buttonhole_holds",
     "80;15;100|margin_n=-20.0000;verdict=buttonhole_tears",
     "interlining-bond-retention|peel_force_n,washed_peel_force_n,width_cm,required_n_cm",
-    "30;27;2;10|bond_n_cm=15.0000;washed_bond_n_cm=13.5000;retention_pct=90.00;"
-    "verdict=bond_held",
+    "30;27;2;10|bond_n_cm=15.0000;washed_bond_n_cm=13.5000;retention_pct=90.00;verdict=bond_held",
     "30;18;2;10|washed_bond_n_cm=9.0000;retention_pct=60.00;verdict=bond_failed",
 )
 
 GARMENT_PERFORMANCE_REFUSALS = refusal_rows(
     "antimicrobial-log-reduction|control_cfu=1000;treated_cfu=2000;required_log=3",
-    "chain-custody-claimable|certified_kg=1100;total_kg=1000;process_loss_bp=500;"
-    "claim_bp=8000",
+    "chain-custody-claimable|certified_kg=1100;total_kg=1000;process_loss_bp=500;claim_bp=8000",
     "organic-content-shortfall|organic_kg=110;total_kg=100;claim_bp=9500",
-    "interlining-bond-retention|peel_force_n=30;washed_peel_force_n=33;"
-    "width_cm=2;required_n_cm=10",
+    "interlining-bond-retention|peel_force_n=30;washed_peel_force_n=33;width_cm=2;required_n_cm=10",
 )
 
 
@@ -247,8 +233,7 @@ COMPLIANCE_OPERATION_CASES = calc_rows(
     "unevidenced_clauses=2;verdict=evidence_complete",
     "50;48;10;9|critical_coverage_pct=90.00;verdict=evidence_gaps",
     "certificate-renewal-slack|days_to_expiry,audit_lead_days,remediation_days",
-    "120;45;30|slack_days=45;total_lead_days=75;start_within_days=45;"
-    "verdict=renewal_on_track",
+    "120;45;30|slack_days=45;total_lead_days=75;start_within_days=45;verdict=renewal_on_track",
     "60;45;30|slack_days=-15;start_within_days=0;verdict=renewal_at_risk",
     "supplier-report-validity|report_age_days,validity_days,tests,failed",
     "90;365;20;0|remaining_days=275;failed_share_pct=0.00;verdict=report_current",
@@ -257,15 +242,12 @@ COMPLIANCE_OPERATION_CASES = calc_rows(
     "declaration-coverage|substances,declared,expired",
     "120;120;0|current_coverage_pct=100.00;current_declarations=120;"
     "undeclared_substances=0;verdict=declarations_current",
-    "120;110;5|current_coverage_pct=87.50;undeclared_substances=15;"
-    "verdict=declarations_gaps",
+    "120;110;5|current_coverage_pct=87.50;undeclared_substances=15;verdict=declarations_gaps",
     "traceability-lot-linkage|lots,linked,unlinked_kg,total_kg",
-    "40;40;0;1000|linkage_pct=100.00;unlinked_share_pct=0.00;unlinked_lots=0;"
-    "verdict=lots_linked",
+    "40;40;0;1000|linkage_pct=100.00;unlinked_share_pct=0.00;unlinked_lots=0;verdict=lots_linked",
     "40;36;50;1000|linkage_pct=90.00;unlinked_share_pct=5.00;verdict=lots_unlinked",
     "label-claim-gap|claimed_bp,measured_bp,tolerance_bp",
-    "8000;7800;500|gap_bp=-200;measured_pct=78.00;claimed_pct=80.00;"
-    "verdict=claim_substantiated",
+    "8000;7800;500|gap_bp=-200;measured_pct=78.00;claimed_pct=80.00;verdict=claim_substantiated",
     "8000;7000;500|gap_bp=-1000;verdict=claim_overstated",
     "care-label-coverage|required_symbols,present,incorrect",
     "5;5;0|care_label_coverage_pct=100.00;correct_share_pct=100.00;missing_symbols=0;"
@@ -274,8 +256,7 @@ COMPLIANCE_OPERATION_CASES = calc_rows(
     "origin-value-added|exworks_price,imported_inputs,threshold_bp",
     "100.00;35.00;6000|local_value_cents=6500;local_share_pct=65.00;"
     "margin_bp=500;verdict=origin_qualifies",
-    "100.00;50.00;6000|local_share_pct=50.00;margin_bp=-1000;"
-    "verdict=origin_fails",
+    "100.00;50.00;6000|local_share_pct=50.00;margin_bp=-1000;verdict=origin_fails",
     "worker-interview-coverage|workers,interviewed,offsite,required_bp",
     "500;100;20;2000|interview_coverage_pct=20.00;offsite_share_pct=20.00;"
     "not_interviewed=400;verdict=interview_coverage_held",
@@ -283,14 +264,10 @@ COMPLIANCE_OPERATION_CASES = calc_rows(
 )
 
 COMPLIANCE_OPERATION_REFUSALS = refusal_rows(
-    "audit-evidence-coverage|clauses=50;evidenced=51;critical_clauses=10;"
-    "critical_evidenced=10",
-    "supplier-report-validity|report_age_days=90;validity_days=365;tests=20;"
-    "failed=21",
-    "origin-value-added|exworks_price=100.00;imported_inputs=110.00;"
-    "threshold_bp=6000",
-    "worker-interview-coverage|workers=500;interviewed=100;offsite=120;"
-    "required_bp=2000",
+    "audit-evidence-coverage|clauses=50;evidenced=51;critical_clauses=10;critical_evidenced=10",
+    "supplier-report-validity|report_age_days=90;validity_days=365;tests=20;failed=21",
+    "origin-value-added|exworks_price=100.00;imported_inputs=110.00;threshold_bp=6000",
+    "worker-interview-coverage|workers=500;interviewed=100;offsite=120;required_bp=2000",
 )
 
 

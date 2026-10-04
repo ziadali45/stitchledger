@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-CHANNEL_MODEL_CALCS = model_rows("finance", "tech-pack-change-cost|changes:i "
+CHANNEL_MODEL_CALCS = model_rows(
+    "finance",
+    "tech-pack-change-cost|changes:i "
     "hours_per_change rate_cents_per_hour:i delay_days:i daily_overhead_cents:i "
     "order_value_cents:i|changes:positive_int,hours:positive,rate:positive_int,"
     "delay_days:integer,overhead:integer,order_value:positive_int|"
@@ -117,10 +119,11 @@ CHANNEL_MODEL_CALCS = model_rows("finance", "tech-pack-change-cost|changes:i "
     "that bought it.~Discount applies to every promoted unit, including the ones that "
     "would have sold at full price. Required lift is the volume gain at which promoted "
     "margin equals base margin, stated lift below it is dilutive however good the "
-    "sales line looks."
+    "sales line looks.",
 )
 
-RANGE_MODEL_CALCS = model_rows("finance",
+RANGE_MODEL_CALCS = model_rows(
+    "finance",
     "markdown-margin|cost_cents:i original_price_cents:i markdown_bp:bp units:i|"
     "cost:positive_int,original:positive_int,markdown:bp_frac,units:positive_int|"
     "!2:out_of_range:markdown_bp must be inside 0..9999:markdown_bp:markdown < 0 or "
@@ -197,5 +200,5 @@ RANGE_MODEL_CALCS = model_rows("finance",
     "largest_size_share_pct=pct(Decimal(max(ratio)), Decimal(per_pack))|Units per size "
     "from a ratio pack, and the tail it creates.~A ratio pack fixes the size curve "
     "before demand is known. The smallest size share names the tail: below a tenth of "
-    "the pack, that size strands as leftover while core sizes stock out."
+    "the pack, that size strands as leftover while core sizes stock out.",
 )

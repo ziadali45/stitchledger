@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-RESOURCE_MODEL_CALCS = model_rows("planning",
+RESOURCE_MODEL_CALCS = model_rows(
+    "planning",
     "utility-load-profile|hourly_kw:t demand_rate_cents_per_kw:i "
     "energy_rate_cents_per_kwh|hourly_loads:decimal_list,"
     "demand_rate_cents_per_kw:positive_int,energy_rate_cents_per_kwh:decimal|"
@@ -128,5 +129,3 @@ RESOURCE_MODEL_CALCS = model_rows("planning",
     "energy_cost_cents=ceil(energy_kwh * tariff_cents_per_kwh)|Pumping energy from "
     "flow, head and wire-to-water efficiency.",
 )
-
-

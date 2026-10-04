@@ -49,10 +49,6 @@ _RISK_P90_LATE_DAYS = 14
 _WATCH_LATE_PCT = Decimal(20)
 
 
-
-
-
-
 def _pct(part: int, whole: int) -> Decimal:
     return Decimal(part * 100) / Decimal(whole)
 
@@ -215,12 +211,16 @@ def booking_cutoff_delay_risk(
     if chosen == "cutoff":
         # Delay inputs without delay-risk mode would otherwise be
         # silently ignored; refuse so the caller sees the mismatch.
-        fail_if_supplied((("booking", bool(str(booking).strip())),
-                          ("delay_days", bool(str(delay_days).strip())),
-                          ("required_date", bool(str(required_date).strip()))),
-                         "delay_requires_mode",
-                         "booking, delay_days, grace_days and required_date need mode=delay-risk",
-                         also=grace_days != 0)
+        fail_if_supplied(
+            (
+                ("booking", bool(str(booking).strip())),
+                ("delay_days", bool(str(delay_days).strip())),
+                ("required_date", bool(str(required_date).strip())),
+            ),
+            "delay_requires_mode",
+            "booking, delay_days, grace_days and required_date need mode=delay-risk",
+            also=grace_days != 0,
+        )
         return booking_cutoff_board(session, as_of=as_of, horizon_days=horizon_days)
 
     if horizon_days != 14:

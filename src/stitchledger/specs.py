@@ -22,4 +22,3 @@ def entity(name: str) -> Entity:
     if found is None:
         fail("unknown_entity", f"unknown entity {name!r}", entity=name)
     return found
-

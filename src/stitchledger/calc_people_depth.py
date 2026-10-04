@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-PEOPLE_DEPTH_CALCS = model_rows("production",
+PEOPLE_DEPTH_CALCS = model_rows(
+    "production",
     "roster-gap-ladder|required:t present:t|"
     "required:int_list:required,present:int_list:present|"
     "days=paired_lengths(required, present, 'required/present');"

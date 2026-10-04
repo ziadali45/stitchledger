@@ -64,9 +64,13 @@ def _field_arg(entity: Entity, name: str, *, for_update: bool = False) -> Arg:
     if spec_field is None:
         fail("unknown_field", f"{entity.name} has no field {name!r}", field=name)
     kind = "int" if spec_field.kind in {"int", "pos_int", "nonneg_int", "bp"} else "text"
-    return Arg(name, kind=kind,
+    return Arg(
+        name,
+        kind=kind,
         required=spec_field.required and not for_update and spec_field.default is None,
-        choices=spec_field.choices, help=f"{entity.name} {name}")
+        choices=spec_field.choices,
+        help=f"{entity.name} {name}",
+    )
 
 
 # One verb body per generated command: entity, context and values in,
@@ -85,9 +89,14 @@ def _create_body(entity: Entity, ctx: Context, values: dict[str, object]) -> Pay
 
 
 def _list_body(entity: Entity, ctx: Context, values: dict[str, object]) -> Payload:
-    return list_records(ctx.db(), entity,
-        status=str(values.get("status") or ""), search=str(values.get("search") or ""),
-        limit=int_param(values, "limit", 50), offset=int_param(values, "offset", 0))
+    return list_records(
+        ctx.db(),
+        entity,
+        status=str(values.get("status") or ""),
+        search=str(values.get("search") or ""),
+        limit=int_param(values, "limit", 50),
+        offset=int_param(values, "offset", 0),
+    )
 
 
 def _show_body(entity: Entity, ctx: Context, values: dict[str, object]) -> Payload:
@@ -106,8 +115,7 @@ def _transition_body(entity: Entity, ctx: Context, values: dict[str, object]) ->
         return expire_reservation(ctx.db(), values["key"], actor=ctx.actor)
     if entity.name == "reservation" and values["to"] == "released":
         return release_reservation(ctx.db(), values["key"], actor=ctx.actor)
-    return transition_record(ctx.db(), entity, values["key"], str(values["to"]),
-        actor=ctx.actor)
+    return transition_record(ctx.db(), entity, values["key"], str(values["to"]), actor=ctx.actor)
 
 
 def _create_args(entity: Entity) -> tuple[Arg, ...]:
@@ -137,19 +145,33 @@ def _update_args(entity: Entity) -> tuple[Arg, ...]:
 
 
 def _transition_args(entity: Entity) -> tuple[Arg, ...]:
-    return (req("key"), Arg("to", required=True,
-        choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions)))
+    return (
+        req("key"),
+        Arg(
+            "to",
+            required=True,
+            choices=tuple(s for s in entity.statuses if s not in entity.guarded_transitions),
+        ),
+    )
 
 
-def _entity_command(entity: Entity, verb: str, body: Body, args: tuple[Arg, ...],
-                    permission: str, help: str, mutation: bool) -> Command:
+def _entity_command(
+    entity: Entity,
+    verb: str,
+    body: Body,
+    args: tuple[Arg, ...],
+    permission: str,
+    help: str,
+    mutation: bool,
+) -> Command:
     """One generated entity row from its verb-table entry."""
 
     def handler(ctx: Context, values: dict[str, object]) -> Payload:
         return body(entity, ctx, values)
 
-    return Command((entity.name, verb), handler, args=args, permission=permission,
-        mutation=mutation, help=help)
+    return Command(
+        (entity.name, verb), handler, args=args, permission=permission, mutation=mutation, help=help
+    )
 
 
 def entity_commands() -> list[Command]:
@@ -157,18 +179,49 @@ def entity_commands() -> list[Command]:
     for entity in ENTITIES:
         # Verb rows: verb, body, arguments, permission, help, mutation.
         rows: tuple[tuple[str, Body, tuple[Arg, ...], str, str, bool], ...] = (
-            ("create", _create_body, _create_args(entity), entity.create_permission,
-             f"create {entity.name} record", True),
-            ("list", _list_body, _list_args(entity), entity.read_permission,
-             f"list {entity.name} records", False),
-            ("show", _show_body, (KEY,), entity.read_permission,
-             f"show one {entity.name} record", False),
-            ("update", _update_body, _update_args(entity), entity.create_permission,
-             f"update {entity.name} record", True),
+            (
+                "create",
+                _create_body,
+                _create_args(entity),
+                entity.create_permission,
+                f"create {entity.name} record",
+                True,
+            ),
+            (
+                "list",
+                _list_body,
+                _list_args(entity),
+                entity.read_permission,
+                f"list {entity.name} records",
+                False,
+            ),
+            (
+                "show",
+                _show_body,
+                (KEY,),
+                entity.read_permission,
+                f"show one {entity.name} record",
+                False,
+            ),
+            (
+                "update",
+                _update_body,
+                _update_args(entity),
+                entity.create_permission,
+                f"update {entity.name} record",
+                True,
+            ),
         )
         if entity.transitions:
-            rows += (("transition", _transition_body, _transition_args(entity),
-                      entity.create_permission,
-                      f"move {entity.name} record to a new status", True),)
+            rows += (
+                (
+                    "transition",
+                    _transition_body,
+                    _transition_args(entity),
+                    entity.create_permission,
+                    f"move {entity.name} record to a new status",
+                    True,
+                ),
+            )
         commands.extend(_entity_command(entity, *row) for row in rows)
     return commands

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_OPERATIONS_ROWS_1 = model_rows("production",
+_OPERATIONS_ROWS_1 = model_rows(
+    "production",
     "liquor-volume|garment_weight_kg liquor_ratio dose_g_per_litre|"
     "weight:positive:garment_weight_kg,ratio:positive:liquor_ratio,"
     "dose:decimal:dose_g_per_litre|!2:out_of_range:dose cannot be "

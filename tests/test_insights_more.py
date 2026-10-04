@@ -8,7 +8,8 @@ from tests.test_grading import seed_rules
 from tests.test_materials import make_test
 from tests.test_trade import milestone
 
-NEW_REPORTS = [ "fabric-test-failures",
+NEW_REPORTS = [
+    "fabric-test-failures",
     "remnant-stock",
     "finishing-progress",
     "lc-milestones-due",
@@ -23,8 +24,6 @@ NEW_REPORTS = [ "fabric-test-failures",
     "reservations-by-order",
     "defects-by-category",
 ]
-
-
 
 
 def test_every_new_report_runs_on_seeded_factory(factory: Cli) -> None:
@@ -76,7 +75,8 @@ def test_report_row_grammar_refuses_malformed_rows() -> None:
         "Bad Name | Description | SELECT code FROM purchase_orders",
         "no-description |  | SELECT code FROM purchase_orders",
         "write-attempt | Description | DELETE FROM purchase_orders",
-        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1", ):
+        "two-statements | Description | SELECT code FROM purchase_orders; SELECT 1",
+    ):
         try:
             reports(declared)
         except ValueError:

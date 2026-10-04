@@ -95,19 +95,28 @@ def export_report_csv(
     report_name = v.require_text(name, "name", max_len=100)
     cap = v.int_range(limit, "limit", 1, 500)
     role = str(require_actor(session, actor, "read")["role"])
-    result = run_report(session, report_name, as_of=as_of, limit=cap,
-        permissions=ROLE_PERMISSIONS.get(role, frozenset()))
+    result = run_report(
+        session,
+        report_name,
+        as_of=as_of,
+        limit=cap,
+        permissions=ROLE_PERMISSIONS.get(role, frozenset()),
+    )
     raw_rows = result["rows"]
     export_report_rows: list[Payload] = (
         [row for row in raw_rows if isinstance(row, dict)] if isinstance(raw_rows, list) else []
     )
     columns = _columns(export_report_rows)
-    target = _write_export(session, path,
+    target = _write_export(
+        session,
+        path,
         _csv_text(export_report_rows, columns),
         action="report.export",
-        detail=f"{report_name} rows={len(export_report_rows)}", actor=actor,
+        detail=f"{report_name} rows={len(export_report_rows)}",
+        actor=actor,
     )
-    return {"report": report_name,
+    return {
+        "report": report_name,
         "path": str(target),
         "rows": len(export_report_rows),
         "total": result["total"],
@@ -146,11 +155,7 @@ def export_audit_csv(
     action_name = v.optional_text(action, "action", max_len=100)
     since_text = v.optional_text(since, "since", max_len=20)
     until_text = v.optional_text(until, "until", max_len=20)
-    entity_ref = (
-        None
-        if entity_id is None
-        else v.int_range(entity_id, "entity_id", 0, 10**15)
-    )
+    entity_ref = None if entity_id is None else v.int_range(entity_id, "entity_id", 0, 10**15)
     where, params = audit_filter(
         actor=actor_name,
         entity=entity_name,
@@ -168,10 +173,7 @@ def export_audit_csv(
         ),
         (*params, cap, page_offset),
     )
-    total = session.scalar_int(
-        declared_sql("SELECT COUNT(*) AS n FROM audit_log", where),
-        params,
-    )
+    total = session.scalar_int(declared_sql("SELECT COUNT(*) AS n FROM audit_log", where), params)
     export_audit_rows: list[Payload] = [dict(row) for row in reversed(fetched)]
     # The export's own audit detail states the filters actually
     # used, appending only the ones set so an unfiltered export
@@ -187,12 +189,16 @@ def export_audit_csv(
     ):
         if value != "" and value is not None:
             detail_parts.append(f"{label}={value}")
-    target = _write_export(session, path,
+    target = _write_export(
+        session,
+        path,
         _csv_text(export_audit_rows, list(AUDIT_COLUMNS)),
         action="audit.export",
-        detail=" ".join(detail_parts), actor=actor,
+        detail=" ".join(detail_parts),
+        actor=actor,
     )
-    return {"path": str(target),
+    return {
+        "path": str(target),
         "rows": len(export_audit_rows),
         "total": total,
         "columns": list(AUDIT_COLUMNS),

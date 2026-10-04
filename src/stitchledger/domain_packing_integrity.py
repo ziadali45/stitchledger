@@ -14,22 +14,26 @@ from stitchledger.sql_fragments import declared_sql
 
 packing_integrity_board = board_row(
     "packing_integrity_board",
-    declared_sql("SELECT po.code AS po, po.quantity AS ordered, po.ship_date, po.status,"
-    " COUNT(c.id) AS cartons,"
-    " COALESCE(SUM(c.quantity), 0) AS packed_pieces,"
-    " COALESCE(SUM(CASE WHEN c.status = 'held' THEN 1 ELSE 0 END), 0) AS held,"
-    " COALESCE(SUM(CASE WHEN c.status = 'packed' THEN 1 ELSE 0 END), 0)"
-    "   AS unlabelled,"
-    " COALESCE(SUM(CASE WHEN c.gross_weight_kg COLLATE DEC > ?"
-    "   THEN 1 ELSE 0 END), 0) AS overweight,"
-    " COALESCE(dec_sum(c.gross_weight_kg), '0') AS gross_total,"
-    " (SELECT group_concat(colour, char(31)) FROM ("
-    "   SELECT DISTINCT colour FROM po_lines WHERE po_id = po.id"
-    "   AND colour NOT IN (SELECT colour FROM cartons"
-    "     WHERE po_id = po.id AND status != 'shipped')"
-    "   ORDER BY colour)) AS missing_text", rt.ORDER_FROM,
-    " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'", OPEN_PO_WHERE,
-    " GROUP BY po.id ORDER BY po.ship_date, po.code"),
+    declared_sql(
+        "SELECT po.code AS po, po.quantity AS ordered, po.ship_date, po.status,"
+        " COUNT(c.id) AS cartons,"
+        " COALESCE(SUM(c.quantity), 0) AS packed_pieces,"
+        " COALESCE(SUM(CASE WHEN c.status = 'held' THEN 1 ELSE 0 END), 0) AS held,"
+        " COALESCE(SUM(CASE WHEN c.status = 'packed' THEN 1 ELSE 0 END), 0)"
+        "   AS unlabelled,"
+        " COALESCE(SUM(CASE WHEN c.gross_weight_kg COLLATE DEC > ?"
+        "   THEN 1 ELSE 0 END), 0) AS overweight,"
+        " COALESCE(dec_sum(c.gross_weight_kg), '0') AS gross_total,"
+        " (SELECT group_concat(colour, char(31)) FROM ("
+        "   SELECT DISTINCT colour FROM po_lines WHERE po_id = po.id"
+        "   AND colour NOT IN (SELECT colour FROM cartons"
+        "     WHERE po_id = po.id AND status != 'shipped')"
+        "   ORDER BY colour)) AS missing_text",
+        rt.ORDER_FROM,
+        " LEFT JOIN cartons c ON c.po_id = po.id AND c.status != 'shipped'",
+        OPEN_PO_WHERE,
+        " GROUP BY po.id ORDER BY po.ship_date, po.code",
+    ),
     "po; ship_date; status; ordered_pieces=ordered; packed_pieces;"
     " remaining_pieces=max(ordered - packed_pieces, 0);"
     " overpacked_pieces=max(packed_pieces - ordered, 0);"

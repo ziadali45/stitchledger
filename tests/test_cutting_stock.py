@@ -17,12 +17,14 @@ def make_roll(factory: Cli, code: str, metres: str, shade: str = "S1") -> None:
     factory.fabric_roll(code, shade_lot=shade, length_m=metres, received_date="2026-01-10")
     inspect_roll_ok(factory, code, metres)
 
+
 def cutting_stock_plan(
     factory: Cli, lay_length_m: str, lays_required: int, *, negative: bool = False
 ) -> dict:
     """Run the cutting-stock board for the seeded fabric and colour."""
     run = factory.negative if negative else factory.ok
-    return run( "fabric cutting-stock-plan",
+    return run(
+        "fabric cutting-stock-plan",
         fabric_code="FAB-1",
         colour="navy",
         lay_length_m=lay_length_m,
@@ -168,8 +170,12 @@ def test_board_multi_lot_plan_is_named(factory: Cli) -> None:
 
 
 def test_board_refuses_zero_lay(factory: Cli) -> None:
-    payload = factory.unusable( "fabric cutting-stock-plan", fabric_code="FAB-1", colour="navy",
-        lay_length_m="0", lays_required=5,
+    payload = factory.unusable(
+        "fabric cutting-stock-plan",
+        fabric_code="FAB-1",
+        colour="navy",
+        lay_length_m="0",
+        lays_required=5,
     )
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"

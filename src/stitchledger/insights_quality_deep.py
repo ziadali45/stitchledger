@@ -13,17 +13,23 @@ from stitchledger.report_types import Report, reports
 from stitchledger.sql_fragments import declared_sql
 
 QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
-    declared_sql("inspection-pass-by-buyer | Final inspection pass rate by buyer | SELECT "
-    "b.code AS buyer, COUNT(i.id) AS inspections, ", rt.ACCEPTED_SUM,
-    "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
-    "SUM(i.defects_found) AS defects FROM inspections i "
-    "JOIN purchase_orders po ON po.id = i.po_id JOIN buyers b ON b.id = po.buyer_id "
-    "WHERE i.kind = 'final' GROUP BY b.code ORDER BY rejected DESC, buyer"),
-    declared_sql("inspection-pass-by-style | Inspection outcomes by style and kind | SELECT "
-    "st.code AS style, i.kind, COUNT(i.id) AS inspections, ", rt.ACCEPTED_SUM,
-    "SUM(i.lot_size) AS lot_pieces FROM inspections i "
-    "JOIN purchase_orders po ON po.id = i.po_id JOIN styles st ON st.id = po.style_id "
-    "GROUP BY st.code, i.kind ORDER BY inspections DESC, style"),
+    declared_sql(
+        "inspection-pass-by-buyer | Final inspection pass rate by buyer | SELECT "
+        "b.code AS buyer, COUNT(i.id) AS inspections, ",
+        rt.ACCEPTED_SUM,
+        "SUM(CASE WHEN i.result = 'reject' THEN 1 ELSE 0 END) AS rejected, "
+        "SUM(i.defects_found) AS defects FROM inspections i "
+        "JOIN purchase_orders po ON po.id = i.po_id JOIN buyers b ON b.id = po.buyer_id "
+        "WHERE i.kind = 'final' GROUP BY b.code ORDER BY rejected DESC, buyer",
+    ),
+    declared_sql(
+        "inspection-pass-by-style | Inspection outcomes by style and kind | SELECT "
+        "st.code AS style, i.kind, COUNT(i.id) AS inspections, ",
+        rt.ACCEPTED_SUM,
+        "SUM(i.lot_size) AS lot_pieces FROM inspections i "
+        "JOIN purchase_orders po ON po.id = i.po_id JOIN styles st ON st.id = po.style_id "
+        "GROUP BY st.code, i.kind ORDER BY inspections DESC, style",
+    ),
     "inspector-workload-outcomes | Inspections and defects found by inspector | SELECT "
     "inspector, COUNT(*) AS inspections, SUM(sample_size) AS sampled, "
     "SUM(defects_found) AS defects_found, "
@@ -32,7 +38,8 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY inspector ORDER BY inspections DESC, inspector",
     "defect-severity-by-style | Defect severity counts by style | SELECT "
     "st.code AS style, dr.severity, SUM(dr.count) AS defects "
-    + rt.DEFECT_INSPECTION_FROM + "JOIN purchase_orders po ON po.id = i.po_id "
+    + rt.DEFECT_INSPECTION_FROM
+    + "JOIN purchase_orders po ON po.id = i.po_id "
     "JOIN styles st ON st.id = po.style_id "
     "GROUP BY st.code, dr.severity ORDER BY defects DESC, style",
     "defect-code-frequency | Most frequent defect codes overall | SELECT "
@@ -100,9 +107,11 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code ORDER BY defect_rate_bp DESC, po",
     declared_sql(
         "wash-shrinkage-target-gap | Wash shrinkage against recipe target by batch status | SELECT "
-    "wb.status, COUNT(wb.id) AS batches, dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp, "
-    "dec_avg(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
-    "GROUP BY wb.status ORDER BY wb.status"),
+        "wb.status, COUNT(wb.id) AS batches, dec_avg(wb.shrinkage_bp) AS avg_shrinkage_bp, "
+        "dec_avg(wr.target_shrinkage_bp) AS avg_target_bp FROM wash_batches wb ",
+        rt.WASH_RECIPE_JOIN,
+        "GROUP BY wb.status ORDER BY wb.status",
+    ),
     "barcode-status-mix | Barcode assignments by status and style category | SELECT "
     "st.category, ba.status, COUNT(ba.id) AS barcodes FROM barcode_assignments ba "
     "JOIN styles st ON st.id = ba.style_id "
@@ -112,8 +121,9 @@ QUALITY_DEEP_REPORTS: tuple[Report, ...] = reports(
     "MAX(start_serial + label_count - 1) AS last_serial, SUM(label_count) AS labels "
     "FROM label_batches GROUP BY kind ORDER BY labels DESC, kind",
     "trim-stock-status-value | Trim stock value by status | SELECT "
-    "status, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
-    "GROUP BY status ORDER BY value_cents DESC, status",
+    "status, COUNT(*) AS items, SUM(quantity) AS quantity, "
+    + rt.TRIM_VALUE_SUM
+    + "GROUP BY status ORDER BY value_cents DESC, status",
     "remnant-ageing-by-colour | Available remnants by colour with total metres | SELECT "
     "colour, COUNT(*) AS remnants, dec_sum(metres) AS metres, "
     "MIN(date(created_at)) AS oldest_created FROM remnants "

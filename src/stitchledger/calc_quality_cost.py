@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_QUALITY_COST_ROWS_1 = model_rows("quality",
+_QUALITY_COST_ROWS_1 = model_rows(
+    "quality",
     "audit-score|points_earned points_possible critical_findings:i=0|"
     "earned:decimal:points_earned,possible:decimal:points_possible,"
     "critical:integer:critical_findings|score=pct(earned, possible)|-|score_pct=score;"
@@ -52,7 +53,7 @@ _QUALITY_COST_ROWS_1 = model_rows("quality",
     "escape-rate|packed_pieces:i escaped_defects:i|packed:positive_int+dec:packed_pieces,"
     "escaped:integer+dec:escaped_defects|-|-|escape_ppm=int((escaped * 1000000 / "
     "packed).to_integral_value());escape_pct=pct(escaped, packed)|Defects escaping endline "
-    "inspection into packed cartons.."
+    "inspection into packed cartons..",
 )
 
 QUALITY_COST_CALCS = calcs_from(__name__) + _QUALITY_COST_ROWS_1

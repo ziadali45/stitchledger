@@ -47,7 +47,9 @@ def penalty_exposure_ladder(values: Values) -> CalcResult:
         verdict = "penalty_exposure_material"
     else:
         verdict = "penalty_exposure_light"
-    return verdict, { "orders": orders, "total_order_value_cents": total_value,
+    return verdict, {
+        "orders": orders,
+        "total_order_value_cents": total_value,
         "total_penalty_cents": total_penalty,
         "penalty_share_pct": penalty_share,
         "capped_orders": capped,
@@ -74,8 +76,9 @@ def buyer_terms_spread(values: Values) -> CalcResult:
     total_value = sum(buyer_values)
     weighted = Decimal(sum(day * value for day, value in zip(terms, buyer_values, strict=True)))
     weighted_terms = weighted / total_value
-    long_value = sum(value for day, value in zip(terms, buyer_values, strict=True)
-                     if day > long_days)
+    long_value = sum(
+        value for day, value in zip(terms, buyer_values, strict=True) if day > long_days
+    )
     long_share = pct(Decimal(long_value), Decimal(total_value))
     if long_share >= 20:
         verdict = "buyer_terms_long_heavy"
@@ -83,7 +86,8 @@ def buyer_terms_spread(values: Values) -> CalcResult:
         verdict = "buyer_terms_extended"
     else:
         verdict = "buyer_terms_standard"
-    return verdict, { "buyers": buyers,
+    return verdict, {
+        "buyers": buyers,
         "total_value_cents": total_value,
         "weighted_terms_days": v.quantize(weighted_terms),
         "shortest_terms_days": min(terms),
@@ -105,8 +109,9 @@ def repeat_order_share(values: Values) -> CalcResult:
     counts = values.int_list("buyer_order_counts")
     repeat_min = values.positive_int("repeat_min_orders")
     if any(count <= 0 for count in counts):
-        raise out_of_range("buyer_order_counts entries must be positive",
-                            field="buyer_order_counts")
+        raise out_of_range(
+            "buyer_order_counts entries must be positive", field="buyer_order_counts"
+        )
     total_orders = sum(counts)
     repeat_counts = [count for count in counts if count >= repeat_min]
     repeat_share = pct(Decimal(sum(repeat_counts)), Decimal(total_orders))
@@ -116,7 +121,8 @@ def repeat_order_share(values: Values) -> CalcResult:
         verdict = "repeat_order_mixed"
     else:
         verdict = "repeat_order_thin"
-    return verdict, { "buyers": len(counts),
+    return verdict, {
+        "buyers": len(counts),
         "total_orders": total_orders,
         "repeat_buyers": len(repeat_counts),
         "repeat_orders": sum(repeat_counts),
@@ -148,7 +154,8 @@ def order_lead_time_spread(values: Values) -> CalcResult:
         verdict = "lead_time_tight"
     else:
         verdict = "lead_time_within"
-    return verdict, { "orders": len(lead),
+    return verdict, {
+        "orders": len(lead),
         "mean_lead_days": v.quantize(mean_lead),
         "median_lead_days": v.quantize(order_median(lead)),
         "longest_lead_days": max(lead),
@@ -171,8 +178,9 @@ def cancellation_loss_profile(values: Values) -> CalcResult:
     unit_price = values.positive_int("unit_price_cents")
     sunk_bp = values.integer("sunk_bp")
     if any(quantity <= 0 for quantity in cancelled):
-        raise out_of_range("cancelled_quantities entries must be positive",
-                            field="cancelled_quantities")
+        raise out_of_range(
+            "cancelled_quantities entries must be positive", field="cancelled_quantities"
+        )
     total_quantity = sum(cancelled)
     lost_revenue = total_quantity * unit_price
     largest_share = pct(Decimal(max(cancelled)), Decimal(total_quantity))
@@ -182,7 +190,8 @@ def cancellation_loss_profile(values: Values) -> CalcResult:
         verdict = "cancellation_spread"
     else:
         verdict = "cancellation_contained"
-    return verdict, { "cancelled_orders": len(cancelled),
+    return verdict, {
+        "cancelled_orders": len(cancelled),
         "cancelled_quantity": total_quantity,
         "lost_revenue_cents": lost_revenue,
         "sunk_cost_cents": ceil(Decimal(lost_revenue * sunk_bp) / 10_000),
@@ -221,7 +230,9 @@ def deposit_cover_ladder(values: Values) -> CalcResult:
         verdict = "deposit_cover_strong"
     else:
         verdict = "deposit_cover_met"
-    return verdict, { "orders": orders, "total_order_value_cents": total_value,
+    return verdict, {
+        "orders": orders,
+        "total_order_value_cents": total_value,
         "total_deposits_cents": total_deposits,
         "deposit_cover_pct": cover_share,
         "undercovered_orders": undercovered,

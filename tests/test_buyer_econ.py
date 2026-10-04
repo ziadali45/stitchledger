@@ -77,10 +77,10 @@ def test_risk_board_findings_points_capped(factory: Cli) -> None:
     for risk_board_code, severity in (
         ("FND-1", "critical"),
         ("FND-2", "critical"),
-        ("FND-3", "major"), ):
-        factory.audit_finding( risk_board_code, severity=severity,
-            description="open finding",
-            due_date="2026-05-01",
+        ("FND-3", "major"),
+    ):
+        factory.audit_finding(
+            risk_board_code, severity=severity, description="open finding", due_date="2026-05-01"
         )
     risk_board_row = risk_row(factory, "2026-03-30")
     # 10 + 10 + 4 = 24, capped at the 20-point component ceiling.
@@ -107,14 +107,20 @@ def test_payment_profile_ageing_buckets(factory: Cli, invoice_made: Cli) -> None
     # their own orders under the cumulative invoice cap.
     factory.purchase_order("PO-2", quantity=500)
     factory.invoice(
-        "INV-2", po_id="PO-2", amount_cents="1000.00",
-        issued_date="2026-02-01", due_date="2026-03-01",
+        "INV-2",
+        po_id="PO-2",
+        amount_cents="1000.00",
+        issued_date="2026-02-01",
+        due_date="2026-03-01",
     )
     factory.ok("invoice pay", key="INV-2", amount="400.00")
     factory.purchase_order("PO-3", quantity=500)
     factory.invoice(
-        "INV-3", po_id="PO-3", amount_cents="500.00",
-        issued_date="2025-11-01", due_date="2025-12-01",
+        "INV-3",
+        po_id="PO-3",
+        amount_cents="500.00",
+        issued_date="2025-11-01",
+        due_date="2025-12-01",
     )
     payment_profile_payload = factory.negative(
         "buyer payment-profile", key="B-01", as_of="2026-04-10"
@@ -162,7 +168,8 @@ def test_payment_profile_current_only(factory: Cli, invoice_made: Cli) -> None:
 
 
 def headroom(factory: Cli, limit: int, proposed: int = 0) -> dict:
-    return factory.ok( "buyer credit-headroom",
+    return factory.ok(
+        "buyer credit-headroom",
         key="B-01",
         as_of="2026-03-30",
         credit_limit_cents=limit,
@@ -183,7 +190,8 @@ def test_credit_headroom_comfortable(factory: Cli) -> None:
 
 
 def test_credit_headroom_proposed_exceeds(factory: Cli) -> None:
-    credit_headroom_payload = factory.negative( "buyer credit-headroom",
+    credit_headroom_payload = factory.negative(
+        "buyer credit-headroom",
         key="B-01",
         as_of="2026-03-30",
         credit_limit_cents=1000000,

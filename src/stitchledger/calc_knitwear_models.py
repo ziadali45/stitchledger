@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-KNITWEAR_MODELS_CALCS = model_rows("production",
+KNITWEAR_MODELS_CALCS = model_rows(
+    "production",
     "knit-gauge-needles|gauge_per_inch bed_width_inch|gauge:positive,width:positive|"
     "needles=gauge * width|knit_fine_gauge knit_coarse_gauge gauge >= 12|"
     "needle_count~1=needles;pitch_mm~0.001=Decimal('25.4') / gauge|Working needles "
@@ -83,7 +84,8 @@ KNITWEAR_MODELS_CALCS = model_rows("production",
     "per thousand courses on the bed..",
 )
 
-LINGERIE_MODELS_CALCS = model_rows("production",
+LINGERIE_MODELS_CALCS = model_rows(
+    "production",
     "lingerie-underwire-length|cup_arc_cm wire_allowance_cm|arc:positive,"
     "allowance:positive|wire=arc + allowance * 2|wire_long wire_standard wire > 28|"
     "wire_length_cm~0.1=wire;arc_share_pct=pct(arc, wire)|Underwire length from cup "

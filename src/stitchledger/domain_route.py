@@ -34,7 +34,8 @@ def _process_totals(session: Session, po_id: int) -> dict[str, dict[str, int]]:
     _process_totals_rows = session.fetchall(
         "SELECT process, status, COALESCE(SUM(quantity), 0) AS quantity,"
         " COALESCE(SUM(defects), 0) AS defects FROM finishing_entries"
-        " WHERE po_id = ? GROUP BY process, status", (po_id,),
+        " WHERE po_id = ? GROUP BY process, status",
+        (po_id,),
     )
     totals: dict[str, dict[str, int]] = {}
     for row in _process_totals_rows:
@@ -141,7 +142,8 @@ def finishing_rework(session: Session, po_id: int) -> BoardResult:
     )
     return (
         "high_rework" if finishing_rework_rate > 5 else "normal" if total_work else "no_finishing"
-    ), { "purchase_order": finishing_rework_order["code"],
+    ), {
+        "purchase_order": finishing_rework_order["code"],
         "work_pieces": total_work,
         "rework_pieces": total_rework,
         "rework_rate_pct": v.percent_text(total_rework, total_work),

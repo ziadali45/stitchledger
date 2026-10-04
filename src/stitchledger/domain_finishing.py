@@ -30,7 +30,8 @@ def finishing_progress(session: Session, po_id: int) -> BoardResult:
     finishing_progress_order = fetch_record(session, "purchase-order", po_id)
     finishing_progress_rows = session.fetchall(
         "SELECT process, status, SUM(quantity) AS qty, SUM(defects) AS defects"
-        " FROM finishing_entries WHERE po_id = ? GROUP BY process, status", (po_id,),
+        " FROM finishing_entries WHERE po_id = ? GROUP BY process, status",
+        (po_id,),
     )
     ordered = row_int(finishing_progress_order, "quantity")
     by_process: dict[str, dict[str, int]] = {}
@@ -71,7 +72,8 @@ def finishing_progress(session: Session, po_id: int) -> BoardResult:
 
 
 def carton_ratio_plan(
-    session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object) -> BoardResult:
+    session: Session, po_id: int, *, ratio_spec: str, pieces_per_carton: object
+) -> BoardResult:
     """Cartons needed per size from the matrix and a size ratio check.
 
     The ratio spec is validated against the actual matrix proportions:
@@ -81,8 +83,10 @@ def carton_ratio_plan(
     carton_ratio_order = fetch_record(session, "purchase-order", po_id)
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     ratios = dict(parse_ratio_spec(ratio_spec))
-    matrix = session.fetchall( "SELECT size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
-        " GROUP BY size ORDER BY size", (po_id,),
+    matrix = session.fetchall(
+        "SELECT size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
+        " GROUP BY size ORDER BY size",
+        (po_id,),
     )
     if not matrix:
         refuse("no_matrix", f"purchase order {carton_ratio_order['code']} has no size matrix")
@@ -159,9 +163,7 @@ def _fetch_cartons(session: Session, codes: list[str]) -> list[Row]:
     """
     marks = _marks(len(codes))
     rows = session.fetchall(
-        declared_sql(
-            "SELECT * FROM cartons WHERE code IN (", marks, ") OR id IN (", marks, ")"
-        ),
+        declared_sql("SELECT * FROM cartons WHERE code IN (", marks, ") OR id IN (", marks, ")"),
         (*codes, *(int(code) if code.isdigit() else 0 for code in codes)),
     )
     by_code = {row_text(row, "code"): row for row in rows}
@@ -170,8 +172,9 @@ def _fetch_cartons(session: Session, codes: list[str]) -> list[Row]:
     for code in codes:
         carton = by_id.get(int(code)) if code.isdigit() else by_code.get(code)
         if carton is None:
-            refuse("missing_reference", f"carton {code!r} does not exist in cartons",
-                field="carton")
+            refuse(
+                "missing_reference", f"carton {code!r} does not exist in cartons", field="carton"
+            )
         cartons.append(carton)
     return cartons
 
@@ -207,17 +210,24 @@ def _parse_size_mix(carton: Row) -> dict[str, int]:
     quantity = row_int(carton, "quantity")
 
     def bad() -> None:
-        refuse("bad_size_mix",
+        refuse(
+            "bad_size_mix",
             f"carton {code} size_mix {text!r} must state counts per size,"
             " one size, or sizes with a ratio",
-            carton=code, size_mix=text)
+            carton=code,
+            size_mix=text,
+        )
 
     parts = text.split()
     if len(parts) == 2 and all(":" in part for part in parts):
         sizes = parts[0].split(":")
         ratios = parts[1].split(":")
-        if (len(sizes) != len(ratios) or len(set(sizes)) != len(sizes)
-                or not all(sizes) or not all(ratio.isdigit() and int(ratio) for ratio in ratios)):
+        if (
+            len(sizes) != len(ratios)
+            or len(set(sizes)) != len(sizes)
+            or not all(sizes)
+            or not all(ratio.isdigit() and int(ratio) for ratio in ratios)
+        ):
             bad()
         return dict(zip(sizes, allocate_ratio(quantity, [int(r) for r in ratios]), strict=True))
     counts: dict[str, int] = {}
@@ -234,10 +244,14 @@ def _parse_size_mix(carton: Row) -> dict[str, int]:
         bad()
     stated_total = sum(counts.values())
     if stated_total != quantity:
-        refuse("carton_size_mix_sum",
-            f"carton {code} size_mix counts sum to {stated_total},"
-            f" not its quantity {quantity}",
-            carton=code, size_mix=text, expected=quantity, actual=stated_total)
+        refuse(
+            "carton_size_mix_sum",
+            f"carton {code} size_mix counts sum to {stated_total}, not its quantity {quantity}",
+            carton=code,
+            size_mix=text,
+            expected=quantity,
+            actual=stated_total,
+        )
     return counts
 
 
@@ -253,25 +267,37 @@ def _check_carton_integrity(carton: Row, matrix: dict[str, set[str]]) -> None:
     code = row_text(carton, "code")
     colour = row_text(carton, "colour")
     if colour not in matrix:
-        refuse("carton_colour_not_in_matrix",
+        refuse(
+            "carton_colour_not_in_matrix",
             f"carton {code} colour {colour!r} is not in the order matrix",
-            carton=code, colour=colour)
+            carton=code,
+            colour=colour,
+        )
     for size in _parse_size_mix(carton):
         if size not in matrix[colour]:
-            refuse("carton_size_not_in_matrix",
+            refuse(
+                "carton_size_not_in_matrix",
                 f"carton {code} size {size!r} is not ordered in colour {colour!r}",
-                carton=code, colour=colour, size=size)
+                carton=code,
+                colour=colour,
+                size=size,
+            )
     if carton["status"] == "labelled":
         stated = carton.get("gross_weight_kg")
         try:
             weight = Decimal(str(stated)) if stated not in (None, "") else Decimal(0)
         except InvalidOperation:
-            fail("bad_row_value", f"carton {code} gross_weight_kg is not a decimal",
-                column="gross_weight_kg")
+            fail(
+                "bad_row_value",
+                f"carton {code} gross_weight_kg is not a decimal",
+                column="gross_weight_kg",
+            )
         if weight <= 0:
-            refuse("carton_weight_required",
+            refuse(
+                "carton_weight_required",
                 f"carton {code} is labelled but has no gross weight",
-                carton=code)
+                carton=code,
+            )
 
 
 def _unlink_cartons(
@@ -293,14 +319,19 @@ def _unlink_cartons(
     }
     for carton in cartons:
         if row_int(carton, "id") not in linked_ids:
-            refuse("carton_not_linked",
+            refuse(
+                "carton_not_linked",
                 f"carton {carton['code']} is not on shipment {shipment['code']}",
-                carton=carton["code"], shipment=shipment["code"])
+                carton=carton["code"],
+                shipment=shipment["code"],
+            )
         if carton["status"] != "shipped":
-            refuse("carton_not_shipped",
+            refuse(
+                "carton_not_shipped",
                 f"carton {carton['code']} is {carton['status']}, not shipped;"
                 " its link cannot be removed here",
-                carton=carton["code"])
+                carton=carton["code"],
+            )
     ids = [row_int(carton, "id") for carton in cartons]
     session.execute(
         declared_sql(
@@ -311,12 +342,23 @@ def _unlink_cartons(
         (shipment_id, *ids),
     )
     for carton in cartons:
-        session.transition("cartons", row_int(carton, "id"), "packed",
-            action="carton.unlink", expect_status="shipped", actor=actor,
-            detail=f"shipment {shipment['code']}: {reason}")
+        session.transition(
+            "cartons",
+            row_int(carton, "id"),
+            "packed",
+            action="carton.unlink",
+            expect_status="shipped",
+            actor=actor,
+            detail=f"shipment {shipment['code']}: {reason}",
+        )
     codes = [row_text(carton, "code") for carton in cartons]
-    session.audit(actor, "shipment-carton.unlink", "shipment_cartons", shipment_id,
-        f"shipment {shipment['code']} cartons {','.join(codes)}: {reason}")
+    session.audit(
+        actor,
+        "shipment-carton.unlink",
+        "shipment_cartons",
+        shipment_id,
+        f"shipment {shipment['code']} cartons {','.join(codes)}: {reason}",
+    )
     result = wrap_board_result(shipment_cartons(session, shipment_id))
     result["unlinked"] = codes
     result["reason"] = reason
@@ -324,8 +366,14 @@ def _unlink_cartons(
 
 
 def link_shipment_cartons(
-    session: Session, shipment_key: object, *, carton_codes: str, actor: str,
-    unlink: bool = False, reason: str = "") -> Payload:
+    session: Session,
+    shipment_key: object,
+    *,
+    carton_codes: str,
+    actor: str,
+    unlink: bool = False,
+    reason: str = "",
+) -> Payload:
     """Link packed cartons to a shipment, or unlink them with a reason.
 
     Every carton must belong to the shipment's purchase order, be packed
@@ -345,15 +393,19 @@ def link_shipment_cartons(
     if unlink:
         reason = v.require_text(reason, "reason")
     elif reason.strip():
-        fail("reason_without_unlink", "reason states why cartons unlink; pass unlink with it",
-            field="reason")
+        fail(
+            "reason_without_unlink",
+            "reason states why cartons unlink; pass unlink with it",
+            field="reason",
+        )
     with session.transaction():
         shipment = fetch_record(session, "shipment", shipment_key)
         if shipment["status"] != "booked":
             action = "unlink" if unlink else "link"
             raise bad_transition(
                 f"shipment is {shipment['status']}; cartons {action} only while booked",
-                **{"from": shipment["status"], "to": action})
+                **{"from": shipment["status"], "to": action},
+            )
         cartons = _fetch_cartons(session, codes)
         if unlink:
             return _unlink_cartons(session, shipment, cartons, actor=actor, reason=reason)
@@ -361,23 +413,33 @@ def link_shipment_cartons(
         for carton in cartons:
             code = row_text(carton, "code")
             if row_int(carton, "po_id") != row_int(shipment, "po_id"):
-                refuse("carton_wrong_po",
+                refuse(
+                    "carton_wrong_po",
                     f"carton {code} belongs to a different purchase order",
-                    carton=code)
+                    carton=code,
+                )
             if carton["status"] not in {"packed", "labelled"}:
-                refuse("carton_not_packed",
+                refuse(
+                    "carton_not_packed",
                     f"carton {code} is {carton['status']}; only packed or labelled cartons ship",
-                    carton=code)
+                    carton=code,
+                )
             existing = next(
-                (link for link in links
-                 if row_int(link, "carton_id") == row_int(carton, "id")
-                 and link["shipment_status"] != "cancelled"),
+                (
+                    link
+                    for link in links
+                    if row_int(link, "carton_id") == row_int(carton, "id")
+                    and link["shipment_status"] != "cancelled"
+                ),
                 None,
             )
             if existing is not None:
-                refuse("carton_already_linked",
+                refuse(
+                    "carton_already_linked",
                     f"carton {code} is already on shipment {existing['shipment']}",
-                    carton=code, shipment=existing["shipment"])
+                    carton=code,
+                    shipment=existing["shipment"],
+                )
         matrix: dict[str, set[str]] = {}
         for line in session.fetchall(
             "SELECT colour, size FROM po_lines WHERE po_id = ?", (row_int(shipment, "po_id"),)
@@ -388,9 +450,11 @@ def link_shipment_cartons(
         current = wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))
         adding = sum(row_int(carton, "quantity") for carton in cartons)
         if int(str(current["linked_pieces"])) + adding > row_int(shipment, "quantity"):
-            refuse("cartons_exceed_shipment",
+            refuse(
+                "cartons_exceed_shipment",
                 f"linking {adding} pieces exceeds shipment quantity "
-                f"{shipment['quantity']} with {current['linked_pieces']} already linked")
+                f"{shipment['quantity']} with {current['linked_pieces']} already linked",
+            )
         # Cumulative packed counts every carton on the order, held
         # included: held pieces are still packed against it, and
         # excluding them would let overpacking hide behind a hold.
@@ -403,17 +467,26 @@ def link_shipment_cartons(
             (row_int(shipment, "po_id"),),
         )
         if packed > row_int(order, "quantity"):
-            refuse("packed_exceeds_po",
+            refuse(
+                "packed_exceeds_po",
                 f"packed {packed} pieces exceed purchase order {order['code']}"
                 f" quantity {order['quantity']}",
-                po=order["code"], packed=packed, ordered=row_int(order, "quantity"))
+                po=order["code"],
+                packed=packed,
+                ordered=row_int(order, "quantity"),
+            )
         for carton in cartons:
-            create_record(session,
+            create_record(
+                session,
                 entity("shipment-carton"),
                 {"shipment_id": row_int(shipment, "id"), "carton_id": row_int(carton, "id")},
                 internal=True,
             )
-            session.transition("cartons", row_int(carton, "id"), "shipped",
-                action="carton.ship", expect_status=str(carton["status"]),
+            session.transition(
+                "cartons",
+                row_int(carton, "id"),
+                "shipped",
+                action="carton.ship",
+                expect_status=str(carton["status"]),
             )
         return wrap_board_result(shipment_cartons(session, row_int(shipment, "id")))

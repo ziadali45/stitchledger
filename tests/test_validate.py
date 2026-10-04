@@ -10,7 +10,8 @@ from tests.conftest import refused_call
 from stitchledger import validate as v
 
 
-@pytest.mark.parametrize( ("raw", "cents"),
+@pytest.mark.parametrize(
+    ("raw", "cents"),
     [("0", 0), ("0.01", 1), ("12.34", 1234), ("1000", 100000), ("-2.50", -250), (" 7.5 ", 750)],
 )
 def test_money_parses_exactly(raw: str, cents: int) -> None:

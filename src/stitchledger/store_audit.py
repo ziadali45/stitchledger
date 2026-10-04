@@ -204,8 +204,13 @@ def verify_audit_rows(rows: Iterable[dict[str, object]]) -> dict[str, object]:
             return broken(row_id, "malformed_row")
         # Narrowed by the malformed-row check above.
         prev_hash, entry_hash, actor, action, entity, detail, created_at = (
-            str(prev_hash), str(entry_hash), str(actor), str(action),
-            str(entity), str(detail), str(created_at),
+            str(prev_hash),
+            str(entry_hash),
+            str(actor),
+            str(action),
+            str(entity),
+            str(detail),
+            str(created_at),
         )
         if not prev_hash or not entry_hash:
             return broken(row_id, "missing_hash")

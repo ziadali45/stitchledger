@@ -29,8 +29,11 @@ from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_decimal
 
 __all__ = [
-    "EXACT_ROLL_LIMIT", "choose_rolls", "relaxation_board",
-    "reservation_continuity_board", "roll_end_plan",
+    "EXACT_ROLL_LIMIT",
+    "choose_rolls",
+    "relaxation_board",
+    "reservation_continuity_board",
+    "roll_end_plan",
 ]
 
 
@@ -68,7 +71,8 @@ def roll_end_plan(
         " GROUP BY fr.id ORDER BY fr.code",
         (fabric_code, colour, shade_lot),
     )
-    candidates = [ (str(row["code"]), row_decimal(row, "free_m"))
+    candidates = [
+        (str(row["code"]), row_decimal(row, "free_m"))
         for row in roll_end_rows
         if row_decimal(row, "free_m") > 0
     ]
@@ -122,11 +126,15 @@ def reservation_continuity_board(
     lost_supplier = v.optional_text(lose_supplier, "lose_supplier")
     delay = v.int_range(delay_days, "delay_days", 0, 365)
     reservation_continuity_rows = session.fetchall(
-        declared_sql("SELECT po.code AS po, fr.shade_lot,"
-        " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
-        " FROM reservations r", rt.RESERVATION_ORDER_JOIN,
-        " JOIN fabric_rolls fr ON fr.id = r.roll_id", rt.HELD_RESERVATION_WHERE,
-        " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC"),
+        declared_sql(
+            "SELECT po.code AS po, fr.shade_lot,"
+            " dec_sum(r.metres) AS metres, COUNT(DISTINCT fr.id) AS rolls"
+            " FROM reservations r",
+            rt.RESERVATION_ORDER_JOIN,
+            " JOIN fabric_rolls fr ON fr.id = r.roll_id",
+            rt.HELD_RESERVATION_WHERE,
+            " GROUP BY po.id, fr.shade_lot ORDER BY po.code, metres DESC",
+        ),
         (),
     )
     reservation_continuity_orders: dict[str, _OrderLots] = {}

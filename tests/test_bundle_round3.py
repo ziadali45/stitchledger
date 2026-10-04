@@ -12,19 +12,30 @@ from stitchledger.store import Session, now_iso
 
 # Tables the round-3 migration added, in bundle dependency order.
 NEW_TABLES = [
-    "shipment_bookings", "freight_quotes", "penalty_accruals", "samples",
-    "label_batches", "barcode_assignments", "wash_recipes", "wash_batches",
-    "incentive_schemes", "incentive_payouts", "order_amendments", "machines",
-    "maintenance_jobs", "utility_meters", "meter_readings", "subcontract_orders",
+    "shipment_bookings",
+    "freight_quotes",
+    "penalty_accruals",
+    "samples",
+    "label_batches",
+    "barcode_assignments",
+    "wash_recipes",
+    "wash_batches",
+    "incentive_schemes",
+    "incentive_payouts",
+    "order_amendments",
+    "machines",
+    "maintenance_jobs",
+    "utility_meters",
+    "meter_readings",
+    "subcontract_orders",
     "operator_certifications",
 ]
 
 
 def seed_round3(factory: Cli) -> None:
     factory.shipment_booking()
-    factory.freight_quote( "Q-1", rate_cents_per_cbm="50.00",
-        transit_days=26,
-        valid_until="2026-06-01",
+    factory.freight_quote(
+        "Q-1", rate_cents_per_cbm="50.00", transit_days=26, valid_until="2026-06-01"
     )
     factory.ok("penalty accrue", as_of="2026-04-15")
     factory.sample("SMP-1")
@@ -41,10 +52,8 @@ def seed_round3(factory: Cli) -> None:
     factory.maintenance_job(scheduled_date="2026-03-15")
     factory.utility_meter()
     factory.meter_reading(value="10000")
-    factory.subcontract_order( "SUB-1", vendor="PrintCo",
-        process="printing",
-        quantity=100,
-        rate_cents_per_piece="0.80",
+    factory.subcontract_order(
+        "SUB-1", vendor="PrintCo", process="printing", quantity=100, rate_cents_per_piece="0.80"
     )
     factory.operator_certification("CERT-1")
 
@@ -57,7 +66,8 @@ def test_bundle_round_trip_round3_tables(factory: Cli, tmp_path: Path) -> None:
         assert bundle_round_result["tables"][table] >= 1, table
     fresh = Cli(tmp_path / "fresh.db")
     fresh.ok("init", actor_name="root-admin", name="Root", factory_name="Fresh Factory")
-    bundle_round_payload = fresh.negative( "bundle import", path=str(path), actor="root-admin"
+    bundle_round_payload = fresh.negative(
+        "bundle import", path=str(path), actor="root-admin"
     )  # privileged seeded actor refused, rest applied
     assert bundle_round_payload["refused"] == 1
     booking = fresh.ok("shipment-booking show", key="BK-1", actor="root-admin")
@@ -79,7 +89,8 @@ def test_migration_upgrade_from_v2_preserves_data(tmp_path: Path) -> None:
         for statement in statements:
             conn.execute(statement)
         conn.execute("INSERT INTO schema_meta(version) VALUES (?)", (version,))
-    conn.execute( "INSERT INTO buyers(code, name, created_at) VALUES (?, ?, ?)",
+    conn.execute(
+        "INSERT INTO buyers(code, name, created_at) VALUES (?, ?, ?)",
         ("B-OLD", "Legacy Buyer", now_iso()),
     )
     conn.commit()

@@ -105,8 +105,13 @@ def test_finance_quality_binders_default_to_mutation() -> None:
 
 def test_inspection_result_accepts_idempotency_key(factory: Cli) -> None:
     factory.inspection("INS-IDEM")
-    result_args = {"key": "INS-IDEM", "defects_found": 1, "inspector": "Nadia",
-                   "inspected_date": "2026-03-28", "idempotency_key": "insp-1"}
+    result_args = {
+        "key": "INS-IDEM",
+        "defects_found": 1,
+        "inspector": "Nadia",
+        "inspected_date": "2026-03-28",
+        "idempotency_key": "insp-1",
+    }
     first = factory.ok("inspection result", **result_args)
     replay = factory.ok("inspection result", **result_args)
     assert replay["idempotent_replay"] is True

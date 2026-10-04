@@ -194,7 +194,7 @@ class CuttingStockAnalysis:
             future_lays = max_lays(cut.remnant_m, effective) if cut.remnant_m else 0
             future_lays_total += future_lays
             leftover_total_m += cut.remnant_m - effective * future_lays
-            waste_m = (cut.remnant_m if Decimal(0) < cut.remnant_m < effective else Decimal(0))
+            waste_m = cut.remnant_m if Decimal(0) < cut.remnant_m < effective else Decimal(0)
             waste_m += self.end_loss_m * cut.lays
             rows.append(
                 {

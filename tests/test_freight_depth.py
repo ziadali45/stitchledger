@@ -29,9 +29,7 @@ def spec(containers: list[Container], shipments: list[Shipment]) -> str:
     return f"containers={boxes};shipments={loads}"
 
 
-def group_cost(
-    containers: list[Container], group: list[Shipment]
-) -> int | None:
+def group_cost(containers: list[Container], group: list[Shipment]) -> int | None:
     kg = sum((Decimal(row[1]) for row in group), Decimal(0))
     cbm = sum((Decimal(row[2]) for row in group), Decimal(0))
     deadline = min(date.fromisoformat(row[3]) for row in group)
@@ -63,13 +61,9 @@ def oracle(containers: list[Container], shipments: list[Shipment]) -> int | None
     return best
 
 
-def consolidate(
-    factory: Cli, containers: list[Container], shipments: list[Shipment]
-) -> dict:
+def consolidate(factory: Cli, containers: list[Container], shipments: list[Shipment]) -> dict:
     payload = factory.ok(
-        "freight quote-board",
-        as_of=AS_OF.isoformat(),
-        consolidate=spec(containers, shipments),
+        "freight quote-board", as_of=AS_OF.isoformat(), consolidate=spec(containers, shipments)
     )
     return payload["consolidation"]
 
@@ -88,9 +82,7 @@ def assert_plan_matches_oracle(
     for box in plan["containers"]:
         option = by_name[box["container"]]
         group = [by_code[code] for code in box["shipments"]]
-        assert Decimal(box["weight_kg"]) == sum(
-            (Decimal(row[1]) for row in group), Decimal(0)
-        )
+        assert Decimal(box["weight_kg"]) == sum((Decimal(row[1]) for row in group), Decimal(0))
         assert Decimal(box["weight_kg"]) <= Decimal(option[1])
         assert Decimal(box["volume_cbm"]) <= Decimal(option[2])
         assert box["cost_cents"] == group_cost(containers, group)
@@ -98,11 +90,7 @@ def assert_plan_matches_oracle(
             date.fromisoformat(row[3]) for row in group
         )
         assert box["slack_days"] >= 0
-    separate = sum(
-        cost
-        for row in shipments
-        if (cost := group_cost(containers, [row])) is not None
-    )
+    separate = sum(cost for row in shipments if (cost := group_cost(containers, [row])) is not None)
     assert plan["separate_cost_cents"] == separate
     assert plan["saving_cents"] == separate - plan["total_cost_cents"]
     assert plan["saving_cents"] >= 0
@@ -144,9 +132,7 @@ def test_consolidation_deadline_forces_fast_container(factory: Cli) -> None:
     # URGENT cannot ride the slow box (arrives 2026-04-25); S2+S3
     # share one slow box instead of two.
     assert plan["total_cost_cents"] == 120000 + 80000
-    urgent_box = next(
-        box for box in plan["containers"] if "URGENT" in box["shipments"]
-    )
+    urgent_box = next(box for box in plan["containers"] if "URGENT" in box["shipments"])
     assert urgent_box["container"] == "fast"
     assert urgent_box["arrival_date"] == "2026-04-05"
     assert urgent_box["slack_days"] == 3
@@ -167,9 +153,7 @@ def test_consolidation_volume_binds_before_weight(factory: Cli) -> None:
     # BULKY needs the 40hq by volume alone; DENSE+LIGHT fit a 20ft
     # by weight (25000kg) and volume (40cbm over 33 -- no), so the
     # oracle, not intuition, is the assertion above.
-    bulky_box = next(
-        box for box in plan["containers"] if "BULKY" in box["shipments"]
-    )
+    bulky_box = next(box for box in plan["containers"] if "BULKY" in box["shipments"])
     assert bulky_box["container"] == "40hq"
     assert Decimal(bulky_box["volume_utilisation_pct"]) > Decimal(
         bulky_box["weight_utilisation_pct"]
@@ -197,9 +181,7 @@ def test_consolidation_off_by_default_and_writes_nothing(factory: Cli) -> None:
         with sqlite3.connect(factory.db_path) as conn:
             tables = [
                 str(row[0])
-                for row in conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type = 'table'"
-                )
+                for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
             ]
             return {
                 table: conn.execute(
@@ -212,9 +194,7 @@ def test_consolidation_off_by_default_and_writes_nothing(factory: Cli) -> None:
     plain = factory.ok("freight quote-board", as_of=AS_OF.isoformat())
     assert plain["consolidation"] is None
     plan = consolidate(
-        factory,
-        [("20ft", "10000", "30", 50000, 20)],
-        [("S1", "5000", "10", "2026-05-01")],
+        factory, [("20ft", "10000", "30", 50000, 20)], [("S1", "5000", "10", "2026-05-01")]
     )
     assert plan["state"] == "optimal"
     assert plan["saving_cents"] == 0
@@ -231,12 +211,6 @@ def test_consolidation_refuses_malformed_specs(factory: Cli) -> None:
         "boxes=20ft:10000:30:50000:20;shipments=S1:1:1:2026-05-01",
     ]
     for bad in bad_specs:
-        payload = factory.unusable(
-            "freight quote-board", as_of=AS_OF.isoformat(), consolidate=bad
-        )
+        payload = factory.unusable("freight quote-board", as_of=AS_OF.isoformat(), consolidate=bad)
         assert isinstance(payload, dict), bad
-        assert payload["error"] in {
-            "bad_consolidate_spec",
-            "out_of_range",
-            "bad_integer",
-        }, bad
+        assert payload["error"] in {"bad_consolidate_spec", "out_of_range", "bad_integer"}, bad

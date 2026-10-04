@@ -44,8 +44,7 @@ LC_FREIGHT_CASES = calc_rows(
     "surcharge_pct=20.00;verdict=surcharges_heavy",
     "freight-rate-escalation|rate,escalation_bp,months,cap_bp",
     # 2% monthly for 6 months compounds past the 10% cap.
-    "5000;200;6;1000|escalated_rate_cents=550000;increase_pct=10.00;"
-    "verdict=escalation_capped",
+    "5000;200;6;1000|escalated_rate_cents=550000;increase_pct=10.00;verdict=escalation_capped",
     "5000;100;3;0|escalated_rate_cents=515151;increase_pct=3.03;verdict=escalation_open",
 )
 
@@ -65,6 +64,7 @@ LC_FREIGHT_REFUSALS = refusal_rows(
 @calc_refusals(LC_FREIGHT_REFUSALS)
 def test_lc_freight_refusals() -> None:
     """Non-positive amounts and periods refuse typed."""
+
 
 MARGIN_TERMS_CASES = calc_rows(
     "contribution-after-chargebacks|price,cost,chargeback_bp,units",
@@ -113,6 +113,7 @@ MARGIN_TERMS_REFUSALS = refusal_rows(
 @calc_refusals(MARGIN_TERMS_REFUSALS)
 def test_margin_terms_refusals() -> None:
     """A 100% target share and a zero price refuse typed."""
+
 
 FX_COMMERCIAL_CASES = calc_rows(
     "fx-exposure-at-risk|exposure,shock_bp,hedged_bp",

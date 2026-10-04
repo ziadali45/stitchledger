@@ -113,7 +113,8 @@ def wash_recipe_costing(values: Values) -> CalcResult:
     }
 
 
-_MATERIAL_ROWS_1 = model_rows("production",
+_MATERIAL_ROWS_1 = model_rows(
+    "production",
     "embroidery-stitch-costing|stitches_per_garment:i heads:i rpm garments:i "
     "efficiency_bp:bp thread_m_per_1000_stitches thread_price_cents_per_km "
     "machine_rate_cents_per_hour:i|stitches:positive_int,heads:positive_int,"

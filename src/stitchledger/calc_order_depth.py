@@ -23,7 +23,8 @@ def order_median(entries: list[int]) -> Decimal:
     return (Decimal(ordered[middle - 1]) + ordered[middle]) / 2
 
 
-ORDER_DEPTH_CALCS = model_rows("finance",
+ORDER_DEPTH_CALCS = model_rows(
+    "finance",
     "order-ship-window-load|quantities:t ship_weeks:t capacity_per_week:i|"
     "quantities:int_list:quantities,ship_weeks:int_list:ship_weeks,"
     "capacity:integer:capacity_per_week|"

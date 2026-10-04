@@ -94,12 +94,10 @@ def test_margin_bridge_price_and_cost_gap(factory: Cli) -> None:
 def test_non_usd_margin_needs_stated_fx_rate(factory: Cli) -> None:
     factory.buyer("B-EUR", name="Euro Buyer", currency="EUR")
     factory.purchase_order(
-        "PO-EUR", buyer_id="B-EUR", quantity=1000,
-        order_date="2026-01-06", ship_date="2026-04-02",
+        "PO-EUR", buyer_id="B-EUR", quantity=1000, order_date="2026-01-06", ship_date="2026-04-02"
     )
     factory.create(
-        "cost-actual", po_id="PO-EUR", amount_cents="3000.00",
-        recorded_date="2026-03-01",
+        "cost-actual", po_id="PO-EUR", amount_cents="3000.00", recorded_date="2026-03-01"
     )
     mixed = factory.negative("purchase-order margin", key="PO-EUR")
     assert mixed["verdict"] == "mixed_currency"
@@ -114,9 +112,7 @@ def test_non_usd_margin_needs_stated_fx_rate(factory: Cli) -> None:
     assert converted["gross_margin_cents"] == 349000
     assert converted["gross_margin_amount"] == "3490.00"
     assert converted["verdict"] == "healthy"
-    bridge = factory.negative(
-        "purchase-order margin-bridge", key="PO-EUR", target_margin_bp=3000
-    )
+    bridge = factory.negative("purchase-order margin-bridge", key="PO-EUR", target_margin_bp=3000)
     assert bridge["verdict"] == "mixed_currency"
     profitability = factory.negative("buyer profitability", key="B-EUR")
     assert profitability["verdict"] == "mixed_currency"

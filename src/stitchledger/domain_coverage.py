@@ -27,16 +27,19 @@ _SKILLS_SQL = (
 
 skill_coverage_board = board_row(
     "skill_coverage_board",
-    declared_sql(_SKILLS_SQL, " SELECT skills.skill,"
-    " COUNT(DISTINCT c.operator_code) AS operators,"
-    " COUNT(DISTINCT CASE WHEN c.level = 'advanced'"
-    "     THEN c.operator_code END) AS advanced,"
-    " COALESCE(SUM(CASE WHEN c.expiry_date <= date(?, '+90 days')"
-    "     THEN 1 ELSE 0 END), 0) AS expiring_soon"
-    " FROM skills LEFT JOIN operator_certifications c"
-    "   ON c.skill = skills.skill AND c.status = 'active'"
-    "   AND c.expiry_date >= ?"
-    " GROUP BY skills.skill ORDER BY operators, skills.skill"),
+    declared_sql(
+        _SKILLS_SQL,
+        " SELECT skills.skill,"
+        " COUNT(DISTINCT c.operator_code) AS operators,"
+        " COUNT(DISTINCT CASE WHEN c.level = 'advanced'"
+        "     THEN c.operator_code END) AS advanced,"
+        " COALESCE(SUM(CASE WHEN c.expiry_date <= date(?, '+90 days')"
+        "     THEN 1 ELSE 0 END), 0) AS expiring_soon"
+        " FROM skills LEFT JOIN operator_certifications c"
+        "   ON c.skill = skills.skill AND c.status = 'active'"
+        "   AND c.expiry_date >= ?"
+        " GROUP BY skills.skill ORDER BY operators, skills.skill",
+    ),
     "skill; operators; advanced; expiring_soon;"
     " state='single_point' if operators <= 1"
     "   else 'thin' if operators == 2 else 'covered'",
@@ -56,21 +59,23 @@ skill_coverage_board = board_row(
 
 cross_training_plan = board_row(
     "cross_training_plan",
-    declared_sql(_SKILLS_SQL,
-    " SELECT skills.skill,"
-    " COUNT(DISTINCT c.operator_code) AS certified,"
-    " (SELECT group_concat(operator_code, char(31)) FROM ("
-    "   SELECT lo.operator_code FROM line_operators lo"
-    "   WHERE lo.status = 'active' AND lo.skill_grade IN ('A', 'B')"
-    "   AND NOT EXISTS (SELECT 1 FROM operator_certifications oc"
-    "     WHERE oc.operator_code = lo.operator_code"
-    "     AND oc.skill = skills.skill AND oc.status = 'active'"
-    "     AND oc.expiry_date >= ?)"
-    "   ORDER BY lo.skill_grade, lo.operator_code)) AS candidates_text"
-    " FROM skills LEFT JOIN operator_certifications c"
-    "   ON c.skill = skills.skill AND c.status = 'active'"
-    "   AND c.expiry_date >= ?"
-    " GROUP BY skills.skill"),
+    declared_sql(
+        _SKILLS_SQL,
+        " SELECT skills.skill,"
+        " COUNT(DISTINCT c.operator_code) AS certified,"
+        " (SELECT group_concat(operator_code, char(31)) FROM ("
+        "   SELECT lo.operator_code FROM line_operators lo"
+        "   WHERE lo.status = 'active' AND lo.skill_grade IN ('A', 'B')"
+        "   AND NOT EXISTS (SELECT 1 FROM operator_certifications oc"
+        "     WHERE oc.operator_code = lo.operator_code"
+        "     AND oc.skill = skills.skill AND oc.status = 'active'"
+        "     AND oc.expiry_date >= ?)"
+        "   ORDER BY lo.skill_grade, lo.operator_code)) AS candidates_text"
+        " FROM skills LEFT JOIN operator_certifications c"
+        "   ON c.skill = skills.skill AND c.status = 'active'"
+        "   AND c.expiry_date >= ?"
+        " GROUP BY skills.skill",
+    ),
     "skill; certified; target=target;"
     " deficit=max(target - certified, 0);"
     " candidates=take(text_list(candidates_text), deficit);"

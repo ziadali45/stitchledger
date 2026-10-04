@@ -26,7 +26,8 @@ def _window(issued: object, expiry: object) -> tuple[date, date]:
     issued_date = v.parse_date(issued, "issued_date")
     expiry_date = v.parse_date(expiry, "expiry_date")
     if expiry_date <= issued_date:
-        refuse("certification_window",
+        refuse(
+            "certification_window",
             f"expiry {expiry_date.isoformat()} must be after issue {issued_date.isoformat()}",
             issued_date=issued_date.isoformat(),
             expiry_date=expiry_date.isoformat(),
@@ -57,11 +58,13 @@ def renew_certification(
                 "certification_revoked", f"certification {cert['code']} is revoked and cannot renew"
             )
         if issued.isoformat() < str(cert["issued_date"]):
-            refuse("renewal_backdated",
+            refuse(
+                "renewal_backdated",
                 f"renewal issue {issued.isoformat()} predates current issue {cert['issued_date']}",
                 current_issued=cert["issued_date"],
             )
-        session.update("operator_certifications",
+        session.update(
+            "operator_certifications",
             certification_id,
             {
                 "issued_date": issued.isoformat(),
@@ -89,7 +92,8 @@ def certification_board(session: Session, *, as_of: str) -> BoardResult:
     coverage: dict[str, dict[str, object]] = {}
     for row in certification_rows:
         days_left = (date.fromisoformat(str(row["expiry_date"])) - as_of_date).days
-        certification_board_entry = { "code": row["code"],
+        certification_board_entry = {
+            "code": row["code"],
             "operator_code": row["operator_code"],
             "skill": row["skill"],
             "level": row["level"],
@@ -112,7 +116,8 @@ def certification_board(session: Session, *, as_of: str) -> BoardResult:
     total_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS total FROM operator_certifications WHERE status != 'revoked'"
     )
-    return ("action_needed" if expired or expiring else "covered"), dated_payload( as_of,
+    return ("action_needed" if expired or expiring else "covered"), dated_payload(
+        as_of,
         total_certifications=row_int(total_row, "total"),
         current=current,
         expiring_soon=expiring,

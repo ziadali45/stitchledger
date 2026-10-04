@@ -246,5 +246,3 @@ SPORT_CASES = calc_rows(
 @calc_cases(SPORT_CASES, group="quality")
 def test_sportswear_exact_outcomes() -> None:
     """Sportswear case table above carries the exact assertions."""
-
-

@@ -41,10 +41,6 @@ _VITAL_FEW_SHARE_PCT = Decimal(80)
 _MIN_DHU_BUCKETS = 3
 
 
-
-
-
-
 def _bucket_index(day: date, as_of: date, bucket_days: int, buckets: int) -> int:
     """Bucket holding ``day``; buckets end at ``as_of``, newest last.
 
@@ -93,13 +89,17 @@ def defect_pareto_forecast(
     if chosen == "pareto":
         # Forecast inputs without forecast mode would otherwise be
         # silently ignored; refuse so the caller sees the mismatch.
-        fail_if_supplied((("as_of", supplied_value(as_of, "")),
-                          ("bucket_days", supplied_value(bucket_days, 7)),
-                          ("buckets", supplied_value(buckets, 6)),
-                          ("horizon_buckets", supplied_value(horizon_buckets, 3)),
-                          ("dhu_limit", supplied_value(dhu_limit, ""))),
-                         "forecast_requires_mode",
-                         "bucket, horizon, as-of and DHU limit need mode=forecast")
+        fail_if_supplied(
+            (
+                ("as_of", supplied_value(as_of, "")),
+                ("bucket_days", supplied_value(bucket_days, 7)),
+                ("buckets", supplied_value(buckets, 6)),
+                ("horizon_buckets", supplied_value(horizon_buckets, 3)),
+                ("dhu_limit", supplied_value(dhu_limit, "")),
+            ),
+            "forecast_requires_mode",
+            "bucket, horizon, as-of and DHU limit need mode=forecast",
+        )
         return defect_pareto(session, po_id)
 
     width = v.int_range(bucket_days, "bucket_days", 1, 31)

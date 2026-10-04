@@ -39,8 +39,10 @@ from stitchledger.store import Session, row_decimal, row_int
 
 EXACT_WASH_LIMIT = 12
 _INCOMPATIBLE_PROCESSES = frozenset(
-    {frozenset(pair) for pair in (("bleach", "enzyme"), ("bleach", "silicone"),
-                                 ("stone", "silicone"))}
+    {
+        frozenset(pair)
+        for pair in (("bleach", "enzyme"), ("bleach", "silicone"), ("stone", "silicone"))
+    }
 )
 _CHANGEOVER_FACTOR = {
     "none": Decimal(0),
@@ -175,10 +177,7 @@ def _exact_sequence(
                 if key not in dp or candidate[:2] < dp[key][:2]:
                     dp[key] = candidate
     full = (1 << len(jobs)) - 1
-    best = min(
-        (dp[(full, last)] for last in range(len(jobs))),
-        key=lambda state: state[:2],
-    )
+    best = min((dp[(full, last)] for last in range(len(jobs))), key=lambda state: state[:2])
     return list(best[2])
 
 
@@ -272,10 +271,7 @@ def _changeover_lower_bound(matrix: list[list[_Changeover]]) -> Decimal:
     total = Decimal(0)
     while len(in_tree) < len(matrix):
         minutes, following = min(
-            (matrix[i][j][0], j)
-            for i in in_tree
-            for j in range(len(matrix))
-            if j not in in_tree
+            (matrix[i][j][0], j) for i in in_tree for j in range(len(matrix)) if j not in in_tree
         )
         total += minutes
         in_tree.add(following)
@@ -303,8 +299,7 @@ def wash_schedule(
     planned = session.fetchall(
         "SELECT b.code, b.quantity, b.garment_weight_kg, r.code AS recipe_code,"
         " r.process, r.chemical_name, r.liquor_ratio, r.dose_g_per_litre, r.temp_c,"
-        " r.cycle_minutes" + rt.WASH_RECIPE_FROM +
-        " WHERE b.status = 'planned' ORDER BY b.id"
+        " r.cycle_minutes" + rt.WASH_RECIPE_FROM + " WHERE b.status = 'planned' ORDER BY b.id"
     )
     status_counts = {
         str(row["status"]): row_int(row, "batches")
@@ -443,13 +438,15 @@ def wash_schedule(
         "sequence": [jobs[index].code for index in sequence],
         "rows": rows,
         "unschedulable": unschedulable,
-        "changeover_kinds": {kind: kind_counts[kind] for kind in _CHANGEOVER_FACTOR
-                             if kind in kind_counts},
+        "changeover_kinds": {
+            kind: kind_counts[kind] for kind in _CHANGEOVER_FACTOR if kind in kind_counts
+        },
         "total_quantity": sum(job.quantity for job in jobs),
         "total_garment_weight_kg": v.quantize(total_weight, "0.001"),
         "capacity_utilisation_pct": (
             v.quantize(total_weight * 100 / (capacity * len(jobs)), "0.01")
-            if jobs else Decimal("0.00")
+            if jobs
+            else Decimal("0.00")
         ),
         "cycle_minutes_total": cycle_total,
         "changeover_minutes_total": v.quantize(objective[2], "0.01"),
@@ -463,7 +460,8 @@ def wash_schedule(
         "bound_gap_minutes": v.quantize(bound_gap, "0.01"),
         "bound_gap_pct": (
             v.quantize(bound_gap * 100 / lower_bound, "0.01")
-            if lower_bound else (Decimal("0.00") if not bound_gap else None)
+            if lower_bound
+            else (Decimal("0.00") if not bound_gap else None)
         ),
         "liquor_litres_total": v.quantize(liquor_total, "0.1"),
         "flush_litres_total": v.quantize(objective[3], "0.01"),
@@ -472,8 +470,11 @@ def wash_schedule(
             sum((job.chemical_kg for job in jobs), Decimal(0)), "0.001"
         ),
         "chemical_totals": [
-            {"chemical_name": name, "batches": chemical_by_name[name][0],
-             "chemical_kg": chemical_by_name[name][1]}
+            {
+                "chemical_name": name,
+                "batches": chemical_by_name[name][0],
+                "chemical_kg": chemical_by_name[name][1],
+            }
             for name in sorted(chemical_by_name)
         ],
         "heat_kwh_total": v.quantize(sum((job.heat_kwh for job in jobs), Decimal(0)), "0.01"),

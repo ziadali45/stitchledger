@@ -14,11 +14,15 @@ from stitchledger.sql_fragments import declared_sql
 
 aql_pass_rate_board = board_row(
     "aql_pass_rate_board",
-    declared_sql("SELECT kind, COUNT(*) AS decided,", rt.ACCEPTED_CASE, rt.REJECTED_CASE,
-    " SUM(lot_size) AS lot_pieces, SUM(sample_size) AS sampled,"
-    " SUM(defects_found) AS defects"
-    " FROM inspections WHERE result IN ('accept', 'reject')"
-    " GROUP BY kind ORDER BY kind"),
+    declared_sql(
+        "SELECT kind, COUNT(*) AS decided,",
+        rt.ACCEPTED_CASE,
+        rt.REJECTED_CASE,
+        " SUM(lot_size) AS lot_pieces, SUM(sample_size) AS sampled,"
+        " SUM(defects_found) AS defects"
+        " FROM inspections WHERE result IN ('accept', 'reject')"
+        " GROUP BY kind ORDER BY kind",
+    ),
     "kind=kind; decided=decided; accepted=accepted; rejected=rejected;"
     " accept_pct=pct_of(accepted, decided); lot_pieces=lot_pieces;"
     " sampled=sampled; defects=defects;"

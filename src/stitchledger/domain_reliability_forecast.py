@@ -60,14 +60,19 @@ class WeibullFit(NamedTuple):
 
     @property
     def confidence(self) -> str:
-        return band_at_most(self.failures, ((LOW_CONFIDENCE_FAILURES - 1, "low"),
-                                            (MODERATE_CONFIDENCE_FAILURES - 1, "moderate")),
-                            "higher")
+        return band_at_most(
+            self.failures,
+            ((LOW_CONFIDENCE_FAILURES - 1, "low"), (MODERATE_CONFIDENCE_FAILURES - 1, "moderate")),
+            "higher",
+        )
 
     @property
     def pattern(self) -> str:
-        return verdict_of((self.beta < EARLY_FAILURE_BETA, "early_failure"),
-                          (self.beta > WEAR_OUT_BETA, "wear_out"), default="random")
+        return verdict_of(
+            (self.beta < EARLY_FAILURE_BETA, "early_failure"),
+            (self.beta > WEAR_OUT_BETA, "wear_out"),
+            default="random",
+        )
 
     @property
     def mean_life_days(self) -> float:
@@ -242,9 +247,16 @@ def reliability_forecast_board(
     )
     jobs_by_machine = grouped(job_rows, key=lambda row: row_int(row, "machine_id"))
 
-    excluded = dict.fromkeys(("zero_day_intervals", "future_breakdowns",
-                              "before_install_breakdowns", "undated_breakdowns",
-                              "machines_not_yet_installed"), 0)
+    excluded = dict.fromkeys(
+        (
+            "zero_day_intervals",
+            "future_breakdowns",
+            "before_install_breakdowns",
+            "undated_breakdowns",
+            "machines_not_yet_installed",
+        ),
+        0,
+    )
     histories: list[_MachineHistory] = []
     failure_intervals: list[float] = []
     censored_intervals: list[float] = []
@@ -374,33 +386,40 @@ def reliability_forecast_board(
                 -(expected or 0.0),
                 history.code,
                 {
-                    "machine": history.code, "kind": history.kind,
+                    "machine": history.code,
+                    "kind": history.kind,
                     "installed_date": history.installed.isoformat(),
-                    "exposure_days": history.exposure_days, "breakdowns": history.breakdowns,
+                    "exposure_days": history.exposure_days,
+                    "breakdowns": history.breakdowns,
                     "downtime_minutes": history.downtime_minutes,
-                    **decimal_fields(mtbf_days=mtbf, mttr_minutes=own_mttr,
-                                     mttr_used_minutes=mttr_used),
+                    **decimal_fields(
+                        mtbf_days=mtbf, mttr_minutes=own_mttr, mttr_used_minutes=mttr_used
+                    ),
                     "mttr_source": mttr_source,
                     **decimal_fields(observed_availability_pct=observed),
                     "last_breakdown": date_text(history.last_breakdown),
                     "age_since_last_failure_days": history.age_days,
                     **decimal_fields(probability_failure_in_horizon_pct=probability),
                     **decimal_fields("0.0001", expected_failures=expected),
-                    **decimal_fields(expected_downtime_minutes=expected_downtime,
-                                     availability_forecast_pct=availability_forecast),
+                    **decimal_fields(
+                        expected_downtime_minutes=expected_downtime,
+                        availability_forecast_pct=availability_forecast,
+                    ),
                 },
             )
         )
     rows.sort(key=lambda item: (item[0], item[1]))
 
     verdict = verdict_of(
-        (not histories, "no_machines"), (total_breakdowns == 0, "no_failures_observed"),
+        (not histories, "no_machines"),
+        (total_breakdowns == 0, "no_failures_observed"),
         (fit is None, fit_refusal or "insufficient_failure_history"),
         (downtime_exceeds, "downtime_exceeds_horizon"),
         (fit is not None and fit.confidence == "low", "low_confidence_forecast"),
         (fit is not None and fit.pattern == "wear_out", "wear_out_pattern"),
         (fit is not None and fit.pattern == "early_failure", "early_failure_pattern"),
-        default="random_failure_pattern")
+        default="random_failure_pattern",
+    )
 
     fleet_availability = (
         Decimal(100) * (1 - fleet_expected_downtime / (horizon_minutes * len(histories)))
@@ -420,10 +439,15 @@ def reliability_forecast_board(
         ),
         "fit": {
             **decimal_fields("0.0001", shape_beta=fit.beta),
-            **decimal_fields(scale_eta_days=fit.eta_days, mean_life_days=fit.mean_life_days,
-                             b10_life_days=fit.b10_life_days),
-            "failures_used": fit.failures, "censored_used": fit.censored,
-            "confidence": fit.confidence, "pattern": fit.pattern,
+            **decimal_fields(
+                scale_eta_days=fit.eta_days,
+                mean_life_days=fit.mean_life_days,
+                b10_life_days=fit.b10_life_days,
+            ),
+            "failures_used": fit.failures,
+            "censored_used": fit.censored,
+            "confidence": fit.confidence,
+            "pattern": fit.pattern,
         }
         if fit
         else None,
@@ -433,15 +457,17 @@ def reliability_forecast_board(
         "excluded": excluded,
         "fleet": {
             **decimal_fields(
-                mtbf_days=(Decimal(total_exposure) / total_breakdowns
-                           if total_breakdowns else None),
-                mttr_minutes=fleet_mttr),
-            **decimal_fields("0.0001",
-                             expected_failures=fleet_expected_failures if fit else None),
+                mtbf_days=(
+                    Decimal(total_exposure) / total_breakdowns if total_breakdowns else None
+                ),
+                mttr_minutes=fleet_mttr,
+            ),
+            **decimal_fields("0.0001", expected_failures=fleet_expected_failures if fit else None),
             **decimal_fields(
                 expected_downtime_minutes=fleet_expected_downtime if fit else None,
                 availability_forecast_pct=fleet_availability,
-                inherent_availability_pct=inherent_availability),
+                inherent_availability_pct=inherent_availability,
+            ),
         },
         "limits": [
             "failure time is the breakdown completion date at day resolution; "

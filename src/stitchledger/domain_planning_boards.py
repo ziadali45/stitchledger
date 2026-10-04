@@ -28,8 +28,7 @@ tna_slack_board = board_row(
     " earliest_open_planned; max_days_overdue;"
     " state='blocked_present' if blocked_tasks"
     " else 'overdue_present' if overdue_tasks else 'on_plan'",
-    "'tna_at_risk' if total('blocked_tasks') or total('overdue_tasks')"
-    " else 'tna_on_plan'",
+    "'tna_at_risk' if total('blocked_tasks') or total('overdue_tasks') else 'tna_on_plan'",
     "orders=len(entries); overdue_tasks=total('overdue_tasks');"
     " blocked_tasks=total('blocked_tasks')",
     doc="""Open TNA tasks by order with overdue and blocked counts.
@@ -78,8 +77,7 @@ certificate_horizon_board = board_row(
     " COUNT(DISTINCT issuer) AS issuers"
     " FROM certificates WHERE status IN ('valid', 'expiring')"
     " GROUP BY kind ORDER BY already_expired DESC, earliest_expiry, kind",
-    "kind; certificates; already_expired; expiring_in_horizon;"
-    " earliest_expiry; issuers",
+    "kind; certificates; already_expired; expiring_in_horizon; earliest_expiry; issuers",
     "'certificates_expired' if total('already_expired')"
     " else 'certificates_expiring' if total('expiring_in_horizon')"
     " else 'certificates_current'",
@@ -119,8 +117,7 @@ certification_gap_board = board_row(
     " state='cliff_risk' if active_valid and expiring_in_horizon >= active_valid"
     " else 'renewal_due' if expiring_in_horizon else 'covered'",
     "'certification_cliff' if n_state('cliff_risk') else 'certification_covered'",
-    "horizon_days=horizon_days; skills=len(entries);"
-    " cliff_skills=n_state('cliff_risk')",
+    "horizon_days=horizon_days; skills=len(entries); cliff_skills=n_state('cliff_risk')",
     params=("as_of", "as_of", "as_of", "horizon_modifier", "as_of", "as_of"),
     board_params="horizon_days:int=60:1..730",
     derive="horizon_modifier=day_modifier(horizon_days, '+')",

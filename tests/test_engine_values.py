@@ -39,7 +39,8 @@ def test_values_list_refuses_blank_and_fractional_entries() -> None:
 
 
 def test_run_calc_still_answers_through_values() -> None:
-    result = run_calc( "carton-weight-check",
+    result = run_calc(
+        "carton-weight-check",
         {
             "pieces": "10",
             "garment_weight_kg": "0.25",
@@ -54,7 +55,8 @@ def test_run_calc_still_answers_through_values() -> None:
 def test_run_calc_verdict_tuple_envelope() -> None:
     # penalty-cap-headroom returns a (verdict, fields) pair; the
     # engine appends the verdict key exactly once, last.
-    result = run_calc( "penalty-cap-headroom",
+    result = run_calc(
+        "penalty-cap-headroom",
         {"order_value_cents": "100000", "penalty_bp_per_week": "100", "accrued_cents": "0"},
     )
     assert result["verdict"] == "headroom_left"
@@ -65,7 +67,8 @@ def test_model_declared_shape_answers_and_refuses() -> None:
     from stitchledger.engine import grouped
 
     group = grouped("production")
-    group.models( "model-check|speed spacing|speed:positive:speed,spacing:positive:spacing|"
+    group.models(
+        "model-check|speed spacing|speed:positive:speed,spacing:positive:spacing|"
         "per_hour=speed * 60 / spacing|model_held model_low per_hour >= 300|"
         "units_per_hour=v.quantize(per_hour);spacing_m=v.quantize(spacing)|"
         "Model shape check.~Units passing a point per hour.",
@@ -95,7 +98,8 @@ def test_model_guard_refuses_with_declared_code() -> None:
     from stitchledger.engine import grouped
 
     group = grouped("production")
-    group.models( "model-guard|used capacity|used:positive:used,capacity:positive:capacity|"
+    group.models(
+        "model-guard|used capacity|used:positive:used,capacity:positive:capacity|"
         "share=used / capacity;!2:queue_unstable:utilisation at or above one::share >= 1|"
         "guard_held guard_low share < 0.8|share_pct=pct(used, capacity)|Guarded model."
     )

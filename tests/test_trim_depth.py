@@ -19,8 +19,9 @@ def _substitute(factory: Cli, surplus: int, cost: str = "0.10") -> None:
         ("bom-line", None, {"style_id": "ST-200", "item_kind": "trim", "consumption": "1"}),
         ("trim-stock", "TRM-2", {"description": "LBL-2", "quantity": surplus}),
     ):
-        factory.create(entity, code, item_code="LBL-2", unit="piece",
-                       unit_cost_cents=cost, **fields)
+        factory.create(
+            entity, code, item_code="LBL-2", unit="piece", unit_cost_cents=cost, **fields
+        )
 
 
 @pytest.fixture()
@@ -49,9 +50,14 @@ def test_optimise_covers_shortage_with_substitution_exact_cents(substituted_queu
     # Own 600 free to the earliest order; 900 substituted at the
     # candidate's 10c BOM cost plus the stated 3c premium.
     assert_fields(
-        plan, total_shortfall=0, source_cost_cents=900 * 13, objective_cents=11700,
-        baseline_shortfall=900, baseline_objective_cents=900 * 50,
-        saving_cents=45000 - 11700, optimised_verdict="covered",
+        plan,
+        total_shortfall=0,
+        source_cost_cents=900 * 13,
+        objective_cents=11700,
+        baseline_shortfall=900,
+        baseline_objective_cents=900 * 50,
+        saving_cents=45000 - 11700,
+        optimised_verdict="covered",
     )
     rows = index_by(plan["rows"], "purchase_order")
     assert [(s["source"], s["quantity"]) for s in rows["PO-1"]["sources"]] == [
@@ -179,18 +185,32 @@ def test_optimiser_matches_brute_force_oracle() -> None:
     rng = random.Random(20261227)
     base = date(2026, 3, 1)
     for _case in range(60):
-        demands = [Demand(po_id=i, purchase_order=f"PO-{i}", item_code="LBL-1", unit="piece",
-                          ship_date=(base + timedelta(days=rng.choice([5, 15, 30]))).isoformat(),
-                          item_kind=rng.choice(["trim", "label"]), required=rng.randint(1, 4),
-                          unit_cost_cents=rng.choice([5, 10, 20]))
-                   for i in range(rng.randint(1, 4))]
-        sources = [Source(key=f"s{i}", kind="substitution" if i else "own_stock",
-                          item_code=f"IT-{i}", unit="piece", capacity=rng.randint(0, 5),
-                          unit_cost_cents=rng.choice([0, 3, 10, 25, None]),
-                          available=None if i == 0 else base + timedelta(
-                              days=rng.choice([0, 10, 20])),
-                          item_kind=None if rng.random() < 0.5 else rng.choice(["trim", "label"]))
-                   for i in range(rng.randint(1, 4))]
+        demands = [
+            Demand(
+                po_id=i,
+                purchase_order=f"PO-{i}",
+                item_code="LBL-1",
+                unit="piece",
+                ship_date=(base + timedelta(days=rng.choice([5, 15, 30]))).isoformat(),
+                item_kind=rng.choice(["trim", "label"]),
+                required=rng.randint(1, 4),
+                unit_cost_cents=rng.choice([5, 10, 20]),
+            )
+            for i in range(rng.randint(1, 4))
+        ]
+        sources = [
+            Source(
+                key=f"s{i}",
+                kind="substitution" if i else "own_stock",
+                item_code=f"IT-{i}",
+                unit="piece",
+                capacity=rng.randint(0, 5),
+                unit_cost_cents=rng.choice([0, 3, 10, 25, None]),
+                available=None if i == 0 else base + timedelta(days=rng.choice([0, 10, 20])),
+                item_kind=None if rng.random() < 0.5 else rng.choice(["trim", "label"]),
+            )
+            for i in range(rng.randint(1, 4))
+        ]
         penalty = rng.choice([4, 12, 40])
         plan = optimise_plan(demands, sources, penalty)
         objective, shortage = _brute_force(demands, sources, penalty)

@@ -25,8 +25,9 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "JOIN buyers b ON b.id = po.buyer_id WHERE p.status IN ('accrued','invoiced') "
     "GROUP BY b.code ORDER BY amount_cents DESC",
     "debit-note-recovery-rate | Debit "
-    "note value recovered by status | SELECT " + rt.NOTE_STATUS_SUM +
-    "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "note value recovered by status | SELECT "
+    + rt.NOTE_STATUS_SUM
+    + "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC",
     "sample-round-cycle-by-kind | Sample decision cycle days by kind and round | SELECT "
     "kind, round_no, COUNT(*) AS samples, "
@@ -64,7 +65,8 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-by-fabric-colour | Held reservation metres by fabric and colour | SELECT "
     "fr.fabric_code, fr.colour, COUNT(*) AS reservations, "
     "dec_round(dec_sum(r.metres), 1) AS held_m, COUNT(DISTINCT r.po_id) AS orders "
-    + rt.RESERVATION_ROLL_FROM + "WHERE r.status = 'held' GROUP BY fr.fabric_code, fr.colour "
+    + rt.RESERVATION_ROLL_FROM
+    + "WHERE r.status = 'held' GROUP BY fr.fabric_code, fr.colour "
     "ORDER BY held_m COLLATE DEC DESC",
     "label-serial-span-by-order | Label counts and serial span by order and kind | SELECT "
     "po.code AS po, lb.kind, COUNT(*) AS batches, SUM(lb.label_count) AS labels, "
@@ -81,10 +83,13 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code ORDER BY assignments DESC, s.code",
     declared_sql(
         "wash-batch-weight-yield | Wash quantity and garment weight by recipe process | SELECT "
-    "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, ", rt.WASH_GARMENT_KG_SUM,
-    "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
-    "AS kg_per_piece FROM wash_batches wb ", rt.WASH_RECIPE_JOIN,
-    "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC"),
+        "wr.process, COUNT(*) AS batches, SUM(wb.quantity) AS pieces, ",
+        rt.WASH_GARMENT_KG_SUM,
+        "dec_round(dec_div(dec_sum(wb.garment_weight_kg), SUM(wb.quantity)), 3) "
+        "AS kg_per_piece FROM wash_batches wb ",
+        rt.WASH_RECIPE_JOIN,
+        "WHERE wb.status = 'done' GROUP BY wr.process ORDER BY pieces DESC",
+    ),
     "machine-kind-age-profile | Machine count and average age by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines, "
     "dec_round(dec_div(dec_sum(CAST(julianday(:as_of) - julianday(installed_date) AS "
@@ -98,8 +103,9 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "AS open_jobs FROM maintenance_jobs GROUP BY kind ORDER BY downtime_minutes DESC",
     "meter-consumption-cost-by-kind | Metered consumption and cost by utility kind | SELECT "
     "um.kind, um.unit, COUNT(*) AS readings, "
-    "dec_round(dec_sum(mr.consumption), 1) AS consumption, " + rt.METER_COST_READING_FROM +
-    "JOIN utility_meters um ON um.id = mr.meter_id WHERE mr.status = 'recorded' "
+    "dec_round(dec_sum(mr.consumption), 1) AS consumption, "
+    + rt.METER_COST_READING_FROM
+    + "JOIN utility_meters um ON um.id = mr.meter_id WHERE mr.status = 'recorded' "
     "GROUP BY um.kind, um.unit ORDER BY cost_cents DESC",
     "grade-rule-measurement-coverage | Grade rule measurements and sizes by style | SELECT "
     "s.code AS style, COUNT(*) AS rules, COUNT(DISTINCT gr.measurement) AS measurements, "
@@ -135,20 +141,25 @@ ROUND6_MORE_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN status = 'short' THEN quantity ELSE 0 END) AS short_pieces, "
     "SUM(CASE WHEN status = 'rework' THEN quantity ELSE 0 END) AS rework_pieces "
     "FROM bundles GROUP BY size ORDER BY pieces DESC, size",
-    declared_sql("production-operator-hour-productivity | Produced "
-    "pieces per operator-hour by line | SELECT "
-    "sl.code AS line, COUNT(*) AS entries, SUM(pe.produced) AS produced, "
-    "SUM(pe.defects) AS defects, SUM(pe.operators_present) AS operator_hours, "
-    "dec_round(dec_div(SUM(pe.produced), NULLIF(SUM(pe.operators_present), 0)), 2) "
-    "AS pieces_per_operator_hour FROM production_entries pe ", rt.SEWING_LINE_JOIN,
-    "GROUP BY sl.code ORDER BY pieces_per_operator_hour COLLATE DEC DESC"),
+    declared_sql(
+        "production-operator-hour-productivity | Produced "
+        "pieces per operator-hour by line | SELECT "
+        "sl.code AS line, COUNT(*) AS entries, SUM(pe.produced) AS produced, "
+        "SUM(pe.defects) AS defects, SUM(pe.operators_present) AS operator_hours, "
+        "dec_round(dec_div(SUM(pe.produced), NULLIF(SUM(pe.operators_present), 0)), 2) "
+        "AS pieces_per_operator_hour FROM production_entries pe ",
+        rt.SEWING_LINE_JOIN,
+        "GROUP BY sl.code ORDER BY pieces_per_operator_hour COLLATE DEC DESC",
+    ),
     "certificate-issuer-coverage | Certificates by issuer with next expiry | SELECT "
     "issuer, COUNT(*) AS certificates, COUNT(DISTINCT kind) AS kinds, "
-    "MIN(expiry_date) AS next_expiry, " + rt.CERT_EXPIRED_SUM +
-    "FROM certificates GROUP BY issuer ORDER BY expired DESC, next_expiry",
+    "MIN(expiry_date) AS next_expiry, "
+    + rt.CERT_EXPIRED_SUM
+    + "FROM certificates GROUP BY issuer ORDER BY expired DESC, next_expiry",
     "audit-finding-due-horizon | Open audit findings by severity and due horizon | SELECT "
-    "severity, COUNT(*) AS open_findings, " + rt.OVERDUE_SUM +
-    "SUM(CASE WHEN due_date >= :as_of AND due_date <= date(:as_of, '+30 days') "
+    "severity, COUNT(*) AS open_findings, "
+    + rt.OVERDUE_SUM
+    + "SUM(CASE WHEN due_date >= :as_of AND due_date <= date(:as_of, '+30 days') "
     "THEN 1 ELSE 0 END) AS due_30d, MIN(due_date) AS earliest_due "
     "FROM audit_findings WHERE status NOT IN ('closed','verified') "
     "GROUP BY severity ORDER BY overdue DESC, severity",

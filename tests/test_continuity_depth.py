@@ -56,17 +56,43 @@ def test_baseline_unchanged_without_disruption(factory: Cli) -> None:
 @pytest.mark.parametrize(
     ("disruption", "disrupted"),
     [
-        ({"lose_roll": "R-A"}, [{"roll": "R-A", "reasons": ["lost_roll"],
-                                 "supplier": "Alpha", "held_m": "90.25", "free_m": "109.75"}]),
-        ({"lose_supplier": "Alpha"}, [{"roll": "R-A", "reasons": ["lost_supplier"],
-                                       "supplier": "Alpha", "held_m": "90.25",
-                                       "free_m": "109.75"}]),
+        (
+            {"lose_roll": "R-A"},
+            [
+                {
+                    "roll": "R-A",
+                    "reasons": ["lost_roll"],
+                    "supplier": "Alpha",
+                    "held_m": "90.25",
+                    "free_m": "109.75",
+                }
+            ],
+        ),
+        (
+            {"lose_supplier": "Alpha"},
+            [
+                {
+                    "roll": "R-A",
+                    "reasons": ["lost_supplier"],
+                    "supplier": "Alpha",
+                    "held_m": "90.25",
+                    "free_m": "109.75",
+                }
+            ],
+        ),
         # R-A arrived 2026-03-28: three days old at as_of, inside a
         # seven-day settling delay; R-B and seeded R-1 are older.
         (
             {"delay_days": 7, "as_of": "2026-03-31"},
-            [{"roll": "R-A", "reasons": ["delayed"], "supplier": "Alpha",
-              "held_m": "90.25", "free_m": "109.75"}],
+            [
+                {
+                    "roll": "R-A",
+                    "reasons": ["delayed"],
+                    "supplier": "Alpha",
+                    "held_m": "90.25",
+                    "free_m": "109.75",
+                }
+            ],
         ),
     ],
 )
@@ -100,8 +126,15 @@ def test_disruption_uncovers_order_and_remnant_recovers(
     assert group["recovery_method"] == "exact_subset"
     # The remnant fits exactly; substitute roll R-B (95m free) would
     # strand 4.75m, so least leftover picks the remnant.
-    assert group["recovery_pieces"] == [{"kind": "remnant", "code": "REM-1", "metres": "90.25",
-                                        "applied_m": "90.25", "stranded_m": "0"}]
+    assert group["recovery_pieces"] == [
+        {
+            "kind": "remnant",
+            "code": "REM-1",
+            "metres": "90.25",
+            "applied_m": "90.25",
+            "stranded_m": "0",
+        }
+    ]
     assert group["selected_m"] == "90.25"
     assert (row["priority"], row["surviving_m"], row["cover_after_m"]) == (1, "5", "95.25")
     assert row["cover_after_pct"] == "100.00" and row["fully_recovered"] is True
@@ -144,10 +177,16 @@ def test_unrecovered_shortfall_answers_cover_lost(factory: Cli) -> None:
     # means PO-1 keeps every piece rather than sharing the shortfall.
     assert group["recovery_method"] == "joint_exact_subset"
     assert group["selected_m"] == "70"
-    assert {(piece["code"], piece["applied_m"], piece["stranded_m"])
-            for piece in group["recovery_pieces"]} == {("REM-1", "40", "0"), ("R-B", "30", "0")}
-    assert (first["priority"], first["surviving_m"], first["cover_after_m"],
-            first["cover_after_pct"]) == (1, "10", "80", "80.00")
+    assert {
+        (piece["code"], piece["applied_m"], piece["stranded_m"])
+        for piece in group["recovery_pieces"]
+    } == {("REM-1", "40", "0"), ("R-B", "30", "0")}
+    assert (
+        first["priority"],
+        first["surviving_m"],
+        first["cover_after_m"],
+        first["cover_after_pct"],
+    ) == (1, "10", "80", "80.00")
     assert (second["priority"], second["cover_after_pct"]) == (2, "0.00")
     assert scenario["partially_recovered_orders"] == 1
     assert scenario["unrecovered_orders"] == 1
@@ -168,8 +207,15 @@ def test_disruption_without_held_cover_is_intact(factory: Cli) -> None:
     payload = factory.ok(BOARD, lose_supplier="Gamma")
     scenario = payload["scenario"]
     assert scenario["scenario_verdict"] == "cover_intact"
-    assert scenario["disrupted_rolls"] == [{"roll": "R-G", "reasons": ["lost_supplier"],
-                                            "supplier": "Gamma", "held_m": "0", "free_m": "50"}]
+    assert scenario["disrupted_rolls"] == [
+        {
+            "roll": "R-G",
+            "reasons": ["lost_supplier"],
+            "supplier": "Gamma",
+            "held_m": "0",
+            "free_m": "50",
+        }
+    ]
     assert scenario["disrupted_free_m"] == "50"
     # Gamma holds no cover, so it is no sweep entry; Alpha and Beta
     # both recover alone, ranked by lost metres at equal residual.
@@ -216,7 +262,10 @@ def test_joint_reallocation_beats_sequential_stranding(factory: Cli) -> None:
     scenario = payload["scenario"]
     assert scenario["scenario_verdict"] == "cover_recovered"
     assert (scenario["lost_m"], scenario["recovered_m"], scenario["leftover_m"]) == (
-        "25", "25", "0")
+        "25",
+        "25",
+        "0",
+    )
     first, second = scenario["rows"]
     assert (first["po"], first["priority"], first["cover_after_pct"]) == ("PO-1", 1, "100.00")
     assert (second["po"], second["priority"], second["cover_after_pct"]) == ("PO-2", 2, "100.00")
@@ -232,15 +281,20 @@ def test_joint_reallocation_beats_sequential_stranding(factory: Cli) -> None:
     codes = sorted(pieces)
     best_key, best_assignment = None, None
     for owners in itertools.product(range(3), repeat=len(codes)):
-        groups = [[codes[i] for i, owner in enumerate(owners) if owner == side]
-                  for side in range(2)]
+        groups = [
+            [codes[i] for i, owner in enumerate(owners) if owner == side] for side in range(2)
+        ]
         recovered, leftover = [], Decimal(0)
         for need, group in zip(needs, groups, strict=True):
             selected = sum((Decimal(pieces[code]) for code in group), Decimal(0))
             recovered.append(-min(selected, need))
             leftover += max(Decimal(0), selected - need)
-        key = (tuple(recovered), leftover, sum(len(g) for g in groups),
-               tuple(tuple(sorted(f"substitute_roll:{code}" for code in g)) for g in groups))
+        key = (
+            tuple(recovered),
+            leftover,
+            sum(len(g) for g in groups),
+            tuple(tuple(sorted(f"substitute_roll:{code}" for code in g)) for g in groups),
+        )
         if best_key is None or key < best_key:
             best_key, best_assignment = key, [set(g) for g in groups]
     assert assigned == best_assignment
@@ -252,8 +306,12 @@ def test_supplier_failure_sweep_exact_quantities(factory: Cli) -> None:
     # remnant cut from its roll), Gamma 30 (PO-2); Delta holds none
     # but has 20m free. Losing Beta also loses its remnant, which is
     # why Beta -- not the larger Alpha -- is the worst failure.
-    for code, supplier, length in [("R-A", "Alpha", "60"), ("R-B", "Beta", "50"),
-                                   ("R-C", "Gamma", "30"), ("R-D", "Delta", "20")]:
+    for code, supplier, length in [
+        ("R-A", "Alpha", "60"),
+        ("R-B", "Beta", "50"),
+        ("R-C", "Gamma", "30"),
+        ("R-D", "Delta", "20"),
+    ]:
         fabric_roll(factory, code, supplier=supplier, length_m=length)
         inspect_roll_ok(factory, code, length)
     second_order(factory)
@@ -264,27 +322,58 @@ def test_supplier_failure_sweep_exact_quantities(factory: Cli) -> None:
     before = table_counts(factory)
     payload = factory.negative(BOARD, lose_supplier="Alpha")
     scenario = payload["scenario"]
-    assert (scenario["lost_m"], scenario["selected_m"], scenario["recovered_m"],
-            scenario["residual_short_m"], scenario["leftover_m"]) == (
-        "60", "55", "55", "5", "0")
+    assert (
+        scenario["lost_m"],
+        scenario["selected_m"],
+        scenario["recovered_m"],
+        scenario["residual_short_m"],
+        scenario["leftover_m"],
+    ) == ("60", "55", "55", "5", "0")
     assert scenario["partially_recovered_orders"] == 1
     assert scenario["earliest_residual_ship_date"] == "2026-04-01"
     (row,) = scenario["rows"]
     assert (row["surviving_m"], row["cover_after_m"], row["cover_after_pct"]) == (
-        "40", "95", "95.00")
+        "40",
+        "95",
+        "95.00",
+    )
     assert scenario["supplier_failures"] == [
-        {"supplier": "Beta", "held_m": "40", "held_share_pct": "30.77",
-         "rolls_disrupted": 1, "orders_losing_cover": 1, "fully_recovered_orders": 0,
-         "lost_m": "40", "recovered_m": "20", "residual_short_m": "20",
-         "scenario_verdict": "cover_lost"},
-        {"supplier": "Alpha", "held_m": "60", "held_share_pct": "46.15",
-         "rolls_disrupted": 1, "orders_losing_cover": 1, "fully_recovered_orders": 0,
-         "lost_m": "60", "recovered_m": "55", "residual_short_m": "5",
-         "scenario_verdict": "cover_lost"},
-        {"supplier": "Gamma", "held_m": "30", "held_share_pct": "23.08",
-         "rolls_disrupted": 1, "orders_losing_cover": 1, "fully_recovered_orders": 1,
-         "lost_m": "30", "recovered_m": "30", "residual_short_m": "0",
-         "scenario_verdict": "cover_recovered"},
+        {
+            "supplier": "Beta",
+            "held_m": "40",
+            "held_share_pct": "30.77",
+            "rolls_disrupted": 1,
+            "orders_losing_cover": 1,
+            "fully_recovered_orders": 0,
+            "lost_m": "40",
+            "recovered_m": "20",
+            "residual_short_m": "20",
+            "scenario_verdict": "cover_lost",
+        },
+        {
+            "supplier": "Alpha",
+            "held_m": "60",
+            "held_share_pct": "46.15",
+            "rolls_disrupted": 1,
+            "orders_losing_cover": 1,
+            "fully_recovered_orders": 0,
+            "lost_m": "60",
+            "recovered_m": "55",
+            "residual_short_m": "5",
+            "scenario_verdict": "cover_lost",
+        },
+        {
+            "supplier": "Gamma",
+            "held_m": "30",
+            "held_share_pct": "23.08",
+            "rolls_disrupted": 1,
+            "orders_losing_cover": 1,
+            "fully_recovered_orders": 1,
+            "lost_m": "30",
+            "recovered_m": "30",
+            "residual_short_m": "0",
+            "scenario_verdict": "cover_recovered",
+        },
     ]
     assert scenario["worst_supplier"] == "Beta"
     assert table_counts(factory) == before
@@ -305,15 +394,26 @@ def test_recovery_never_mixes_shade_lots(factory: Cli) -> None:
     factory.reservation("RES-2", roll_id="R-B", metres="30")
     payload = factory.negative(BOARD, lose_supplier="Alpha")
     scenario = payload["scenario"]
-    assert (scenario["lost_m"], scenario["selected_m"], scenario["recovered_m"],
-            scenario["leftover_m"], scenario["residual_short_m"]) == (
-        "80", "120", "50", "70", "30")
+    assert (
+        scenario["lost_m"],
+        scenario["selected_m"],
+        scenario["recovered_m"],
+        scenario["leftover_m"],
+        scenario["residual_short_m"],
+    ) == ("80", "120", "50", "70", "30")
     (row,) = scenario["rows"]
     s1, s2 = row["groups"]
     assert (s1["shade_lot"], s1["recovered_m"], s1["residual_short_m"]) == ("S1", "20", "30")
     assert (s2["shade_lot"], s2["selected_m"], s2["leftover_m"]) == ("S2", "100", "70")
-    assert s2["recovery_pieces"] == [{"kind": "substitute_roll", "code": "R-D",
-                                      "metres": "100", "applied_m": "30", "stranded_m": "70"}]
+    assert s2["recovery_pieces"] == [
+        {
+            "kind": "substitute_roll",
+            "code": "R-D",
+            "metres": "100",
+            "applied_m": "30",
+            "stranded_m": "70",
+        }
+    ]
 
 
 def test_combined_reasons_counted_once_and_delay_boundary(factory: Cli) -> None:
@@ -326,11 +426,19 @@ def test_combined_reasons_counted_once_and_delay_boundary(factory: Cli) -> None:
     assert boundary["disrupted_rolls"] == [] and boundary["lost_m"] == "0"
     # One roll hit by all three reasons is lost once, not three times.
     combined = factory.ok(
-        BOARD, lose_roll="R-A", lose_supplier="Alpha",
-        delay_days=7, as_of="2026-03-31",
+        BOARD, lose_roll="R-A", lose_supplier="Alpha", delay_days=7, as_of="2026-03-31"
     )["scenario"]
     assert combined["disrupted_rolls"] == [
-        {"roll": "R-A", "reasons": ["lost_roll", "lost_supplier", "delayed"],
-         "supplier": "Alpha", "held_m": "90.25", "free_m": "109.75"}]
-    assert (combined["lost_m"], combined["recovered_m"],
-            combined["residual_short_m"]) == ("90.25", "90.25", "0")
+        {
+            "roll": "R-A",
+            "reasons": ["lost_roll", "lost_supplier", "delayed"],
+            "supplier": "Alpha",
+            "held_m": "90.25",
+            "free_m": "109.75",
+        }
+    ]
+    assert (combined["lost_m"], combined["recovered_m"], combined["residual_short_m"]) == (
+        "90.25",
+        "90.25",
+        "0",
+    )

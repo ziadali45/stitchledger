@@ -42,7 +42,8 @@ def exponential_smoothing(values: Values) -> CalcResult:
             scored += 1
         level = alpha * actual + (1 - alpha) * level
     horizon = values.positive_int("horizon")
-    return "stable" if level > 0 else "no_demand", { "periods": len(history),
+    return "stable" if level > 0 else "no_demand", {
+        "periods": len(history),
         "level": v.quantize(level),
         "forecast_per_period": v.quantize(level),
         "horizon_total": v.quantize(level * horizon),
@@ -76,7 +77,8 @@ def holt_trend_forecast(values: Values) -> CalcResult:
     horizon = values.positive_int("horizon")
     forecast = level + trend * horizon
     if forecast < 0:
-        fail("forecast_below_zero",
+        fail(
+            "forecast_below_zero",
             f"trend {v.quantize(trend)} per period drives the forecast below zero",
         )
     return "growing" if trend > 0 else "shrinking" if trend < 0 else "flat", {
@@ -146,7 +148,8 @@ def croston_intermittent(values: Values) -> CalcResult:
         interval = alpha * croston_intermittent_gap + (1 - alpha) * interval
         previous = slot
     periods_since = len(history) - 1 - nonzero[-1]
-    return "due" if Decimal(periods_since) >= interval else "waiting", { "periods": len(history),
+    return "due" if Decimal(periods_since) >= interval else "waiting", {
+        "periods": len(history),
         "demand_periods": len(nonzero),
         "smoothed_size": v.quantize(size),
         "smoothed_interval": v.quantize(interval),
@@ -187,7 +190,8 @@ def demand_pooling(values: Values) -> CalcResult:
     }
 
 
-_FORECAST_ROWS_1 = model_rows("planning",
+_FORECAST_ROWS_1 = model_rows(
+    "planning",
     "prediction-interval|forecast error_std z=1.96|point:decimal:forecast,"
     "spread:positive:error_std,z_score:decimal:z|!2:out_of_range:z must be positive:z:z_score "
     "<= 0;half_width=z_score * spread;lower=max(point - half_width, Decimal(0));upper=point + "

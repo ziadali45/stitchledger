@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-WAREHOUSE_MODEL_CALCS = model_rows("planning",
+WAREHOUSE_MODEL_CALCS = model_rows(
+    "planning",
     "racking-bay-capacity|bays:i levels:i pallets_per_level:i|bay_count:positive_int,"
     "level_count:positive_int,per_level:positive_int|positions=bay_count * level_count "
     "* per_level|capacity_large capacity_standard positions > 1000|"
@@ -101,10 +102,11 @@ WAREHOUSE_MODEL_CALCS = model_rows("planning",
     "accuracy_pct~0.0001=accuracy * 100;errors_per_thousand~=Decimal(error_count) * "
     "1000 / pick_count;errors=error_count|Picking accuracy share and errors per "
     "thousand picks.~Mispicks become wrong cartons and buyer claims, accuracy with "
-    "errors per thousand states warehouse quality on the scale supervisors can act on."
+    "errors per thousand states warehouse quality on the scale supervisors can act on.",
 )
 
-SOURCING_MODEL_CALCS = model_rows("planning",
+SOURCING_MODEL_CALCS = model_rows(
+    "planning",
     "supplier-scorecard-weighted|quality_bp:bp delivery_bp:bp cost_bp:bp|"
     "quality_share:bp_frac,delivery_share:bp_frac,cost_share:bp_frac|"
     "score=quality_share * Decimal('0.4') + delivery_share * Decimal('0.4') + "
@@ -156,7 +158,9 @@ SOURCING_MODEL_CALCS = model_rows("planning",
     "count beside share is the expediting workload the buyer actually staffed for.",
 )
 
-UPKEEP_MODEL_CALCS = model_rows("planning", "needle-change-cost|machines:i "
+UPKEEP_MODEL_CALCS = model_rows(
+    "planning",
+    "needle-change-cost|machines:i "
     "needles_per_machine:i=1 change_interval_hours:i operating_hours:i "
     "needle_cost_cents:i change_minutes|machines:positive_int,per_machine:positive_int,"
     "interval:positive_int,hours:positive_int,needle_cost:positive_int,"

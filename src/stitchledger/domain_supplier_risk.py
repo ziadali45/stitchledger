@@ -48,10 +48,6 @@ _RISK_CHANGE_PCT = Decimal(10)
 _RISK_COMPOSITE_PCT = Decimal(5)
 
 
-
-
-
-
 @dataclass(frozen=True)
 class _Trend:
     """One dimension's fitted trend and horizon projection."""
@@ -71,8 +67,9 @@ class _Trend:
         # Every dimension is lower-is-better, so a positive slope is
         # adverse by definition; materiality is judged on the
         # forecast change, not by rounding the slope away here.
-        return verdict_of((self.fit.slope > 0, "adverse"),
-                          (self.fit.slope < 0, "improving"), default="flat")
+        return verdict_of(
+            (self.fit.slope > 0, "adverse"), (self.fit.slope < 0, "improving"), default="flat"
+        )
 
     def row(self) -> Payload:
         return {
@@ -207,10 +204,12 @@ def supplier_scorecard_risk(
     if chosen == "scorecard":
         # Forecast inputs without forecast mode would otherwise be
         # silently ignored; refuse so the caller sees the mismatch.
-        fail_if_supplied(((name, bool(str(raw).strip())) for name, raw in stated.items()),
-                         "forecast_requires_mode",
-                         "delivery/quality/price series and horizon need mode=forecast",
-                         also=horizon_periods != 3)
+        fail_if_supplied(
+            ((name, bool(str(raw).strip())) for name, raw in stated.items()),
+            "forecast_requires_mode",
+            "delivery/quality/price series and horizon need mode=forecast",
+            also=horizon_periods != 3,
+        )
         return supplier_scorecard(session, supplier=supplier)
 
     horizon = v.int_range(horizon_periods, "horizon_periods", 1, _MAX_HORIZON)

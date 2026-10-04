@@ -50,7 +50,8 @@ def mixed_carton_plan(
     """Fewest ratio-plus-solid cartons per colour for one order."""
     per_carton = v.positive_int(pieces_per_carton, "pieces_per_carton")
     mixed_carton_order = fetch_record(session, "purchase-order", po_id)
-    matrix = session.fetchall( "SELECT colour, size, SUM(quantity) AS qty FROM po_lines"
+    matrix = session.fetchall(
+        "SELECT colour, size, SUM(quantity) AS qty FROM po_lines"
         " WHERE po_id = :po_id GROUP BY colour, size ORDER BY colour, size",
         {"po_id": po_id},
     )
@@ -67,7 +68,8 @@ def mixed_carton_plan(
         ratio = stated_ratio if stated_ratio is not None else _derived_ratio(sizes)
         unknown = sorted(set(ratio) - set(sizes))
         if unknown:
-            refuse("ratio_size_unknown",
+            refuse(
+                "ratio_size_unknown",
                 f"ratio names sizes {unknown} absent from colour {colour}",
                 colour=colour,
                 sizes=unknown,
@@ -77,10 +79,15 @@ def mixed_carton_plan(
         solid_only += plan.solid_only_cartons
         total_pieces += plan.pieces
         part_cartons += plan.part_cartons
-        mixed_carton_rows.append({
-            "colour": colour, "sizes": sizes, "ratio": ratio,
-            "ratio_carton_contents": ratio_contents(ratio, per_carton), **plan.payload(),
-        })
+        mixed_carton_rows.append(
+            {
+                "colour": colour,
+                "sizes": sizes,
+                "ratio": ratio,
+                "ratio_carton_contents": ratio_contents(ratio, per_carton),
+                **plan.payload(),
+            }
+        )
     fill = (
         Decimal(total_pieces * 100) / Decimal(total_cartons * per_carton)
         if total_cartons
@@ -101,17 +108,22 @@ def mixed_carton_plan(
     }
 
 
-def carton_weight_plan(session: Session, po_id: int, *,
+def carton_weight_plan(
+    session: Session,
+    po_id: int,
+    *,
     garment_weight_kg: str,
     carton_tare_kg: str = "0.5",
     max_carton_kg: str = "25",
-    variance_tolerance_pct: str = "5") -> BoardResult:
+    variance_tolerance_pct: str = "5",
+) -> BoardResult:
     """Declared carton weights audited against garment-weight estimates."""
     garment, tare, carton_weight_limit, tolerance = v.decimal_ranges(
         garment_weight_kg=(garment_weight_kg, "0.001", "10"),
         carton_tare_kg=(carton_tare_kg, "0", "10", True),
         max_carton_kg=(max_carton_kg, "0.1", "1000"),
-        variance_tolerance_pct=(variance_tolerance_pct, "0", "100", True))
+        variance_tolerance_pct=(variance_tolerance_pct, "0", "100", True),
+    )
     carton_weight_order = fetch_record(session, "purchase-order", po_id)
     carton_weight_cartons = session.fetchall(
         "SELECT code, colour, quantity, gross_weight_kg, status FROM cartons"
@@ -146,26 +158,34 @@ def carton_weight_plan(session: Session, po_id: int, *,
             carton_weight_state = verdict_of(
                 (declared_kg > carton_weight_limit, "overweight"),
                 (abs(declared_kg - estimate) * 100 / estimate > tolerance, "variance"),
-                default="ok")
+                default="ok",
+            )
             if carton_weight_state == "overweight":
                 overweight.append(str(carton["code"]))
             elif carton_weight_state == "variance":
                 variance_flags.append(str(carton["code"]))
-        carton_weight_rows.append({
-            **picked(carton, carton="code", colour="colour"),
-            "pieces": carton_weight_pieces, "estimated_kg": q3(estimate),
-            "declared_kg": declared_text, "variance_pct": variance_pct,
-            "state": carton_weight_state,
-        })
+        carton_weight_rows.append(
+            {
+                **picked(carton, carton="code", colour="colour"),
+                "pieces": carton_weight_pieces,
+                "estimated_kg": q3(estimate),
+                "declared_kg": declared_text,
+                "variance_pct": variance_pct,
+                "state": carton_weight_state,
+            }
+        )
     carton_weight_verdict = verdict_of(
         (bool(overweight), "overweight_present"),
-        (bool(variance_flags or undeclared), "variance_present"), default="weights_ok")
+        (bool(variance_flags or undeclared), "variance_present"),
+        default="weights_ok",
+    )
     return carton_weight_verdict, {
         "po": carton_weight_order["code"],
         "cartons": len(carton_weight_cartons),
         "pieces": total_pieces,
-        **decimal_fields("0.001", max_carton_kg=carton_weight_limit,
-                         total_declared_kg=total_declared),
+        **decimal_fields(
+            "0.001", max_carton_kg=carton_weight_limit, total_declared_kg=total_declared
+        ),
         "overweight_cartons": overweight,
         "variance_cartons": variance_flags,
         "undeclared_cartons": undeclared,
@@ -173,12 +193,16 @@ def carton_weight_plan(session: Session, po_id: int, *,
     }
 
 
-def container_load_plan(session: Session, po_id: int, *,
+def container_load_plan(
+    session: Session,
+    po_id: int,
+    *,
     carton_cbm: str,
     container_cbm: str = "67",
     max_payload_kg: str = "28000",
     max_containers: int = 0,
-    max_cartons_per_container: int = 0) -> BoardResult:
+    max_cartons_per_container: int = 0,
+) -> BoardResult:
     """Containers for an order's packed cartons, with a stowage plan.
 
     The aggregate fields judge volume against payload on the average
@@ -191,8 +215,10 @@ def container_load_plan(session: Session, po_id: int, *,
     are named rather than silently dropped or assumed weighed.
     """
     carton_volume, container_volume, payload = v.decimal_ranges(
-        carton_cbm=(carton_cbm, "0.001", "10"), container_cbm=(container_cbm, "1", "200"),
-        max_payload_kg=(max_payload_kg, "10", "100000"))
+        carton_cbm=(carton_cbm, "0.001", "10"),
+        container_cbm=(container_cbm, "1", "200"),
+        max_payload_kg=(max_payload_kg, "10", "100000"),
+    )
     container_cap = v.nonnegative_int(max_containers, "max_containers", high=100000)
     slot_cap = v.nonnegative_int(
         max_cartons_per_container, "max_cartons_per_container", high=100000
@@ -207,12 +233,15 @@ def container_load_plan(session: Session, po_id: int, *,
         refuse("no_cartons", f"purchase order {container_load_order['code']} has no packed cartons")
     cartons = []
     for row in carton_rows:
-        weighed = row["gross_weight_kg"] is not None and row_decimal(
-            row, "gross_weight_kg") != 0
-        cartons.append(StowCarton(
-            code=str(row["code"]), pieces=row_int(row, "quantity"),
-            weight_kg=row_decimal(row, "gross_weight_kg") if weighed else Decimal(0),
-            weighed=weighed))
+        weighed = row["gross_weight_kg"] is not None and row_decimal(row, "gross_weight_kg") != 0
+        cartons.append(
+            StowCarton(
+                code=str(row["code"]),
+                pieces=row_int(row, "quantity"),
+                weight_kg=row_decimal(row, "gross_weight_kg") if weighed else Decimal(0),
+                weighed=weighed,
+            )
+        )
     gross_kg = bin_weight(cartons)
     unweighed = count_where(cartons, lambda item: not item.weighed)
     by_volume = int(container_volume / carton_volume)
@@ -223,16 +252,18 @@ def container_load_plan(session: Session, po_id: int, *,
         refuse("carton_exceeds_container", "one carton exceeds the container volume or payload")
     fields["last_container_fill_pct"] = str(fields["last_container_fill_pct"])
     plan = stowage_plan(
-        cartons,
-        StowCaps(carton_volume, container_volume, payload, slot_cap),
-        container_cap,
+        cartons, StowCaps(carton_volume, container_volume, payload, slot_cap), container_cap
     )
-    verdict = verdict_of((bool(plan["unplaced_cartons"]), "unplaced_present"),
-                         (bool(unweighed), "unweighed_present"), default="planned")
+    verdict = verdict_of(
+        (bool(plan["unplaced_cartons"]), "unplaced_present"),
+        (bool(unweighed), "unweighed_present"),
+        default="planned",
+    )
     return verdict, {
         "po": container_load_order["code"],
         "cartons": len(cartons),
-        "pieces": total(cartons, "pieces"), "gross_kg": q3(gross_kg),
+        "pieces": total(cartons, "pieces"),
+        "gross_kg": q3(gross_kg),
         "unweighed_cartons": unweighed,
         **fields,
         "total_cbm": q3(Decimal(len(cartons)) * carton_volume),

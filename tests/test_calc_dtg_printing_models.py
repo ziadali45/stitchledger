@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "dtg-ink-coverage|print_area_cm2,ink_ml",
+CASES = calc_rows(
+    "dtg-ink-coverage|print_area_cm2,ink_ml",
     "900;18|ink_ml_per_100cm2=2.000;ink_ml=18.000;verdict=dtg_ink_lean",
     "dtg-pretreat-dose|pretreat_ml,garment_area_m2",
     "28;0.5|pretreat_ml_per_m2=56.0;pretreat_ml=28.0;verdict=pretreat_dry",
@@ -44,7 +45,8 @@ def test_dtg_printing_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = refusal_rows( "dtg-ink-coverage|print_area_cm2=0;ink_ml=18",
+REFUSALS = refusal_rows(
+    "dtg-ink-coverage|print_area_cm2=0;ink_ml=18",
     "dtg-pretreat-dose|pretreat_ml=0;garment_area_m2=0.5",
     "dtg-white-underbase|underbase_ml=0;colour_ink_ml=9",
     "dtg-cure-energy|cure_seconds=0;heater_kw=9;garments=400",

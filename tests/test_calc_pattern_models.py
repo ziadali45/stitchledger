@@ -136,5 +136,3 @@ def test_pattern_exact_outcomes() -> None:
 @calc_refusals(PATTERN_REFUSALS)
 def test_pattern_refusals() -> None:
     """Pattern refusal table above carries the typed codes."""
-
-

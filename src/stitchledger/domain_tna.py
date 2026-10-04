@@ -62,10 +62,13 @@ def _capacity_payload(
     Nothing is written.
     """
     if target["status"] not in {"confirmed", "in_production"}:
-        refuse("capacity_order_not_open",
+        refuse(
+            "capacity_order_not_open",
             f"purchase order {target['code']} is {target['status']}; "
             "only open orders compete for sewing capacity",
-            po=str(target["code"]), status=str(target["status"]))
+            po=str(target["code"]),
+            status=str(target["status"]),
+        )
     lines = session.fetchall(
         "SELECT code, operators, shift_minutes FROM sewing_lines"
         " WHERE status = 'active' ORDER BY code"
@@ -73,23 +76,30 @@ def _capacity_payload(
     gross_minutes = sum(row_int(r, "operators") * row_int(r, "shift_minutes") for r in lines)
     daily_capacity = Decimal(gross_minutes) * v.bp_fraction(efficiency_bp, "efficiency_bp")
     if daily_capacity <= 0:
-        refuse("no_sewing_capacity",
+        refuse(
+            "no_sewing_capacity",
             "no active sewing-line capacity at the stated efficiency",
-            active_lines=len(lines), efficiency_bp=efficiency_bp)
+            active_lines=len(lines),
+            efficiency_bp=efficiency_bp,
+        )
     orders = session.fetchall(
         declared_sql(
-        "SELECT po.id, po.code, po.quantity, po.order_date, po.ship_date, s.smv_minutes,"
-        " COALESCE((SELECT SUM(produced - defects) FROM production_entries"
-        "   WHERE po_id = po.id), 0) AS good_produced"
-        " FROM purchase_orders po JOIN styles s ON s.id = po.style_id"
-        , OPEN_PO_WHERE, " ORDER BY po.ship_date, po.code")
+            "SELECT po.id, po.code, po.quantity, po.order_date, po.ship_date, s.smv_minutes,"
+            " COALESCE((SELECT SUM(produced - defects) FROM production_entries"
+            "   WHERE po_id = po.id), 0) AS good_produced"
+            " FROM purchase_orders po JOIN styles s ON s.id = po.style_id",
+            OPEN_PO_WHERE,
+            " ORDER BY po.ship_date, po.code",
+        )
     )
     milestones: dict[int, dict[str, dict[str, object]]] = {}
     for row in session.fetchall(
         declared_sql(
-        "SELECT t.po_id, t.name, t.planned_date, t.done_date, t.status FROM tna_tasks t"
-        " JOIN purchase_orders po ON po.id = t.po_id"
-        , OPEN_PO_WHERE, " AND t.name IN ('sewing_start', 'finishing_complete')")
+            "SELECT t.po_id, t.name, t.planned_date, t.done_date, t.status FROM tna_tasks t"
+            " JOIN purchase_orders po ON po.id = t.po_id",
+            OPEN_PO_WHERE,
+            " AND t.name IN ('sewing_start', 'finishing_complete')",
+        )
     ):
         milestones.setdefault(row_int(row, "po_id"), {})[str(row["name"])] = row
     jobs: list[CapacityJob] = []
@@ -128,23 +138,23 @@ def _capacity_payload(
             "work_minutes": str(v.quantize(work)),
             "tail_days": tail_days,
         }
-    allocations = resource_constrained_schedule(
-        tuple(jobs), daily_capacity_minutes=daily_capacity
-    )
+    allocations = resource_constrained_schedule(tuple(jobs), daily_capacity_minutes=daily_capacity)
     rows: list[Payload] = []
     for job, allocation in zip(jobs, allocations, strict=True):
-        rows.append({
-            **facts[job.code],
-            "sewing_start": allocation.start_date.isoformat(),
-            "sewing_finish": allocation.finish_date.isoformat(),
-            "wait_days": allocation.wait_days,
-            "projected_ship_date": allocation.projected_ship_date.isoformat(),
-            "unconstrained_ship_date": allocation.unconstrained_ship_date.isoformat(),
-            "ship_slip_days": allocation.ship_slip_days,
-            "capacity_induced_slip_days": allocation.capacity_induced_slip_days,
-            "ship_date_breaks": allocation.ship_slip_days > 0,
-            "is_target": job.code == str(target["code"]),
-        })
+        rows.append(
+            {
+                **facts[job.code],
+                "sewing_start": allocation.start_date.isoformat(),
+                "sewing_finish": allocation.finish_date.isoformat(),
+                "wait_days": allocation.wait_days,
+                "projected_ship_date": allocation.projected_ship_date.isoformat(),
+                "unconstrained_ship_date": allocation.unconstrained_ship_date.isoformat(),
+                "ship_slip_days": allocation.ship_slip_days,
+                "capacity_induced_slip_days": allocation.capacity_induced_slip_days,
+                "ship_date_breaks": allocation.ship_slip_days > 0,
+                "is_target": job.code == str(target["code"]),
+            }
+        )
     target_row = next(r for r in rows if r["is_target"])
     return {
         "assumption": "one fungible pool: active lines' operators x shift minutes x "
@@ -187,12 +197,14 @@ def generate_tna(session: Session, po_id: int, *, weekend: str = "sat,sun", acto
             if name in existing:
                 continue
             planned = add_business_days(ship, -days_before, weekend_days)
-            task = create_record(session,
+            task = create_record(
+                session,
                 entity("tna-task"),
                 {"po_id": po_id, "name": name, "planned_date": planned.isoformat()},
             )
             created.append(task)
-    return {"po": generate_tna_order["code"],
+    return {
+        "po": generate_tna_order["code"],
         "ship_date": ship.isoformat(),
         "created": len(created),
         "existing": len(existing),
@@ -228,21 +240,27 @@ def tna_status(
     ``--capacity`` is a typed refusal.
     """
     if bool(delay_milestone) != bool(delay_days):
-        fail("delay_pair_required",
+        fail(
+            "delay_pair_required",
             "--delay-milestone and --delay-days must be given together",
-            delay_milestone=delay_milestone, delay_days=delay_days)
+            delay_milestone=delay_milestone,
+            delay_days=delay_days,
+        )
     if delay_milestone:
         delay_days = v.positive_int(delay_days, "delay_days", high=3650)
     if not capacity and efficiency_bp != 8000:
-        fail("capacity_pair_required",
+        fail(
+            "capacity_pair_required",
             "--efficiency-bp only applies with --capacity",
-            efficiency_bp=efficiency_bp)
+            efficiency_bp=efficiency_bp,
+        )
     if capacity:
         efficiency_bp = v.bp_range(efficiency_bp, "efficiency_bp")
     tna_status_order = fetch_record(session, "purchase-order", po_id)
     tna_status_rows = session.fetchall(
         "SELECT name, owner, planned_date, done_date, status FROM tna_tasks"
-        " WHERE po_id = ? ORDER BY planned_date, id", (po_id,),
+        " WHERE po_id = ? ORDER BY planned_date, id",
+        (po_id,),
     )
     overdue = []
     for row in tna_status_rows:
@@ -257,8 +275,11 @@ def tna_status(
             )
     ship = v.parse_date(tna_status_order["ship_date"], "ship_date")
     critical_path_board = critical_path_payload(
-        tna_status_rows, ship=ship, as_of=as_of,
-        delay_milestone=delay_milestone, delay_days=delay_days,
+        tna_status_rows,
+        ship=ship,
+        as_of=as_of,
+        delay_milestone=delay_milestone,
+        delay_days=delay_days,
     )
     capacity_simulation: Payload | None = None
     if capacity:
@@ -272,12 +293,13 @@ def tna_status(
                 str(entry["name"]): int(entry["slip_days"])
                 for entry in simulation["slipped_milestones"]
             }
-            release_shift_days = slipped.get(
-                "sewing_start", slipped.get(delay_milestone, 0)
-            )
+            release_shift_days = slipped.get("sewing_start", slipped.get(delay_milestone, 0))
         capacity_simulation = _capacity_payload(
-            session, tna_status_order, as_of=as_of,
-            efficiency_bp=efficiency_bp, release_shift_days=release_shift_days,
+            session,
+            tna_status_order,
+            as_of=as_of,
+            efficiency_bp=efficiency_bp,
+            release_shift_days=release_shift_days,
         )
     return ("late" if overdue and ship <= as_of else "at_risk" if overdue else "on_track"), {
         "po": tna_status_order["code"],
@@ -296,12 +318,15 @@ def tna_status(
 def late_risk(session: Session, *, as_of: date) -> Payload:
     """Open POs whose ship date is near with matrix or audit gaps."""
     late_risk_rows = session.fetchall(
-        declared_sql("SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
-        " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
-        " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
-        "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
-        rt.ORDER_FROM, OPEN_PO_WHERE,
-        " ORDER BY po.ship_date, po.id")
+        declared_sql(
+            "SELECT po.id, po.code, po.quantity, po.ship_date, po.status,"
+            " COALESCE((SELECT SUM(quantity) FROM po_lines WHERE po_id = po.id), 0) AS matrix_total,"
+            " COALESCE((SELECT SUM(quantity) FROM shipments WHERE po_id = po.id"
+            "   AND status IN ('loaded','in_transit','delivered')), 0) AS shipped",
+            rt.ORDER_FROM,
+            OPEN_PO_WHERE,
+            " ORDER BY po.ship_date, po.id",
+        )
     )
     out = []
     for row in late_risk_rows:
@@ -309,7 +334,9 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
         late_risk_days = (ship - as_of).days
         remaining = row_int(row, "quantity") - row_int(row, "shipped")
         if late_risk_days <= 14 or (remaining > 0 and late_risk_days < 0):
-            out.append( { "po": row["code"],
+            out.append(
+                {
+                    "po": row["code"],
                     "ship_date": row["ship_date"],
                     "days_to_ship": late_risk_days,
                     "ordered": row["quantity"],
@@ -323,14 +350,12 @@ def late_risk(session: Session, *, as_of: date) -> Payload:
                     else "watch",
                 }
             )
-    return dated_payload( as_of,
-        at_risk=len(out),
-        rows=out,
-    )
+    return dated_payload(as_of, at_risk=len(out), rows=out)
 
 
 def close_order(
-    session: Session, key: object, *, actor: str, allow_uninvoiced: bool = False) -> Payload:
+    session: Session, key: object, *, actor: str, allow_uninvoiced: bool = False
+) -> Payload:
     """Close a shipped order only when pieces and money reconcile.
 
     Shipped pieces must cover the ordered quantity and any invoice
@@ -354,7 +379,8 @@ def close_order(
             (po_id,),
         )
         if shipped < ordered:
-            refuse("shipment_short",
+            refuse(
+                "shipment_short",
                 f"shipped {shipped} of {ordered} pieces; order stays open",
                 ordered=ordered,
                 shipped=shipped,
@@ -363,22 +389,29 @@ def close_order(
         close_order_invoices = session.fetch_aggregate(
             "SELECT COUNT(*) AS invoices,"
             " COALESCE(SUM(amount_cents - paid_cents), 0) AS outstanding"
-            " FROM invoices WHERE po_id = ? AND status != 'void'", (po_id,),
+            " FROM invoices WHERE po_id = ? AND status != 'void'",
+            (po_id,),
         )
         invoice_count = row_int(close_order_invoices, "invoices")
         outstanding = row_int(close_order_invoices, "outstanding")
         if outstanding:
-            refuse("invoice_outstanding",
+            refuse(
+                "invoice_outstanding",
                 f"invoice balance {outstanding} cents is still outstanding",
                 outstanding_cents=outstanding,
             )
         if not invoice_count and not allow_uninvoiced:
-            refuse("invoice_missing",
+            refuse(
+                "invoice_missing",
                 "order has no invoice; pass --allow-uninvoiced to close anyway",
                 po=str(close_order_value["code"]),
             )
-        session.transition("purchase_orders", po_id, "closed",
-            action="purchase-order.close", expect_status="shipped",
+        session.transition(
+            "purchase_orders",
+            po_id,
+            "closed",
+            action="purchase-order.close",
+            expect_status="shipped",
         )
         result = fetch_record(session, "purchase-order", po_id)
         result["shipped_pieces"] = shipped

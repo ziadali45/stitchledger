@@ -152,5 +152,3 @@ def test_sewing_ops_exact_outcomes() -> None:
 @calc_refusals(SEWING_OPS_REFUSALS)
 def test_sewing_ops_refusals() -> None:
     """Sewing-operation refusal table above carries the typed codes."""
-
-

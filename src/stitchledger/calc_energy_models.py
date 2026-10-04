@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_ENERGY_ROWS_1 = model_rows("planning",
+_ENERGY_ROWS_1 = model_rows(
+    "planning",
     "lighting-lux-adequacy|fixtures:i lumens_per_fixture:i area_m2 "
     "utilisation_bp:bp=7000 maintenance_bp:bp=8000 target_lux=750|"
     "fixtures:positive_int,lumens:positive_int,area:positive,utilisation:bp_frac,"
@@ -51,11 +52,8 @@ _ENERGY_ROWS_1 = model_rows("planning",
 )
 
 
-
-
-
-
-_ENERGY_ROWS_2 = model_rows("planning",
+_ENERGY_ROWS_2 = model_rows(
+    "planning",
     "ventilation-air-changes|room_volume_m3 fan_airflow_m3_per_hour fans:i "
     "target_ach=6|volume:positive,airflow:positive,fans:positive_int,target:positive|"
     "ach=Decimal(fans) * airflow / volume;needed=ceil(target * volume / airflow)|"
@@ -200,7 +198,4 @@ _ENERGY_ROWS_2 = model_rows("planning",
     "beside it pay back a premium motor with arithmetic instead of catalogue claims.",
 )
 
-ENERGY_MODEL_CALCS = (
-    calcs_from(__name__) + _ENERGY_ROWS_1 +
-    _ENERGY_ROWS_2
-)
+ENERGY_MODEL_CALCS = calcs_from(__name__) + _ENERGY_ROWS_1 + _ENERGY_ROWS_2

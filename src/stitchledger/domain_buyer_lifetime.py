@@ -102,15 +102,20 @@ def _collections(session: Session, buyer_id: int, as_of: date) -> dict[str, obje
     )
     invoiced, collected = analysis.total(rows, "amount_cents"), analysis.total(rows, "paid_cents")
     overdue = [
-        row for row in rows if str(row["due_date"]) < as_of.isoformat()
+        row
+        for row in rows
+        if str(row["due_date"]) < as_of.isoformat()
         and str(row["status"]) in ("issued", "part_paid", "overdue")
         and row_int(row, "amount_cents") > row_int(row, "paid_cents")
     ]
     return {
-        "invoices": len(rows), "invoiced_cents": invoiced,
-        "collected_cents": collected, "outstanding_cents": invoiced - collected,
-        "overdue_cents": (analysis.total(overdue, "amount_cents")
-                          - analysis.total(overdue, "paid_cents")),
+        "invoices": len(rows),
+        "invoiced_cents": invoiced,
+        "collected_cents": collected,
+        "outstanding_cents": invoiced - collected,
+        "overdue_cents": (
+            analysis.total(overdue, "amount_cents") - analysis.total(overdue, "paid_cents")
+        ),
         "overdue_invoices": len(overdue),
         "collection_rate_pct": analysis.percent_text(collected if invoiced else None, invoiced),
     }
@@ -122,30 +127,40 @@ def _enrich(raw: list[dict[str, object]], rate: Decimal | None) -> list[dict[str
     for order in raw:
         quantity = row_int(order, "quantity")
         revenue = quantity * row_int(order, "unit_price_cents")
-        cost_usd = max(row_int(order, "actual_usd_cents"),
-                       quantity * row_int(order, "target_cost_cents"))
+        cost_usd = max(
+            row_int(order, "actual_usd_cents"), quantity * row_int(order, "target_cost_cents")
+        )
         penalty = row_int(order, "penalty_open_cents")
         cost = analysis.fx_cents(cost_usd, rate) if rate is not None else None
-        enriched.append({
-            "code": str(order["code"]), "status": str(order["status"]),
-            "order_date": v.parse_date(str(order["order_date"]), "order_date"),
-            "ship_date": v.parse_date(str(order["ship_date"]), "ship_date"),
-            "quantity": quantity, "revenue_cents": revenue,
-            "cost_usd_cents": cost_usd, "cost_cents": cost,
-            "penalty_open_cents": penalty,
-            "margin_cents": None if cost is None else revenue - cost - penalty,
-            "uncosted": cost_usd == 0,
-        })
+        enriched.append(
+            {
+                "code": str(order["code"]),
+                "status": str(order["status"]),
+                "order_date": v.parse_date(str(order["order_date"]), "order_date"),
+                "ship_date": v.parse_date(str(order["ship_date"]), "ship_date"),
+                "quantity": quantity,
+                "revenue_cents": revenue,
+                "cost_usd_cents": cost_usd,
+                "cost_cents": cost,
+                "penalty_open_cents": penalty,
+                "margin_cents": None if cost is None else revenue - cost - penalty,
+                "uncosted": cost_usd == 0,
+            }
+        )
     return enriched
 
 
 def _window(orders: list[dict[str, object]], rate: Decimal | None) -> dict[str, object]:
-    return {"orders": len(orders), "revenue_cents": analysis.total(orders, "revenue_cents"),
-            "margin_cents": None if rate is None else analysis.total(orders, "margin_cents")}
+    return {
+        "orders": len(orders),
+        "revenue_cents": analysis.total(orders, "revenue_cents"),
+        "margin_cents": None if rate is None else analysis.total(orders, "margin_cents"),
+    }
 
 
-def _recency(orders: list[dict[str, object]], as_of: date, since: int,
-             mean_gap: Decimal | None) -> int:
+def _recency(
+    orders: list[dict[str, object]], as_of: date, since: int, mean_gap: Decimal | None
+) -> int:
     open_orders = [o for o in orders if o["status"] in _OPEN]
     if open_orders:
         return 0 if any(_day(o["ship_date"]) >= as_of for o in open_orders) else 7
@@ -153,20 +168,39 @@ def _recency(orders: list[dict[str, object]], as_of: date, since: int,
         # One order ever (or all on one day): judge the silence itself.
         return 30 if since > 365 else 20 if since > 180 else 10 if since > 90 else 0
     ratio = Decimal(since) / mean_gap
-    return 30 if ratio >= 2 else 22 if ratio >= Decimal("1.5") else (
-        14 if ratio >= 1 else 7 if ratio >= Decimal("0.75") else 0)
+    return (
+        30
+        if ratio >= 2
+        else 22
+        if ratio >= Decimal("1.5")
+        else (14 if ratio >= 1 else 7 if ratio >= Decimal("0.75") else 0)
+    )
 
 
-def _signals(orders: list[dict[str, object]], as_of: date, tenure: int, since: int,
-             mean_gap: Decimal | None, trailing: dict[str, object],
-             prior: dict[str, object], collections: dict[str, object],
-             margin: int | None, revenue: int) -> list[dict[str, object]]:
+def _signals(
+    orders: list[dict[str, object]],
+    as_of: date,
+    tenure: int,
+    since: int,
+    mean_gap: Decimal | None,
+    trailing: dict[str, object],
+    prior: dict[str, object],
+    collections: dict[str, object],
+    margin: int | None,
+    revenue: int,
+) -> list[dict[str, object]]:
     trailing_rev = row_int(trailing, "revenue_cents")
     prior_rev = row_int(prior, "revenue_cents")
     if prior_rev > 0:
-        trend = (25 if trailing_rev * 2 <= prior_rev
-                 else 18 if trailing_rev * 4 <= prior_rev * 3
-                 else 10 if trailing_rev < prior_rev else 0)
+        trend = (
+            25
+            if trailing_rev * 2 <= prior_rev
+            else 18
+            if trailing_rev * 4 <= prior_rev * 3
+            else 10
+            if trailing_rev < prior_rev
+            else 0
+        )
     else:
         trend = 25 if not trailing_rev and revenue else 0
     invoiced = row_int(collections, "invoiced_cents")
@@ -176,20 +210,25 @@ def _signals(orders: list[dict[str, object]], as_of: date, tenure: int, since: i
     if invoiced and collected * 5 < invoiced * 4:
         payment = max(payment, 8)
     trailing_orders = row_int(trailing, "orders")
-    activity = 15 if not trailing_orders else (
-        7 if trailing_orders == 1 and tenure >= _WINDOW else 0)
+    activity = (
+        15 if not trailing_orders else (7 if trailing_orders == 1 and tenure >= _WINDOW else 0)
+    )
     margin_points = 0
     if margin is not None:
         margin_points = 10 if margin < 0 else 5 if revenue and margin * 20 < revenue else 0
-    stated = (("recency", 30, _recency(orders, as_of, since, mean_gap)),
-              ("trend", 25, trend), ("payment", 20, payment),
-              ("activity", 15, activity), ("margin", 10, margin_points))
-    return [{"signal": name, "max_points": cap, "points": points}
-            for name, cap, points in stated]
+    stated = (
+        ("recency", 30, _recency(orders, as_of, since, mean_gap)),
+        ("trend", 25, trend),
+        ("payment", 20, payment),
+        ("activity", 15, activity),
+        ("margin", 10, margin_points),
+    )
+    return [{"signal": name, "max_points": cap, "points": points} for name, cap, points in stated]
 
 
-def _project(base_annual: int | None, horizon: int, retention_bp: int,
-             discount_bp: int) -> tuple[list[dict[str, object]], int | None]:
+def _project(
+    base_annual: int | None, horizon: int, retention_bp: int, discount_bp: int
+) -> tuple[list[dict[str, object]], int | None]:
     """Annual legs plus prorated remainder; total is the sum of legs."""
     retention = Decimal(retention_bp) / Decimal(10_000)
     discount = Decimal(1) + Decimal(discount_bp) / Decimal(10_000)
@@ -199,21 +238,35 @@ def _project(base_annual: int | None, horizon: int, retention_bp: int,
     legs: list[dict[str, object]] = []
     cumulative = 0
     for months, exponent in spans:
-        factor = (Decimal(1) if not exponent
-                  else retention**exponent / discount**exponent)
-        amount = (None if base_annual is None
-                  else analysis.cents(Decimal(base_annual) * factor * months / 12))
+        factor = Decimal(1) if not exponent else retention**exponent / discount**exponent
+        amount = (
+            None
+            if base_annual is None
+            else analysis.cents(Decimal(base_annual) * factor * months / 12)
+        )
         if amount is not None:
             cumulative += amount
-        legs.append({"year": exponent + 1, "months": months,
-                     "factor": analysis.decimal_text(factor, "0.000001"),
-                     "amount_cents": amount,
-                     "cumulative_cents": None if amount is None else cumulative})
+        legs.append(
+            {
+                "year": exponent + 1,
+                "months": months,
+                "factor": analysis.decimal_text(factor, "0.000001"),
+                "amount_cents": amount,
+                "cumulative_cents": None if amount is None else cumulative,
+            }
+        )
     return legs, (None if base_annual is None else cumulative)
 
 
-def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
-              retention_bp: int, discount_bp: int, fx_rate: str) -> BoardResult:
+def _lifetime(
+    session: Session,
+    buyer_id: int,
+    as_of: date,
+    horizon: int,
+    retention_bp: int,
+    discount_bp: int,
+    fx_rate: str,
+) -> BoardResult:
     buyer = fetch_record(session, "buyer", buyer_id)
     currency, buyer_status = str(buyer["currency"]), str(buyer["status"])
     if fx_rate.strip():
@@ -222,10 +275,12 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
         rate = Decimal(1) if currency == "USD" else None
     every = _orders(session, buyer_id, as_of)
     stamp = as_of.isoformat()
-    orders = _enrich([o for o in every if str(o["order_date"]) <= stamp
-                      and o["status"] != "cancelled"], rate)
+    orders = _enrich(
+        [o for o in every if str(o["order_date"]) <= stamp and o["status"] != "cancelled"], rate
+    )
     excluded_cancelled = analysis.count_where(
-        every, lambda o: str(o["order_date"]) <= stamp and o["status"] == "cancelled")
+        every, lambda o: str(o["order_date"]) <= stamp and o["status"] == "cancelled"
+    )
     excluded_future = analysis.count_where(every, lambda o: str(o["order_date"]) > stamp)
     collections = _collections(session, buyer_id, as_of)
     revenue = analysis.total(orders, "revenue_cents")
@@ -240,10 +295,10 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
         first, last = orders[0]["order_date"], orders[-1]["order_date"]
         assert isinstance(first, date) and isinstance(last, date)
         tenure, since = (as_of - first).days, (as_of - last).days
-        gaps = [(_day(b["order_date"]) - _day(a["order_date"])).days
-                for a, b in pairwise(orders)]
-        mean_gap = (Decimal((last - first).days) / Decimal(len(orders) - 1)
-                    if len(orders) > 1 else None)
+        gaps = [(_day(b["order_date"]) - _day(a["order_date"])).days for a, b in pairwise(orders)]
+        mean_gap = (
+            Decimal((last - first).days) / Decimal(len(orders) - 1) if len(orders) > 1 else None
+        )
     else:
         first = last = None
         tenure = since = 0
@@ -252,8 +307,7 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
     trailing_from = as_of - timedelta(days=_WINDOW)
     prior_from = as_of - timedelta(days=2 * _WINDOW)
     trailing_orders = [o for o in orders if _day(o["order_date"]) > trailing_from]
-    prior_orders = [o for o in orders
-                    if prior_from < _day(o["order_date"]) <= trailing_from]
+    prior_orders = [o for o in orders if prior_from < _day(o["order_date"]) <= trailing_from]
     trailing, prior = _window(trailing_orders, rate), _window(prior_orders, rate)
 
     if tenure >= _WINDOW:
@@ -261,12 +315,23 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
     else:
         basis, denominator, base_orders = "tenure", max(tenure, 90), orders
     base_revenue = analysis.cents(
-        Decimal(analysis.total(base_orders, "revenue_cents") * _WINDOW) / denominator)
-    base_margin = (None if rate is None else analysis.cents(
-        Decimal(analysis.total(base_orders, "margin_cents") * _WINDOW) / denominator))
+        Decimal(analysis.total(base_orders, "revenue_cents") * _WINDOW) / denominator
+    )
+    base_margin = (
+        None
+        if rate is None
+        else analysis.cents(
+            Decimal(analysis.total(base_orders, "margin_cents") * _WINDOW) / denominator
+        )
+    )
 
-    signals = (_signals(orders, as_of, tenure, since, mean_gap, trailing, prior,
-                        collections, margin, revenue) if orders else [])
+    signals = (
+        _signals(
+            orders, as_of, tenure, since, mean_gap, trailing, prior, collections, margin, revenue
+        )
+        if orders
+        else []
+    )
     score = analysis.total(signals, "points")
     band = analysis.band_of(score, ((75, "critical"), (50, "risk"), (25, "watch")), "low")
     if retention_bp >= 0:
@@ -279,12 +344,20 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
     revenue_legs, projected_revenue = _project(base_revenue, horizon, retention, discount_bp)
     margin_legs, projected_margin = _project(base_margin, horizon, retention, discount_bp)
     _, no_churn = _project(base_margin, horizon, 10_000, discount_bp)
-    legs = [{"year": leg["year"], "months": leg["months"], "factor": leg["factor"],
-             "revenue_cents": rev["amount_cents"], "margin_cents": leg["amount_cents"],
-             "cumulative_margin_cents": leg["cumulative_cents"]}
-            for leg, rev in zip(margin_legs, revenue_legs, strict=True)]
-    lifetime_value = (None if margin is None or projected_margin is None
-                      else margin + projected_margin)
+    legs = [
+        {
+            "year": leg["year"],
+            "months": leg["months"],
+            "factor": leg["factor"],
+            "revenue_cents": rev["amount_cents"],
+            "margin_cents": leg["amount_cents"],
+            "cumulative_margin_cents": leg["cumulative_cents"],
+        }
+        for leg, rev in zip(margin_legs, revenue_legs, strict=True)
+    ]
+    lifetime_value = (
+        None if margin is None or projected_margin is None else margin + projected_margin
+    )
 
     verdict = analysis.verdict_of(
         (not orders, "no_history"),
@@ -292,61 +365,90 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
         (rate is None, "mixed_currency"),
         (bool(uncosted), "incomplete_costs"),
         (margin is not None and margin < 0, "loss_making"),
-        default={"low": "healthy", "watch": "churn_watch",
-                 "risk": "churn_risk", "critical": "churn_critical"}[band],
+        default={
+            "low": "healthy",
+            "watch": "churn_watch",
+            "risk": "churn_risk",
+            "critical": "churn_critical",
+        }[band],
     )
     if buyer_status == "on_hold" and verdict == "healthy":
         verdict = "churn_watch"
 
     prior_rev = row_int(prior, "revenue_cents")
     return verdict, {
-        "mode": "buyer_lifetime", "buyer_code": buyer["code"],
-        "buyer_status": buyer_status, "currency": currency, "cost_currency": "USD",
-        "fx_rate": analysis.maybe(rate, str), "as_of": stamp,
-        "horizon_months": horizon, "retention_bp": retention,
-        "retention_source": retention_source, "discount_bp": discount_bp,
+        "mode": "buyer_lifetime",
+        "buyer_code": buyer["code"],
+        "buyer_status": buyer_status,
+        "currency": currency,
+        "cost_currency": "USD",
+        "fx_rate": analysis.maybe(rate, str),
+        "as_of": stamp,
+        "horizon_months": horizon,
+        "retention_bp": retention,
+        "retention_source": retention_source,
+        "discount_bp": discount_bp,
         "history": {
-            "orders": len(orders), "order_codes": analysis.pluck(orders, "code"),
-            "quantity": analysis.total(orders, "quantity"), "revenue_cents": revenue,
-            "revenue_amount": analysis.money_text(revenue), "cost_usd_cents": cost_usd,
+            "orders": len(orders),
+            "order_codes": analysis.pluck(orders, "code"),
+            "quantity": analysis.total(orders, "quantity"),
+            "revenue_cents": revenue,
+            "revenue_amount": analysis.money_text(revenue),
+            "cost_usd_cents": cost_usd,
             "cost_cents": cost,
             "cost_amount": analysis.money_text(cost),
-            "penalty_open_cents": penalty, "margin_cents": margin,
+            "penalty_open_cents": penalty,
+            "margin_cents": margin,
             "margin_amount": analysis.money_text(margin),
             "margin_pct": analysis.percent_text(margin, revenue),
             "avg_order_revenue_cents": (
-                analysis.cents(Decimal(revenue) / len(orders)) if orders else None),
+                analysis.cents(Decimal(revenue) / len(orders)) if orders else None
+            ),
             "first_order_date": analysis.date_text(first),
             "last_order_date": analysis.date_text(last),
-            "tenure_days": tenure, "days_since_last_order": since if orders else None,
+            "tenure_days": tenure,
+            "days_since_last_order": since if orders else None,
             "mean_gap_days": analysis.decimal_text(mean_gap),
             "max_gap_days": max(gaps) if gaps else None,
             "recency_ratio": analysis.quotient_text(since, mean_gap),
             "open_orders": len(open_orders),
             "open_revenue_cents": analysis.total(open_orders, "revenue_cents"),
-            "uncosted_orders": uncosted, "excluded_cancelled": excluded_cancelled,
+            "uncosted_orders": uncosted,
+            "excluded_cancelled": excluded_cancelled,
             "excluded_future": excluded_future,
         },
         "windows": {
-            "trailing_365": trailing, "prior_365": prior,
+            "trailing_365": trailing,
+            "prior_365": prior,
             "revenue_change_pct": analysis.percent_text(
-                row_int(trailing, "revenue_cents") - prior_rev if prior_rev else None,
-                prior_rev),
-            "annualisation": {"basis": basis, "denominator_days": denominator,
-                              "base_annual_revenue_cents": base_revenue,
-                              "base_annual_margin_cents": base_margin},
+                row_int(trailing, "revenue_cents") - prior_rev if prior_rev else None, prior_rev
+            ),
+            "annualisation": {
+                "basis": basis,
+                "denominator_days": denominator,
+                "base_annual_revenue_cents": base_revenue,
+                "base_annual_margin_cents": base_margin,
+            },
         },
         "collections": collections,
-        "churn": {"score": score if orders else None,
-                  "band": band if orders else None, "signals": signals},
+        "churn": {
+            "score": score if orders else None,
+            "band": band if orders else None,
+            "signals": signals,
+        },
         "projection": {
-            "legs": legs, "projected_revenue_cents": projected_revenue,
+            "legs": legs,
+            "projected_revenue_cents": projected_revenue,
             "projected_margin_cents": projected_margin,
             "no_churn_projected_margin_cents": no_churn,
-            "value_at_risk_cents": (None if projected_margin is None or no_churn is None
-                                    else no_churn - projected_margin),
-            "lifetime_revenue_cents": (None if projected_revenue is None
-                                       else revenue + projected_revenue),
+            "value_at_risk_cents": (
+                None
+                if projected_margin is None or no_churn is None
+                else no_churn - projected_margin
+            ),
+            "lifetime_revenue_cents": (
+                None if projected_revenue is None else revenue + projected_revenue
+            ),
             "lifetime_value_cents": lifetime_value,
             "lifetime_value_amount": analysis.money_text(lifetime_value),
         },
@@ -354,11 +456,20 @@ def _lifetime(session: Session, buyer_id: int, as_of: date, horizon: int,
 
 
 def buyer_profitability(
-    session: Session, buyer_id: int, *, fx_rate: str = "",
-    forecast_months: int = 0, forecast_from: str = "", fx_scenarios: str = "",
-    rank_styles: bool = False, rank_by: str = "margin", top: int = 0,
-    lifetime_as_of: str = "", lifetime_horizon_months: int = 0,
-    annual_retention_bp: int = -1, annual_discount_bp: int = 0,
+    session: Session,
+    buyer_id: int,
+    *,
+    fx_rate: str = "",
+    forecast_months: int = 0,
+    forecast_from: str = "",
+    fx_scenarios: str = "",
+    rank_styles: bool = False,
+    rank_by: str = "margin",
+    top: int = 0,
+    lifetime_as_of: str = "",
+    lifetime_horizon_months: int = 0,
+    annual_retention_bp: int = -1,
+    annual_discount_bp: int = 0,
 ) -> BoardResult:
     """Margin across every order for a buyer, with revenue concentration.
 
@@ -375,15 +486,38 @@ def buyer_profitability(
         if horizon or retention >= 0 or discount:
             raise out_of_range(
                 "--lifetime-horizon-months/--annual-retention-bp/"
-                "--annual-discount-bp need --lifetime-as-of", field="lifetime_as_of")
+                "--annual-discount-bp need --lifetime-as-of",
+                field="lifetime_as_of",
+            )
         return _profitability(
-            session, buyer_id, fx_rate=fx_rate, forecast_months=forecast_months,
-            forecast_from=forecast_from, fx_scenarios=fx_scenarios,
-            rank_styles=rank_styles, rank_by=rank_by, top=top)
-    if (forecast_months or forecast_from.strip() or fx_scenarios.strip()
-            or rank_styles or rank_by != "margin" or top):
+            session,
+            buyer_id,
+            fx_rate=fx_rate,
+            forecast_months=forecast_months,
+            forecast_from=forecast_from,
+            fx_scenarios=fx_scenarios,
+            rank_styles=rank_styles,
+            rank_by=rank_by,
+            top=top,
+        )
+    if (
+        forecast_months
+        or forecast_from.strip()
+        or fx_scenarios.strip()
+        or rank_styles
+        or rank_by != "margin"
+        or top
+    ):
         raise out_of_range(
             "state --lifetime-as-of alone, not with --forecast-months or --rank-styles",
-            field="lifetime_as_of")
-    return _lifetime(session, buyer_id, v.parse_date(lifetime_as_of, "lifetime_as_of"),
-                     horizon or _DEFAULT_HORIZON, retention, discount, fx_rate)
+            field="lifetime_as_of",
+        )
+    return _lifetime(
+        session,
+        buyer_id,
+        v.parse_date(lifetime_as_of, "lifetime_as_of"),
+        horizon or _DEFAULT_HORIZON,
+        retention,
+        discount,
+        fx_rate,
+    )

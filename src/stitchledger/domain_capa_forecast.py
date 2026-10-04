@@ -34,7 +34,8 @@ def _capa_closure_forecast_derived(
         " COALESCE(SUM(CASE WHEN c.due_date >= ? AND c.due_date <= ?"
         "   THEN 1 ELSE 0 END), 0) AS due_in_horizon,"
         f" COALESCE(dec_sum({EXPOSURE_SQL}), '0') AS total_exposure"
-        + rt.CAPA_FINDING_FROM + rt.CAPA_OPEN_WHERE,
+        + rt.CAPA_FINDING_FROM
+        + rt.CAPA_OPEN_WHERE,
         (
             as_of.isoformat(),
             as_of.isoformat(),
@@ -43,7 +44,9 @@ def _capa_closure_forecast_derived(
             as_of.isoformat(),
         ),
     )
-    return {"horizon": horizon, "capacity": capacity,
+    return {
+        "horizon": horizon,
+        "capacity": capacity,
         "horizon_end": horizon_end.isoformat(),
         "open_total": row_int(totals, "open_actions"),
         "overdue_total": row_int(totals, "overdue"),
@@ -62,8 +65,10 @@ capa_closure_forecast = board_row(
     "   THEN 1 ELSE 0 END) AS due_in_horizon,"
     " SUM(CASE WHEN f.severity = 'critical' THEN 1 ELSE 0 END) AS critical,"
     f" dec_sum({EXPOSURE_SQL}) AS exposure_text,"
-    " MIN(c.due_date) AS earliest_due" + rt.CAPA_FINDING_FROM + rt.CAPA_OPEN_WHERE +
-    " GROUP BY owner ORDER BY exposure_text COLLATE DEC DESC, owner",
+    " MIN(c.due_date) AS earliest_due"
+    + rt.CAPA_FINDING_FROM
+    + rt.CAPA_OPEN_WHERE
+    + " GROUP BY owner ORDER BY exposure_text COLLATE DEC DESC, owner",
     "owner; open_actions; overdue; due_in_horizon; critical;"
     " exposure=str(q(dec(exposure_text)));"
     " share_pct=pct_text(open_actions, open_total); earliest_due;"

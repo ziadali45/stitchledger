@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-SEWING_OPS_MODEL_CALCS = model_rows("production",
+SEWING_OPS_MODEL_CALCS = model_rows(
+    "production",
     "thread-tension-balance|needle_tension_cn bobbin_tension_cn|"
     "needle_tension:positive,bobbin_tension:positive|tension_ratio=needle_tension / "
     "bobbin_tension;verdict='needle_tight' if tension_ratio > Decimal('2.5') else "
@@ -157,10 +158,11 @@ SEWING_OPS_MODEL_CALCS = model_rows("production",
     "/ layer_count|Presser-foot pressure over the stated foot area and layers.~Too "
     "little pressure lets plies creep and the seam wanders, too much marks the face "
     "cloth. Pressure per layer is the setting a mechanic states when a new fabric "
-    "reaches the line."
+    "reaches the line.",
 )
 
-HOSIERY_SEWING_CALCS = model_rows("production",
+HOSIERY_SEWING_CALCS = model_rows(
+    "production",
     "hosiery-defect-rate|defects:i inspected_pairs:i limit_bp:bp|"
     "defects:nonnegative_int,inspected:positive_int,limit:integer|rate_bp=defects * "
     "10000 // inspected|hosiery_held hosiery_rejected rate_bp <= limit|"

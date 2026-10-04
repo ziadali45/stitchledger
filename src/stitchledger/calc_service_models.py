@@ -34,9 +34,7 @@ def erlang_c_wait(values: Values) -> CalcResult:
     # Erlang-C terms are rational in the offered load; Decimal
     # powers and integer factorials keep the wait probability exact
     # at context precision instead of float.
-    terms = sum(
-        (offered**k / math.factorial(k) for k in range(inspectors)), Decimal(0)
-    )
+    terms = sum((offered**k / math.factorial(k) for k in range(inspectors)), Decimal(0))
     tail = offered**inspectors / math.factorial(inspectors) / (1 - utilisation)
     wait_probability = tail / (terms + tail)
     expected_wait = wait_probability * service / (inspectors - offered)
@@ -115,8 +113,8 @@ def size_curve_allocation(values: Values) -> CalcResult:
     }
 
 
-
-_SERVICE_ROWS_1 = model_rows("planning",
+_SERVICE_ROWS_1 = model_rows(
+    "planning",
     "newsvendor-quantity|demand_mean demand_std margin_cents:i markdown_loss_cents:i|"
     "mean:positive,std:positive,margin:positive_int+dec,loss:positive_int+dec|"
     "fractile=margin / (margin + loss);z_score=normal_quantile(fractile);quantity=mean "

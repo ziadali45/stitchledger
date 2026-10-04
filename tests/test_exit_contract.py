@@ -46,7 +46,8 @@ def test_broken_pipe_on_stdout_exits_zero(cli: Cli, monkeypatch: pytest.MonkeyPa
 
 def _corrupt_setting(cli: Cli, key: str, value: str) -> None:
     with sqlite3.connect(cli.db_path) as conn:
-        conn.execute( "INSERT INTO settings(key, value) VALUES (?, ?)"
+        conn.execute(
+            "INSERT INTO settings(key, value) VALUES (?, ?)"
             " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
             (key, value),
         )
@@ -69,8 +70,13 @@ def test_corrupt_overhead_setting_refuses_typed(factory: Cli) -> None:
 
 def test_corrupt_four_point_setting_refuses_typed(factory: Cli) -> None:
     _corrupt_setting(factory, "four_point_limit", "strict")
-    payload = factory.unusable( "fabric-roll inspect", key="R-1", inspected_m="1500", points=30,
-        length_yards="1640", width_inches="71",
+    payload = factory.unusable(
+        "fabric-roll inspect",
+        key="R-1",
+        inspected_m="1500",
+        points=30,
+        length_yards="1640",
+        width_inches="71",
     )
     assert isinstance(payload, dict)
     assert payload["error"] == "corrupt_setting"

@@ -35,11 +35,11 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
 
-@C( "fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0"
-)
+@C("fabric_days:i trim_days:i production_days:i finishing_days:i transit_days:i overlap_days:i=0")
 def lead_time(values: Values) -> dict[str, object]:
     """Total critical-path days with overlapping stages credited once."""
-    stages = [ values.integer(name)
+    stages = [
+        values.integer(name)
         for name in (
             "fabric_days",
             "trim_days",
@@ -55,7 +55,8 @@ def lead_time(values: Values) -> dict[str, object]:
     return {"critical_path_days": lead_time_total, "material_days": max(stages[0], stages[1])}
 
 
-_PLANNING_ROWS_1 = model_rows("planning",
+_PLANNING_ROWS_1 = model_rows(
+    "planning",
     "carton-count|quantity:i pieces_per_carton:i carton_weight_kg=12|qty:integer:quantity,"
     "per_carton:positive_int:pieces_per_carton,carton_weight_kg:decimal:carton_weight_kg|"
     "cartons=-(-qty // per_carton)|-|cartons;last_carton_pieces=qty - (cartons - 1) * "
@@ -89,11 +90,8 @@ def ratio_allocation(values: Values) -> dict[str, object]:
     return {"a": floors[0], "b": floors[1], "c": floors[2], "total": sum(floors)}
 
 
-
-
-
-
-_PLANNING_ROWS_2 = model_rows("planning",
+_PLANNING_ROWS_2 = model_rows(
+    "planning",
     "safety-stock|daily_demand_sd lead_time_days:i z=1.65|"
     "daily_sd:decimal:daily_demand_sd,lead_days:integer:lead_time_days,z:decimal:z|"
     "stock=z * daily_sd * Decimal(lead_days).sqrt()|-|safety_stock_units=ceil(stock);"
@@ -122,9 +120,8 @@ _PLANNING_ROWS_2 = model_rows("planning",
 )
 
 
-
-
-@C( "total_pieces:i ordered_s:i ordered_m:i ordered_l:i planned_s_bp:bp planned_m_bp:bp "
+@C(
+    "total_pieces:i ordered_s:i ordered_m:i ordered_l:i planned_s_bp:bp planned_m_bp:bp "
     "planned_l_bp:bp"
 )
 def size_curve_check(values: Values) -> dict[str, object]:
@@ -146,7 +143,8 @@ def size_curve_check(values: Values) -> dict[str, object]:
     return {"rows": size_curve_rows, "total_pieces": int(size_curve_total)}
 
 
-_PLANNING_ROWS_3 = model_rows("planning",
+_PLANNING_ROWS_3 = model_rows(
+    "planning",
     "operators-for-date|quantity:i smv_minutes working_days:i shift_minutes=480 "
     "efficiency_bp:bp=8000|smv:positive:smv_minutes,operators_for_days:integer:working_days,"
     "minutes:positive:shift_minutes,quantity:integer:quantity,"
@@ -201,7 +199,10 @@ _PLANNING_ROWS_3 = model_rows("planning",
 )
 
 PLANNING_CALCS = (
-    calcs_from(__name__) + _PLANNING_ROWS_1 + _PLANNING_ROWS_2 + _PLANNING_ROWS_3
+    calcs_from(__name__)
+    + _PLANNING_ROWS_1
+    + _PLANNING_ROWS_2
+    + _PLANNING_ROWS_3
     + LOGISTICS_CALCS
     + DISPATCH_CALCS
     + PACKING_CALCS

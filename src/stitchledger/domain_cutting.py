@@ -68,7 +68,8 @@ def lay_check(session: Session, cut_plan_id: int) -> BoardResult:
 def require_lay_covered(session: Session, cut_plan_id: int) -> Payload:
     check = wrap_board_result(lay_check(session, cut_plan_id))
     if check["verdict"] != "covered":
-        refuse("lay_fabric_short",
+        refuse(
+            "lay_fabric_short",
             f"lay needs {check['fabric_demand_m']} m but only {check['committed_m']} m "
             "is reserved or issued to the order",
             shortfall_m=check["shortfall_m"],
@@ -82,7 +83,8 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
     bundle_tickets_rows = session.fetchall(
         "SELECT b.code, b.colour, b.size, b.quantity, b.stage, b.status, c.code AS cut_plan"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
-        " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id", (po_id,),
+        " WHERE c.po_id = ? ORDER BY b.colour, b.size, b.id",
+        (po_id,),
     )
     tickets = []
     for index, row in enumerate(bundle_tickets_rows, start=1):
@@ -98,7 +100,8 @@ def bundle_tickets(session: Session, po_id: int) -> Payload:
                 "status": row["status"],
             }
         )
-    return {"po": bundle_tickets_order["code"],
+    return {
+        "po": bundle_tickets_order["code"],
         "tickets": len(tickets),
         "pieces": sum(row_int(row, "quantity") for row in bundle_tickets_rows),
         "rows": tickets,
@@ -110,13 +113,15 @@ def cut_shortage(session: Session, po_id: int) -> BoardResult:
     cut_shortage_order = fetch_record(session, "purchase-order", po_id)
     matrix = session.fetchall(
         "SELECT colour, size, SUM(quantity) AS qty FROM po_lines WHERE po_id = ?"
-        " GROUP BY colour, size ORDER BY colour, size", (po_id,),
+        " GROUP BY colour, size ORDER BY colour, size",
+        (po_id,),
     )
     bundled = session.fetchall(
         "SELECT b.colour, b.size, SUM(b.quantity) AS qty,"
         " SUM(CASE WHEN b.status = 'short' THEN b.quantity ELSE 0 END) AS short_qty"
         " FROM bundles b JOIN cut_plans c ON c.id = b.cut_plan_id"
-        " WHERE c.po_id = ? GROUP BY b.colour, b.size", (po_id,),
+        " WHERE c.po_id = ? GROUP BY b.colour, b.size",
+        (po_id,),
     )
     by_key = {(str(r["colour"]), str(r["size"])): r for r in bundled}
     cut_shortage_rows: list[Payload] = []
@@ -160,12 +165,17 @@ def start_cutting(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         plan = fetch_record(session, "cut-plan", key)
         if plan["status"] != "planned":
-            raise bad_transition(f"cut-plan cannot move {plan['status']} -> cutting",
+            raise bad_transition(
+                f"cut-plan cannot move {plan['status']} -> cutting",
                 **{"from": str(plan["status"]), "to": "cutting"},
             )
         check = require_lay_covered(session, row_int(plan, "id"))
-        session.transition("cut_plans", row_int(plan, "id"), "cutting",
-            action="cut-plan.start", expect_status="planned",
+        session.transition(
+            "cut_plans",
+            row_int(plan, "id"),
+            "cutting",
+            action="cut-plan.start",
+            expect_status="planned",
         )
         result = fetch_record(session, "cut-plan", row_int(plan, "id"))
         result["fabric_demand_m"] = check["fabric_demand_m"]

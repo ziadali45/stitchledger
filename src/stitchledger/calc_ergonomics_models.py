@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-ERGONOMICS_MODEL_CALCS = model_rows("quality",
+ERGONOMICS_MODEL_CALCS = model_rows(
+    "quality",
     "athleisure-phone-pocket|pocket_depth_cm phone_length_cm|a:positive,b:positive|-|"
     "phone_fits phone_protrudes a>=b|margin_cm~0.1=a - b|Side pocket depth against "
     "phone length.",

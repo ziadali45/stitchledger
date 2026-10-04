@@ -58,13 +58,19 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
 def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, object]:
     """Derive CAPA owner exposure for the ageing board."""
     owners = [
-        {**picked(row, "owner"), **field_values(row, row_int, "open_actions", "overdue"),
-         "exposure": q2(Decimal(str(row["exposure"])))}
-        for row in session.fetchall( "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
+        {
+            **picked(row, "owner"),
+            **field_values(row, row_int, "open_actions", "overdue"),
+            "exposure": q2(Decimal(str(row["exposure"]))),
+        }
+        for row in session.fetchall(
+            "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
-            f" dec_sum({EXPOSURE_SQL}) AS exposure" + rt.CAPA_FINDING_FROM + rt.CAPA_OPEN_WHERE +
-            " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
+            f" dec_sum({EXPOSURE_SQL}) AS exposure"
+            + rt.CAPA_FINDING_FROM
+            + rt.CAPA_OPEN_WHERE
+            + " GROUP BY owner ORDER BY exposure COLLATE DEC DESC, owner",
             (as_of.isoformat(), as_of.isoformat()),
         )
     ]
@@ -73,14 +79,17 @@ def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, ob
 
 capa_ageing_board = board_row(
     "capa_ageing_board",
-    declared_sql("SELECT c.code, c.action, c.owner, c.due_date, c.status,"
-    " f.code AS finding, f.category, f.severity,"
-    " COALESCE(b.code, 'factory') AS buyer,"
-    " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
-    " FROM capa_actions c"
-    " JOIN audit_findings f ON f.id = c.finding_id"
-    " LEFT JOIN buyers b ON b.id = f.buyer_id", rt.CAPA_OPEN_WHERE,
-    " ORDER BY c.due_date, c.code"),
+    declared_sql(
+        "SELECT c.code, c.action, c.owner, c.due_date, c.status,"
+        " f.code AS finding, f.category, f.severity,"
+        " COALESCE(b.code, 'factory') AS buyer,"
+        " COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner_name"
+        " FROM capa_actions c"
+        " JOIN audit_findings f ON f.id = c.finding_id"
+        " LEFT JOIN buyers b ON b.id = f.buyer_id",
+        rt.CAPA_OPEN_WHERE,
+        " ORDER BY c.due_date, c.code",
+    ),
     "code; action; owner=owner_name; due_date; status; finding; category;"
     " severity; buyer; days_overdue=days_since(due_date);"
     " bucket=ageing_bucket(days_overdue);"
@@ -134,8 +143,7 @@ repeat_finding_board = board_row(
     " repeat=findings >= 3 or critical >= 2; score",
     "'repeat_present' if n_where('repeat', True)"
     " else 'watch' if entries and max(vals('findings')) >= 2 else 'clear'",
-    "window_days=window; since=since; pairs=len(entries);"
-    " repeat_pairs=n_where('repeat', True)",
+    "window_days=window; since=since; pairs=len(entries); repeat_pairs=n_where('repeat', True)",
     params=("since", "as_of"),
     board_params="window_days:int=365:30..1825",
     derive="window=window_days; since=date_shift(as_of, -window)",
@@ -152,7 +160,8 @@ repeat_finding_board = board_row(
 def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """One buyer's audit position: findings, CAPA closure, overdue load."""
     audit_buyer = fetch_record(session, "buyer", buyer_id)
-    findings = session.fetchall( "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
+    findings = session.fetchall(
+        "SELECT severity, status, COUNT(*) AS n FROM audit_findings"
         " WHERE buyer_id = ? GROUP BY severity, status",
         (buyer_id,),
     )
@@ -196,9 +205,13 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
     buyer_audit_score = max(min(buyer_audit_score, Decimal(100)), Decimal(0))
     buyer_audit_verdict = verdict_of(
         (has_value(overdue_actions, "severity", "critical"), "critical_overdue"),
-        (bool(overdue_actions), "overdue_present"), (bool(open_findings), "open_findings"),
-        default="clear")
-    return buyer_audit_verdict, dated_payload( as_of, buyer=audit_buyer["code"],
+        (bool(overdue_actions), "overdue_present"),
+        (bool(open_findings), "open_findings"),
+        default="clear",
+    )
+    return buyer_audit_verdict, dated_payload(
+        as_of,
+        buyer=audit_buyer["code"],
         findings=total_findings,
         open_findings=open_findings,
         closed_findings=closed_findings,
@@ -207,5 +220,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         verified_actions=verified,
         open_actions=len(open_actions),
         overdue_actions=len(overdue_actions),
-        closure_rate_pct=closure_rate, exposure=q2(exposure), audit_score=q2(buyer_audit_score),
+        closure_rate_pct=closure_rate,
+        exposure=q2(exposure),
+        audit_score=q2(buyer_audit_score),
     )

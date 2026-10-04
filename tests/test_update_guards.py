@@ -29,8 +29,7 @@ def test_invoice_amount_cannot_drop_below_paid(factory: Cli) -> None:
 def test_invoice_buyer_must_match_order_buyer(factory: Cli) -> None:
     factory.buyer("B-02", name="Second Buyer", country="FR")
     make_invoice(factory, amount="100.00")
-    refused = factory.refused( "invoice update", key="INV-1", buyer_id="B-02", error="update_guard"
-    )
+    refused = factory.refused("invoice update", key="INV-1", buyer_id="B-02", error="update_guard")
     assert refused["details"]["field"] == "buyer_id"
 
 
@@ -76,8 +75,7 @@ def test_order_buyer_and_style_locked_by_dependents(factory: Cli) -> None:
 def test_roll_length_cannot_drop_below_reserved_or_inspected(factory: Cli) -> None:
     inspect_roll_ok(factory)
     reserve(factory, "RSV-G", "900")
-    refused = factory.refused( "fabric-roll update", key="R-1", length_m="800", error="update_guard"
-    )
+    refused = factory.refused("fabric-roll update", key="R-1", length_m="800", error="update_guard")
     assert refused["details"]["field"] == "length_m"
     assert factory.ok("fabric-roll show", key="R-1")["length_m"] == "1500"
     renamed = factory.ok("fabric-roll update", key="R-1", supplier="Mill B")
@@ -85,8 +83,8 @@ def test_roll_length_cannot_drop_below_reserved_or_inspected(factory: Cli) -> No
 
 
 def test_subcontract_and_cutplan_quantity_floors(factory: Cli) -> None:
-    factory.subcontract_order( "SUB-G", vendor="WashCo", process="washing", quantity=100,
-        rate_cents_per_piece="0.40",
+    factory.subcontract_order(
+        "SUB-G", vendor="WashCo", process="washing", quantity=100, rate_cents_per_piece="0.40"
     )
     factory.ok("subcontract-order receive", key="SUB-G", received=70, rejected=10)
     sub_refused = factory.refused(
@@ -122,8 +120,7 @@ def test_buyer_currency_locked_by_order_without_invoice(factory: Cli) -> None:
 def test_lc_share_cannot_exceed_order(factory: Cli) -> None:
     factory.lc_milestone("LC-G1", name="Deposit", pct_bp=6000, due_date="2026-02-01")
     factory.lc_milestone("LC-G2", name="Balance", pct_bp=4000, due_date="2026-04-01")
-    refused = factory.refused( "lc-milestone update", key="LC-G2", pct_bp=5000, error="update_guard"
-    )
+    refused = factory.refused("lc-milestone update", key="LC-G2", pct_bp=5000, error="update_guard")
     assert refused["details"]["field"] == "pct_bp"
 
 
@@ -131,9 +128,7 @@ def test_bundle_quantity_floor_counts_only_live_rework(factory: Cli) -> None:
     factory.cut_plan("CP-G", marker_length_m="5", plies=10, planned_qty=100)
     factory.bundle("BND-G", cut_plan_id="CP-G", quantity=50)
     factory.rework_order("RW-G", bundle_id="BND-G", quantity=40, opened_date="2026-03-10")
-    refused = factory.refused(
-        "bundle update", key="BND-G", quantity=30, error="update_guard"
-    )
+    refused = factory.refused("bundle update", key="BND-G", quantity=30, error="update_guard")
     assert refused["details"]["floor"] == "40"
     factory.ok("rework-order transition", key="RW-G", to="in_progress")
     still = factory.refused("bundle update", key="BND-G", quantity=35, error="update_guard")

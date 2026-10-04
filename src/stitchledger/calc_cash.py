@@ -5,7 +5,8 @@ from __future__ import annotations
 from stitchledger.calc_margin import MARGIN_CALCS
 from stitchledger.engine import model_rows
 
-_CASH_ROWS_1 = model_rows("finance",
+_CASH_ROWS_1 = model_rows(
+    "finance",
     "penalty-cap-headroom|order_value_cents:i penalty_bp_per_week:bp cap_bp:bp=1000 "
     "accrued_cents:i|order_value:positive_int+dec:order_value_cents,"
     "penalty_bp:bp_frac:penalty_bp_per_week,cap_bp_frac:bp_frac:cap_bp,"
@@ -48,8 +49,8 @@ _CASH_ROWS_1 = model_rows("finance",
 )
 
 
-
-_CASH_ROWS_2 = model_rows("finance",
+_CASH_ROWS_2 = model_rows(
+    "finance",
     "rebate-tier|"
     "quantity:i price_cents:i tier_quantity:i rebate_bp:bp next_tier_quantity:i next_rebate_bp:bp|"
     "rebate_tier_quantity:positive_int:quantity,price:positive_int+dec:price_cents,"

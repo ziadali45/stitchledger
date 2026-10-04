@@ -17,7 +17,8 @@ from stitchledger.engine import CalcResult, Values, calcs_from, ceil, model_rows
 from stitchledger.engine import planning as C
 from stitchledger.errors import out_of_range
 
-_CAPACITY_ROWS_1 = model_rows("planning",
+_CAPACITY_ROWS_1 = model_rows(
+    "planning",
     "mm1-queue|arrivals_per_hour service_minutes|arrivals:positive,service:positive|"
     "utilisation=arrivals * service / Decimal(60);!2:queue_unstable:arrivals exceed "
     "one server at the stated service minutes::utilisation >= 1;mean_wait=utilisation "
@@ -74,15 +75,15 @@ def learning_adjusted_output(values: Values) -> CalcResult:
         learning_adjusted_total = first * units
         last_unit = first
     else:
-        learning_adjusted_total = (
-            first * Decimal(units) ** (1 + exponent) / (1 + exponent)
-        )
+        learning_adjusted_total = first * Decimal(units) ** (1 + exponent) / (1 + exponent)
         last_unit = first * Decimal(units) ** exponent
     mature_total = last_unit * units
-    return ( "learning_costly"
+    return (
+        "learning_costly"
         if learning_adjusted_total > mature_total * Decimal("1.1")
         else "near_mature"
-    ), { "units": units,
+    ), {
+        "units": units,
         "learning_exponent": v.quantize(exponent, "0.0001"),
         "last_unit_minutes": v.quantize(last_unit, "0.0001"),
         "cumulative_minutes": v.quantize(learning_adjusted_total),
@@ -177,9 +178,8 @@ def poisson_spares(values: Values) -> CalcResult:
     }
 
 
-
-
-_CAPACITY_ROWS_2 = model_rows("planning",
+_CAPACITY_ROWS_2 = model_rows(
+    "planning",
     "littles-law-check|wip_pieces throughput_per_day stated_lead_days|wip:positive,"
     "throughput:positive,stated:positive|implied=wip / throughput;"
     "littles_law_gap=implied - stated|lead_time_understated lead_time_honest "
@@ -203,10 +203,7 @@ _CAPACITY_ROWS_2 = model_rows("planning",
     "a sewing line, including its ramp.~A copied line earns ramp efficiency during its "
     "learning days and full margin after, payback counts both phases exactly instead "
     "of dividing cost by mature margin, which flatters every replication proposal by "
-    "the length of the ramp."
+    "the length of the ramp.",
 )
 
-CAPACITY_MODEL_CALCS = (
-    calcs_from(__name__) + _CAPACITY_ROWS_1 +
-    _CAPACITY_ROWS_2
-)
+CAPACITY_MODEL_CALCS = calcs_from(__name__) + _CAPACITY_ROWS_1 + _CAPACITY_ROWS_2

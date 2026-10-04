@@ -45,16 +45,31 @@ def test_learning_curve_forecast_matches_hand_oracle(factory: Cli) -> None:
     assert payload["learning"] == 1
     assert payload["forecast_produced"] == "8091.85"
     row = only_row(
-        payload, line="L-1", state="learning", confidence="low", usable_days=3,
-        window_produced=768, window_dhu="1.56", earned_minutes="9600.00",
-        attended_minutes=21120, window_efficiency_pct="45.45",
-        latest_efficiency_pct="62.50", slope_pct_per_day="23.4375",
-        cumulative_produced=768, learning_exponent="0.5000",
-        gain_per_doubling_pct="41.42", fit_r_squared="1.0000",
-        blended_smv_minutes="12.5000", forecast_operators=24, forecast_days=7,
-        forecast_produced="8091.85", forecast_good_pieces="7965.41",
-        forecast_avg_daily="1155.98", forecast_efficiency_pct="125.43",
-        forecast_end_efficiency_pct="190.13", days_to_target=3,
+        payload,
+        line="L-1",
+        state="learning",
+        confidence="low",
+        usable_days=3,
+        window_produced=768,
+        window_dhu="1.56",
+        earned_minutes="9600.00",
+        attended_minutes=21120,
+        window_efficiency_pct="45.45",
+        latest_efficiency_pct="62.50",
+        slope_pct_per_day="23.4375",
+        cumulative_produced=768,
+        learning_exponent="0.5000",
+        gain_per_doubling_pct="41.42",
+        fit_r_squared="1.0000",
+        blended_smv_minutes="12.5000",
+        forecast_operators=24,
+        forecast_days=7,
+        forecast_produced="8091.85",
+        forecast_good_pieces="7965.41",
+        forecast_avg_daily="1155.98",
+        forecast_efficiency_pct="125.43",
+        forecast_end_efficiency_pct="190.13",
+        days_to_target=3,
         target_date="2026-03-28",
         # The curve reaches 85% at 48 * (0.85/0.15625)^2 = 1420.49 pieces.
         extra_pieces_to_target="652.49",
@@ -91,8 +106,12 @@ def test_declining_curve_never_reaches_target(factory: Cli) -> None:
     assert payload["verdict"] == "efficiency_declining"
     assert payload["declining"] == 1
     row = only_row(
-        payload, state="declining", slope_pct_per_day="-23.4375", days_to_target=None,
-        target_date=None, extra_pieces_to_target=None,
+        payload,
+        state="declining",
+        slope_pct_per_day="-23.4375",
+        days_to_target=None,
+        target_date=None,
+        extra_pieces_to_target=None,
     )
     assert row["learning_exponent"].startswith("-")
     assert row["meets_target"] is False
@@ -131,9 +150,16 @@ def test_insufficient_data_counts_excluded_and_prior_production(factory: Cli) ->
     payload = _forecast(factory, negative=True)
     assert payload["verdict"] == "forecast_insufficient_data"
     only_row(
-        payload, state="insufficient_data", confidence="none", days_observed=1,
-        usable_days=0, excluded_days=1, excluded_produced=50, cumulative_produced=150,
-        window_efficiency_pct=None, learning_exponent=None,
+        payload,
+        state="insufficient_data",
+        confidence="none",
+        days_observed=1,
+        usable_days=0,
+        excluded_days=1,
+        excluded_produced=50,
+        cumulative_produced=150,
+        window_efficiency_pct=None,
+        learning_exponent=None,
     )
 
 
@@ -145,8 +171,12 @@ def test_implausible_curve_stops_before_two_hundred_percent(factory: Cli) -> Non
     assert payload["verdict"] == "forecast_implausible"
     assert payload["implausible"] == 1
     only_row(
-        payload, state="implausible", forecast_days=7, forecast_produced="8091.85",
-        forecast_end_efficiency_pct="190.13", days_to_target=3,
+        payload,
+        state="implausible",
+        forecast_days=7,
+        forecast_produced="8091.85",
+        forecast_end_efficiency_pct="190.13",
+        days_to_target=3,
     )
 
 
@@ -160,6 +190,10 @@ def test_forecast_parameters_are_range_checked(factory: Cli) -> None:
         {"target_efficiency_pct": "201"},
     ):
         factory.refused(
-            "sewing-line efficiency-trend", as_of=AS_OF, mode="forecast",
-            expect=2, error="out_of_range", **fields,
+            "sewing-line efficiency-trend",
+            as_of=AS_OF,
+            mode="forecast",
+            expect=2,
+            error="out_of_range",
+            **fields,
         )

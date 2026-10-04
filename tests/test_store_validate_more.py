@@ -50,12 +50,15 @@ def test_identifier_allowlists(session: Session) -> None:
 
 
 def test_insert_update_audit_trail(session: Session) -> None:
-    buyer_id = session.insert( "buyers",
+    buyer_id = session.insert(
+        "buyers",
         {"code": "B-1", "name": "One", "created_at": now_iso()},
         actor="amina",
         action="buyer.create",
     )
-    session.update("buyers", buyer_id,
+    session.update(
+        "buyers",
+        buyer_id,
         {"name": "One Renamed", "country": "DE"},
         actor="amina",
         action="buyer.update",
@@ -74,12 +77,16 @@ def test_insert_update_audit_trail(session: Session) -> None:
 
 def test_nested_transaction_savepoint_rollback(session: Session) -> None:
     with session.transaction():
-        session.insert("buyers", {"code": "B-OUT", "name": "Outer", "created_at": now_iso()},
+        session.insert(
+            "buyers",
+            {"code": "B-OUT", "name": "Outer", "created_at": now_iso()},
             actor="a",
             action="buyer.create",
         )
         with pytest.raises(RuntimeError), session.transaction():
-            session.insert("buyers", {"code": "B-IN", "name": "Inner", "created_at": now_iso()},
+            session.insert(
+                "buyers",
+                {"code": "B-IN", "name": "Inner", "created_at": now_iso()},
                 actor="a",
                 action="buyer.create",
             )
@@ -92,7 +99,9 @@ def test_nested_transaction_savepoint_rollback(session: Session) -> None:
 
 def test_outer_transaction_rollback_discards_audit(session: Session) -> None:
     with pytest.raises(RuntimeError), session.transaction():
-        session.insert("buyers", {"code": "B-X", "name": "Gone", "created_at": now_iso()},
+        session.insert(
+            "buyers",
+            {"code": "B-X", "name": "Gone", "created_at": now_iso()},
             actor="a",
             action="buyer.create",
         )
@@ -128,7 +137,8 @@ def test_migration_registry_shape() -> None:
             assert "DROP TABLE" not in statement.upper()
 
 
-@pytest.mark.parametrize( ("raw", "expected"),
+@pytest.mark.parametrize(
+    ("raw", "expected"),
     [("0", 0), ("0.00", 0), ("1", 100), ("1.2", 120), ("1.23", 123), ("999999.99", 99999999)],
 )
 def test_money_parsing_table(raw: str, expected: int) -> None:
@@ -163,7 +173,8 @@ def test_like_escaping_and_quantize() -> None:
 
 def test_session_actor_attributes_audited_writes(session: Session) -> None:
     session.actor = "amina"
-    row_id = session.insert( "actors",
+    row_id = session.insert(
+        "actors",
         {
             "code": "amina",
             "name": "Amina",

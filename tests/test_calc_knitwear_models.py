@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "knit-gauge-needles|gauge_per_inch,bed_width_inch",
+CASES = calc_rows(
+    "knit-gauge-needles|gauge_per_inch,bed_width_inch",
     "14;52|needle_count=728;pitch_mm=1.814;verdict=knit_fine_gauge",
     "knit-loop-length|yarn_m,courses,wales",
     "120;400;300|loop_length_mm=1.000;total_loops=120000;verdict=loop_tight",
@@ -44,7 +45,8 @@ def test_knitwear_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = refusal_rows( "knit-gauge-needles|gauge_per_inch=0;bed_width_inch=52",
+REFUSALS = refusal_rows(
+    "knit-gauge-needles|gauge_per_inch=0;bed_width_inch=52",
     "knit-loop-length|yarn_m=0;courses=400;wales=300",
     "knit-course-density|courses=0;length_cm=70",
     "knit-wale-density|wales=0;width_cm=60",

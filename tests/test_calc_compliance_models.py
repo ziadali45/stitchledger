@@ -8,7 +8,8 @@ from stitchledger.engine import run_calc
 
 
 def test_needle_control_missing_fragment_fails() -> None:
-    needle_case = { "issued": "120",
+    needle_case = {
+        "issued": "120",
         "intact_returned": "112",
         "broken_complete": "7",
         "broken_missing_fragment": "1",
@@ -221,5 +222,3 @@ CHILD_CASES = calc_rows(
 @calc_cases(CHILD_CASES, group="quality")
 def test_childrenswear_exact_outcomes() -> None:
     """Childrenswear case table above carries the exact assertions."""
-
-

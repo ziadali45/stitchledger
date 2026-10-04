@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-TRADE_FINANCE_MODEL_CALCS = model_rows("finance",
+TRADE_FINANCE_MODEL_CALCS = model_rows(
+    "finance",
     "supply-chain-finance-cost|invoice_value:m annual_rate_bp:bp days_early:i|"
     "invoice_cents:positive_int,annual_rate:bp_frac,days_early:positive_int|"
     "discount=Decimal(invoice_cents) * annual_rate * days_early / 365|"
@@ -122,7 +123,8 @@ TRADE_FINANCE_MODEL_CALCS = model_rows("finance",
     "insured and how much still moves with the rate.",
 )
 
-TAX_MODEL_CALCS = model_rows("finance",
+TAX_MODEL_CALCS = model_rows(
+    "finance",
     "loan-interest-total|loan:m rate_bp:bp years:i|loan_cents:positive_int,"
     "rate_share:bp_frac,year_count:positive_int|"
     "interest_cents=ceil(Decimal(loan_cents) * rate_share * year_count);"
@@ -221,5 +223,5 @@ TAX_MODEL_CALCS = model_rows("finance",
     "depreciable_cents=cost_cents - residual_cents|Straight-line depreciation per year "
     "and per month.~Cost less residual over life is the annual charge, monthly figure "
     "states what each production month must carry for the machine, beside maintenance "
-    "and energy."
+    "and energy.",
 )

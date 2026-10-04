@@ -56,10 +56,7 @@ def test_propose_assignment_skill_constraint_oracle() -> None:
         BalancingOperator(code="OP-D", grade="D", efficiency=Decimal(1)),
     ]
     proposal = propose_assignment(operations, roster)
-    assert [[op.code for op in station] for station in proposal.assignments] == [
-        ["OP-A"],
-        ["OP-B"],
-    ]
+    assert [[op.code for op in station] for station in proposal.assignments] == [["OP-A"], ["OP-B"]]
     assert proposal.pitch == Decimal(6)
     assert proposal.bottleneck_index == 1
     assert [(op.code, reason) for op, reason in proposal.idle] == [
@@ -71,16 +68,18 @@ def test_line_balance_optimisation_and_target(factory: Cli) -> None:
     factory.style("ST-200", name="Shirt", category="woven_top", smv_minutes="19")
     for seq, name, smv in ((1, "Collar set", "9"), (2, "Sleeve set", "5"), (3, "Side seam", "5")):
         factory.create(
-            "operation", style_id="ST-200", seq=seq, name=name, machine="single_needle",
+            "operation",
+            style_id="ST-200",
+            seq=seq,
+            name=name,
+            machine="single_needle",
             smv_minutes=smv,
         )
     for index in range(1, 7):
         add_operator(factory, f"OP-{index}", "B")
     # Roster supplies the headcount; target 160/shift at full
     # efficiency needs pitch 3, so ceil(9/3)/ceil(5/3)/ceil(5/3).
-    payload = factory.ok(
-        "style line-balance", key="ST-200", line_id="L-1", target_output=160
-    )
+    payload = factory.ok("style line-balance", key="ST-200", line_id="L-1", target_output=160)
     assert payload["operators"] == 6
     assert [row["operators"] for row in payload["rows"]] == [3, 2, 1]
     optimisation = payload["optimisation"]
@@ -129,8 +128,7 @@ def test_line_balance_skill_constraint_cost_stated(factory: Cli) -> None:
     # anything, so the proposed pitch is worse than the unconstrained
     # proportional baseline -- stated, not hidden.
     factory.create(
-        "operation", seq=3, name="Buttonhole", machine="buttonhole", smv_minutes="1.0",
-        grade="A",
+        "operation", seq=3, name="Buttonhole", machine="buttonhole", smv_minutes="1.0", grade="A"
     )
     add_operator(factory, "OP-A", "A")
     add_operator(factory, "OP-B1", "B")
@@ -139,11 +137,7 @@ def test_line_balance_skill_constraint_cost_stated(factory: Cli) -> None:
     payload = factory.ok("style line-balance", key="ST-100", operators=4, line_id="L-1")
     optimisation = payload["optimisation"]
     assigned = {row["operation"]: row["operators"] for row in optimisation["rows"]}
-    assert assigned == {
-        "Join shoulders": ["OP-B2"],
-        "Hem": ["OP-B1"],
-        "Buttonhole": ["OP-A"],
-    }
+    assert assigned == {"Join shoulders": ["OP-B2"], "Hem": ["OP-B1"], "Buttonhole": ["OP-A"]}
     assert optimisation["idle_operators"] == [
         {"operator": "OP-D", "grade": "D", "reason": "grade_below_all_operations"}
     ]
@@ -156,9 +150,7 @@ def test_line_balance_skill_constraint_cost_stated(factory: Cli) -> None:
 def test_line_balance_target_without_line(factory: Cli) -> None:
     # Seeded 2.5 + 10 SMV; 960/shift over 480 minutes needs pitch
     # 0.5 and exactly the 25 stated operators, split 5/20.
-    payload = factory.ok(
-        "style line-balance", key="ST-100", operators=25, target_output=960
-    )
+    payload = factory.ok("style line-balance", key="ST-100", operators=25, target_output=960)
     assert "optimisation" not in payload
     simulation = payload["target_simulation"]
     assert [row["operators_needed"] for row in simulation["rows"]] == [5, 20]
@@ -167,9 +159,7 @@ def test_line_balance_target_without_line(factory: Cli) -> None:
 
 
 def test_line_balance_depth_refusals(factory: Cli) -> None:
-    factory.refused(
-        "style line-balance", key="ST-100", line_id="L-1", error="no_active_operators"
-    )
+    factory.refused("style line-balance", key="ST-100", line_id="L-1", error="no_active_operators")
     add_operator(factory, "OP-1", "B")
     for fields, expect, error in (
         ({"operators": 25, "line_id": "L-1"}, 1, "operator_count_mismatch"),
@@ -177,6 +167,4 @@ def test_line_balance_depth_refusals(factory: Cli) -> None:
         ({"operators": 25, "target_output": 0}, 2, "out_of_range"),
         ({"operators": 25, "target_output": 960, "efficiency_bp": 0}, 1, "zero_efficiency"),
     ):
-        factory.refused(
-            "style line-balance", key="ST-100", expect=expect, error=error, **fields
-        )
+        factory.refused("style line-balance", key="ST-100", expect=expect, error=error, **fields)

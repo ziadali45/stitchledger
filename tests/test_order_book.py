@@ -16,15 +16,17 @@ def _book(factory: Cli) -> None:
     # confirmed, so overdue-open at 2026-04-10.
     factory.buyer("B-02", name="Southwind")
     factory.buyer("B-EUR", name="Euro Buyer", currency="EUR")
-    factory.purchase_order("PO-2", quantity=500, unit_price_cents="10.00",
-                           ship_date="2026-04-15")
+    factory.purchase_order("PO-2", quantity=500, unit_price_cents="10.00", ship_date="2026-04-15")
     factory.ok("purchase-order transition", key="PO-2", to="in_production")
-    factory.purchase_order("PO-3", buyer_id="B-02", quantity=100,
-                           unit_price_cents="5.00", ship_date="2026-05-20")
-    factory.purchase_order("PO-4", buyer_id="B-EUR", quantity=200,
-                           unit_price_cents="20.00", ship_date="2026-05-10")
-    factory.purchase_order("PO-5", buyer_id="B-EUR", quantity=50,
-                           unit_price_cents="10.00", ship_date="2026-04-20")
+    factory.purchase_order(
+        "PO-3", buyer_id="B-02", quantity=100, unit_price_cents="5.00", ship_date="2026-05-20"
+    )
+    factory.purchase_order(
+        "PO-4", buyer_id="B-EUR", quantity=200, unit_price_cents="20.00", ship_date="2026-05-10"
+    )
+    factory.purchase_order(
+        "PO-5", buyer_id="B-EUR", quantity=50, unit_price_cents="10.00", ship_date="2026-04-20"
+    )
     factory.ok("purchase-order transition", key="PO-5", to="in_production")
     factory.ok("purchase-order transition", key="PO-5", to="shipped")
     factory.purchase_order("PO-6", quantity=999, ship_date="2026-05-01")
@@ -35,17 +37,18 @@ def _book(factory: Cli) -> None:
 
 def test_summary_by_buyer_status_month_exact_cents(factory: Cli) -> None:
     _book(factory)
-    result = factory.negative("planning order-board", as_of="2026-04-10",
-                              order_book_months=3)
+    result = factory.negative("planning order-board", as_of="2026-04-10", order_book_months=3)
     assert result["mode"] == "order_book_summary"
     assert result["verdict"] == "order_book_overdue"
     assert result["window"] == {
-        "from_date": "2026-04-01", "to_date": "2026-06-30", "months": 3,
-        "month_list": ["2026-04", "2026-05", "2026-06"]}
+        "from_date": "2026-04-01",
+        "to_date": "2026-06-30",
+        "months": 3,
+        "month_list": ["2026-04", "2026-05", "2026-06"],
+    }
     assert result["orders"] == 5
     assert result["currencies"] == ["EUR", "USD"]
-    assert result["excluded"] == {"cancelled_in_window": 1,
-                                  "before_window": 1, "after_window": 1}
+    assert result["excluded"] == {"cancelled_in_window": 1, "before_window": 1, "after_window": 1}
     totals = {row["currency"]: row for row in result["totals"]}
     # USD: 625000 + 500x1000 + 100x500; EUR: 200x2000 + 50x1000.
     assert (totals["USD"]["orders"], totals["USD"]["quantity"]) == (3, 1600)
@@ -53,8 +56,7 @@ def test_summary_by_buyer_status_month_exact_cents(factory: Cli) -> None:
     assert totals["USD"]["value_amount"] == "11750.00"
     assert totals["USD"]["buyers"] == 2
     assert (totals["USD"]["open_orders"], totals["USD"]["open_cents"]) == (3, 1_175_000)
-    assert (totals["USD"]["overdue_orders"],
-            totals["USD"]["overdue_cents"]) == (1, 625_000)
+    assert (totals["USD"]["overdue_orders"], totals["USD"]["overdue_cents"]) == (1, 625_000)
     # 1175000 / 1600 pieces = 734.375c, half-up.
     assert totals["USD"]["weighted_unit_price_cents"] == "734.38"
     assert (totals["EUR"]["orders"], totals["EUR"]["quantity"]) == (2, 250)
@@ -100,10 +102,21 @@ def test_summary_by_buyer_status_month_exact_cents(factory: Cli) -> None:
             assert sum(r["quantity"] for r in rows) == totals[currency]["quantity"]
 
     assert result["concentration"] == [
-        {"currency": "EUR", "buyer": "B-EUR", "value_cents": 450_000,
-         "share_pct": "100.00", "concentrated": True},
-        {"currency": "USD", "buyer": "B-01", "value_cents": 1_125_000,
-         "share_pct": "95.74", "concentrated": True}]
+        {
+            "currency": "EUR",
+            "buyer": "B-EUR",
+            "value_cents": 450_000,
+            "share_pct": "100.00",
+            "concentrated": True,
+        },
+        {
+            "currency": "USD",
+            "buyer": "B-01",
+            "value_cents": 1_125_000,
+            "share_pct": "95.74",
+            "concentrated": True,
+        },
+    ]
     largest = {r["currency"]: r for r in result["largest_by_currency"]}
     assert (largest["USD"]["code"], largest["USD"]["value_cents"]) == ("PO-1", 625_000)
     assert largest["USD"]["share_pct"] == "53.19"
@@ -120,17 +133,16 @@ def test_summary_by_buyer_status_month_exact_cents(factory: Cli) -> None:
 def test_concentrated_then_summarised(factory: Cli) -> None:
     _book(factory)
     # May alone: one buyer per currency, nothing overdue at 05-01.
-    may = factory.negative("planning order-board", as_of="2026-05-01",
-                           order_book_months=1)
+    may = factory.negative("planning order-board", as_of="2026-05-01", order_book_months=1)
     assert may["verdict"] == "order_book_concentrated"
     assert may["orders"] == 2
     # June: three equal USD buyers, 100 x 1000c each, share 33.33.
     factory.buyer("B-03", name="Third Buyer")
     for code, buyer in (("PO-J1", "B-01"), ("PO-J2", "B-02"), ("PO-J3", "B-03")):
-        factory.purchase_order(code, buyer_id=buyer, quantity=100,
-                               unit_price_cents="10.00", ship_date="2026-06-15")
-    june = factory.ok("planning order-board", as_of="2026-06-01",
-                      order_book_months=1)
+        factory.purchase_order(
+            code, buyer_id=buyer, quantity=100, unit_price_cents="10.00", ship_date="2026-06-15"
+        )
+    june = factory.ok("planning order-board", as_of="2026-06-01", order_book_months=1)
     assert june["verdict"] == "order_book_summarised"
     assert june["currencies"] == ["USD"]
     assert june["totals"][0]["value_cents"] == 300_000
@@ -140,8 +152,7 @@ def test_concentrated_then_summarised(factory: Cli) -> None:
 
 def test_empty_window_invents_no_totals(factory: Cli) -> None:
     _book(factory)
-    result = factory.negative("planning order-board", as_of="2027-01-15",
-                              order_book_months=2)
+    result = factory.negative("planning order-board", as_of="2027-01-15", order_book_months=2)
     assert result["verdict"] == "order_book_empty"
     assert result["orders"] == 0
     assert result["totals"] == [] and result["by_month"] == []
@@ -150,17 +161,18 @@ def test_empty_window_invents_no_totals(factory: Cli) -> None:
     assert result["next_ship_date"] is None
     # Seven live orders ship before the window; the cancelled one is
     # outside it, so it is not counted as cancelled-in-window.
-    assert result["excluded"] == {"cancelled_in_window": 0,
-                                  "before_window": 7, "after_window": 0}
+    assert result["excluded"] == {"cancelled_in_window": 0, "before_window": 7, "after_window": 0}
 
 
-@pytest.mark.parametrize("fields", [
-    {"order_book_months": 37},
-    {"order_book_months": -1},
-    {"order_book_months": 3, "limit": 10},
-    {"order_book_months": 3, "limit": 0},
-])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"order_book_months": 37},
+        {"order_book_months": -1},
+        {"order_book_months": 3, "limit": 10},
+        {"order_book_months": 3, "limit": 0},
+    ],
+)
 def test_summary_refusals(factory: Cli, fields: dict[str, object]) -> None:
-    payload = factory.unusable("planning order-board", as_of="2026-04-10",
-                               **fields)
+    payload = factory.unusable("planning order-board", as_of="2026-04-10", **fields)
     assert isinstance(payload, dict) and payload["error"] == "out_of_range"

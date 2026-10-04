@@ -32,8 +32,7 @@ def test_tab_and_newline_in_notes_still_pass() -> None:
 
 def test_control_character_refuses_through_cli(factory: Cli) -> None:
     refused = factory.refused_create(
-        "buyer", "B-CTL", name="Bad\x01Name", country="DE",
-        error="control_character", expect=2,
+        "buyer", "B-CTL", name="Bad\x01Name", country="DE", error="control_character", expect=2
     )
     assert refused["details"]["field"] == "name"
 
@@ -43,13 +42,9 @@ def test_decimal_digit_cap() -> None:
     assert error.code == "bad_decimal"
     error = refused_call(v.parse_decimal, Decimal("9" * 31), "quantity")
     assert error.code == "bad_decimal"
-    assert v.parse_decimal("123456789.123456789", "quantity") == Decimal(
-        "123456789.123456789"
-    )
+    assert v.parse_decimal("123456789.123456789", "quantity") == Decimal("123456789.123456789")
     # Leading zeros are not significant digits.
-    assert v.parse_decimal("0.000000000000000000000000000001", "quantity") == Decimal(
-        "1E-30"
-    )
+    assert v.parse_decimal("0.000000000000000000000000000001", "quantity") == Decimal("1E-30")
 
 
 @pytest.mark.parametrize("text", ["1899-12-31", "2201-01-01", "9999-01-01"])

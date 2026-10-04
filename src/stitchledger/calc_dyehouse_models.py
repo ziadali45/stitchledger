@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-DYEHOUSE_MODEL_CALCS = model_rows("production",
+DYEHOUSE_MODEL_CALCS = model_rows(
+    "production",
     "dyehouse-water-per-kg|water_litres fabric_kg batches:i|water_litres:positive,"
     "fabric_kg:positive,batch_count:positive_int|per_kg=water_litres / fabric_kg|"
     "water_heavy water_standard per_kg > 80|litres_per_kg~=per_kg;"
@@ -108,7 +109,9 @@ DYEHOUSE_MODEL_CALCS = model_rows("production",
     "dyehouse bottleneck is machine size or cycle discipline.",
 )
 
-DYE_PROCESS_CALCS = model_rows("production", "dyeing-cycle-time|start_temp_c "
+DYE_PROCESS_CALCS = model_rows(
+    "production",
+    "dyeing-cycle-time|start_temp_c "
     "target_temp_c heat_rate_c_per_minute hold_minutes cool_rate_c_per_minute "
     "drain_minutes=10|start:decimal,target:positive,heat_rate:positive,hold:positive,"
     "cool_rate:positive,drain:decimal|rise=max(target - start, Decimal(0));"
@@ -154,5 +157,5 @@ DYE_PROCESS_CALCS = model_rows("production", "dyeing-cycle-time|start_temp_c "
     "of fabric.~Reactive dyeing wash-off is where the water goes: one hot wash at the "
     "stated ratio plus cold rinses at the dyeing ratio. Litres per kilogram is the "
     "figure effluent consent and water costing share, so it is stated beside the batch "
-    "total."
+    "total.",
 )

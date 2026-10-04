@@ -34,14 +34,17 @@ def shipment_documents(session: Session, shipment_id: int) -> BoardResult:
         (shipment_id,),
     )
     linked_pieces = row_int(shipment_documents_cartons, "pieces")
-    final = session.fetchone( "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
-        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1", (po_id,),
+    final = session.fetchone(
+        "SELECT result FROM inspections WHERE po_id = ? AND kind = 'final'"
+        " AND status = 'closed' ORDER BY inspected_date DESC, id DESC LIMIT 1",
+        (po_id,),
     )
     final_result = str(final["result"]) if final else "none"
     shipment_documents_invoices = session.fetch_aggregate(
         "SELECT COUNT(*) AS invoices, COALESCE(SUM(amount_cents), 0) AS amount,"
         " COALESCE(SUM(paid_cents), 0) AS paid FROM invoices"
-        " WHERE po_id = ? AND status != 'void'", (po_id,),
+        " WHERE po_id = ? AND status != 'void'",
+        (po_id,),
     )
     invoice_count = row_int(shipment_documents_invoices, "invoices")
     invoice_amount = row_int(shipment_documents_invoices, "amount")
@@ -51,7 +54,8 @@ def shipment_documents(session: Session, shipment_id: int) -> BoardResult:
         " COALESCE(SUM(CASE WHEN status IN ('claimed', 'paid')"
         " THEN amount_cents ELSE 0 END), 0) AS claimed,"
         " COALESCE(SUM(CASE WHEN status = 'paid' THEN amount_cents ELSE 0 END), 0) AS paid"
-        " FROM lc_milestones WHERE po_id = ?", (po_id,),
+        " FROM lc_milestones WHERE po_id = ?",
+        (po_id,),
     )
     lc_total = row_int(lc, "total")
     lc_claimed = row_int(lc, "claimed")
@@ -67,14 +71,16 @@ def shipment_documents(session: Session, shipment_id: int) -> BoardResult:
         missing.append("tracking_missing")
     if lc_total and lc_claimed < lc_total:
         missing.append("lc_unclaimed")
-    return ("complete" if not missing else "incomplete"), { "shipment": shipment["code"],
+    return ("complete" if not missing else "incomplete"), {
+        "shipment": shipment["code"],
         "po_id": po_id,
         "quantity": shipment_documents_quantity,
         "linked_cartons": row_int(shipment_documents_cartons, "cartons")
         if shipment_documents_cartons
         else 0,
         "linked_pieces": linked_pieces,
-        "linked_weight_kg": str( v.quantize(
+        "linked_weight_kg": str(
+            v.quantize(
                 Decimal(str(shipment_documents_cartons["weight_kg"]))
                 if shipment_documents_cartons
                 else Decimal(0),
@@ -114,7 +120,10 @@ def buyer_concentration(session: Session) -> BoardResult:
             else Decimal(0)
         )
         herfindahl += buyer_concentration_share * buyer_concentration_share
-        out.append( { "buyer": row["buyer"], "orders": row_int(row, "orders"),
+        out.append(
+            {
+                "buyer": row["buyer"],
+                "orders": row_int(row, "orders"),
                 "value_cents": buyer_concentration_value,
                 "share_pct": str(v.quantize(buyer_concentration_share, "0.01")),
             }

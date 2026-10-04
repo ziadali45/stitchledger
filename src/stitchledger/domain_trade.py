@@ -29,7 +29,8 @@ def po_value_cents(po: dict[str, object]) -> int:
 def _milestone_rows(session: Session, po_id: int) -> list[Payload]:
     return session.fetchall(
         "SELECT id, code, name, pct_bp, amount_cents, due_date, status FROM lc_milestones"
-        " WHERE po_id = ? ORDER BY due_date, id", (po_id,),
+        " WHERE po_id = ? ORDER BY due_date, id",
+        (po_id,),
     )
 
 
@@ -42,7 +43,8 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
         existing = _milestone_rows(session, po_id)
         allocated_bp = sum(row_int(row, "pct_bp") for row in existing)
         if allocated_bp + pct_bp > 10000:
-            refuse("lc_over_allocated",
+            refuse(
+                "lc_over_allocated",
                 f"milestone shares would total {allocated_bp + pct_bp} bp, over 10000",
                 allocated_bp=allocated_bp,
             )
@@ -57,7 +59,8 @@ def create_lc_milestone(session: Session, raw: dict[str, object], *, actor: str)
                     rounding=ROUND_HALF_UP
                 )
             )
-        record = create_record(session,
+        record = create_record(
+            session,
             entity("lc-milestone"),
             {**raw, "po_id": po_id, "pct_bp": pct_bp, "amount_cents": create_lc_amount},
             internal=True,
@@ -108,8 +111,12 @@ def move_lc_milestone(session: Session, key: object, *, to_status: str, actor: s
             raise bad_transition(
                 f"lc-milestone is {milestone['status']}, cannot move to {to_status}"
             )
-        session.transition("lc_milestones", row_int(milestone, "id"), to_status,
-            action=f"lc-milestone.{to_status}", expect_status=str(milestone["status"]),
+        session.transition(
+            "lc_milestones",
+            row_int(milestone, "id"),
+            to_status,
+            action=f"lc-milestone.{to_status}",
+            expect_status=str(milestone["status"]),
         )
         return fetch_record(session, "lc-milestone", row_int(milestone, "id"))
 
@@ -120,7 +127,8 @@ def cost_variance(session: Session, po_id: int) -> BoardResult:
     variance_style = fetch_record(session, "style", row_int(cost_variance_order, "style_id"))
     cost_variance_rows = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total, COUNT(*) AS entries"
-        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category", (po_id,),
+        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY category",
+        (po_id,),
     )
     actual = sum(row_int(row, "total") for row in cost_variance_rows)
     cost_variance_quantity = row_int(cost_variance_order, "quantity")
@@ -223,12 +231,17 @@ class _LandedRoute(NamedTuple):
     landed_cents: int
 
 
-def _route_cents(raw: Mapping[str, object], field: str, label: str,
-                 *, positive: bool = False) -> int:
+def _route_cents(
+    raw: Mapping[str, object], field: str, label: str, *, positive: bool = False
+) -> int:
     # Shipment values dwarf the generic 10m-cent helper cap, so state the
     # bound here; parse_int still refuses bools and non-integers typed.
-    return v.require_range(v.parse_int(raw.get(field), f"{label}.{field}"),
-                           f"{label}.{field}", 1 if positive else 0, 10**12)
+    return v.require_range(
+        v.parse_int(raw.get(field), f"{label}.{field}"),
+        f"{label}.{field}",
+        1 if positive else 0,
+        10**12,
+    )
 
 
 def _parse_route(raw: object, index: int, deadline_days: int) -> _LandedRoute:
@@ -238,18 +251,25 @@ def _parse_route(raw: object, index: int, deadline_days: int) -> _LandedRoute:
     code = v.require_code(raw.get("code"), f"{label}.code")
     currency = v.require_text(raw.get("currency"), f"{label}.currency", max_len=3)
     if len(currency) != 3 or not all("A" <= char <= "Z" for char in currency):
-        fail("bad_currency", f"{label}.currency {currency!r} must be a 3-letter code",
-             field=f"{label}.currency")
+        fail(
+            "bad_currency",
+            f"{label}.currency {currency!r} must be a 3-letter code",
+            field=f"{label}.currency",
+        )
     goods = _route_cents(raw, "goods_cents", label, positive=True)
     freight = _route_cents(raw, "freight_cents", label)
     insurance = _route_cents(raw, "insurance_cents", label)
     # Duty may exceed 100% on punitive tariffs, so bp_range's cap is too low.
-    duty_bp = v.require_range(v.parse_int(raw.get("duty_bp"), f"{label}.duty_bp"),
-                              f"{label}.duty_bp", 0, 20_000)
+    duty_bp = v.require_range(
+        v.parse_int(raw.get("duty_bp"), f"{label}.duty_bp"), f"{label}.duty_bp", 0, 20_000
+    )
     transit = v.positive_int(raw.get("transit_days"), f"{label}.transit_days", high=3_650)
     late_prob_bp = v.bp_range(raw.get("late_probability_bp", 0), f"{label}.late_probability_bp")
-    penalty_per_day = _route_cents(raw, "late_penalty_cents_per_day", label) \
-        if "late_penalty_cents_per_day" in raw else 0
+    penalty_per_day = (
+        _route_cents(raw, "late_penalty_cents_per_day", label)
+        if "late_penalty_cents_per_day" in raw
+        else 0
+    )
     # Duty is charged on CIF (goods + freight + insurance), so a freight
     # rise also raises duty; that coupling drives the sensitivity below.
     cif = goods + freight + insurance
@@ -259,28 +279,46 @@ def _parse_route(raw: object, index: int, deadline_days: int) -> _LandedRoute:
     # times the per-day penalty over the days past the deadline. Each
     # component rounds half-up to an exact cent before summing, so the
     # landed total is reproducible from the stated components.
-    penalty = int(v.quantize(
-        Decimal(late_prob_bp) / 10_000 * late_days * penalty_per_day, "1"))
-    return _LandedRoute(code, v.require_text(raw.get("mode"), f"{label}.mode", max_len=64),
-                        currency, goods, freight, insurance, cif, duty_bp, duty,
-                        transit, late_days, penalty, cif + duty + penalty)
+    penalty = int(v.quantize(Decimal(late_prob_bp) / 10_000 * late_days * penalty_per_day, "1"))
+    return _LandedRoute(
+        code,
+        v.require_text(raw.get("mode"), f"{label}.mode", max_len=64),
+        currency,
+        goods,
+        freight,
+        insurance,
+        cif,
+        duty_bp,
+        duty,
+        transit,
+        late_days,
+        penalty,
+        cif + duty + penalty,
+    )
 
 
 def _route_row(route: _LandedRoute) -> dict[str, object]:
     duty_factor = 1 + Decimal(route.duty_bp) / 10_000
     return {
-        "code": route.code, "mode": route.mode, "currency": route.currency,
-        "goods_cents": route.goods_cents, "freight_cents": route.freight_cents,
-        "insurance_cents": route.insurance_cents, "cif_cents": route.cif_cents,
-        "duty_bp": route.duty_bp, "duty_cents": route.duty_cents,
-        "transit_days": route.transit_days, "late_days": route.late_days,
+        "code": route.code,
+        "mode": route.mode,
+        "currency": route.currency,
+        "goods_cents": route.goods_cents,
+        "freight_cents": route.freight_cents,
+        "insurance_cents": route.insurance_cents,
+        "cif_cents": route.cif_cents,
+        "duty_bp": route.duty_bp,
+        "duty_cents": route.duty_cents,
+        "transit_days": route.transit_days,
+        "late_days": route.late_days,
         "expected_penalty_cents": route.expected_penalty_cents,
         "landed_cents": route.landed_cents,
         # Sensitivity deltas: +100bp duty costs 1% of CIF; +10% freight
         # costs the freight rise grossed up by duty on the higher CIF.
         "duty_plus_100bp_delta_cents": str(v.quantize(Decimal(route.cif_cents) / 100)),
-        "freight_plus_10pct_delta_cents": str(v.quantize(
-            Decimal(route.freight_cents) / 10 * duty_factor)),
+        "freight_plus_10pct_delta_cents": str(
+            v.quantize(Decimal(route.freight_cents) / 10 * duty_factor)
+        ),
     }
 
 
@@ -296,22 +334,23 @@ def _break_even(ranked: list[_LandedRoute], fastest: _LandedRoute) -> dict[str, 
         gap = Decimal(ranked[1].landed_cents - cheapest.landed_cents)
         # Route-specific duty rise on the cheapest route alone: each bp
         # costs CIF/10000, so headroom is the gap scaled by that rate.
-        result["duty_bp_headroom_vs_runner_up"] = str(
-            v.quantize(gap * 10_000 / cheapest.cif_cents))
+        result["duty_bp_headroom_vs_runner_up"] = str(v.quantize(gap * 10_000 / cheapest.cif_cents))
         # Freight headroom divides by (1 + duty rate): extra freight is
         # itself dutiable, so a cent of freight costs more than a cent.
         headroom = gap / (1 + Decimal(cheapest.duty_bp) / 10_000)
         result["freight_cents_headroom_vs_runner_up"] = str(v.quantize(headroom))
         if cheapest.freight_cents:
             result["freight_headroom_pct"] = str(
-                v.quantize(headroom * 100 / cheapest.freight_cents))
+                v.quantize(headroom * 100 / cheapest.freight_cents)
+            )
     if fastest.code != cheapest.code and cheapest.cif_cents > fastest.cif_cents:
         # A uniform duty rise only closes the gap when the cheapest route
         # has the larger CIF; otherwise it widens the gap and no positive
         # break-even exists, stated as None rather than a negative bp.
         gap = Decimal(fastest.landed_cents - cheapest.landed_cents)
-        result["uniform_duty_delta_bp_vs_fastest"] = str(v.quantize(
-            gap * 10_000 / (cheapest.cif_cents - fastest.cif_cents)))
+        result["uniform_duty_delta_bp_vs_fastest"] = str(
+            v.quantize(gap * 10_000 / (cheapest.cif_cents - fastest.cif_cents))
+        )
     return result
 
 
@@ -340,8 +379,7 @@ def landed_cost_comparison(
         groups.setdefault(route.currency, []).append(route)
     currencies: dict[str, object] = {}
     for currency in sorted(groups):
-        ranked = sorted(groups[currency],
-                        key=lambda r: (r.landed_cents, r.transit_days, r.code))
+        ranked = sorted(groups[currency], key=lambda r: (r.landed_cents, r.transit_days, r.code))
         fastest = min(ranked, key=lambda r: (r.transit_days, r.landed_cents, r.code))
         cheapest = ranked[0]
         currencies[currency] = {
@@ -356,8 +394,7 @@ def landed_cost_comparison(
     return {"deadline_days": deadline, "route_count": len(parsed), "currencies": currencies}
 
 
-def landed_cost_board(session: Session, *, routes: str,
-                      deadline_days: int) -> BoardResult:
+def landed_cost_board(session: Session, *, routes: str, deadline_days: int) -> BoardResult:
     """Landed-cost comparison board over stated route terms.
 
     Routes state as ``code:mode:currency:goods:freight:insurance:
@@ -370,24 +407,38 @@ def landed_cost_board(session: Session, *, routes: str,
     for chunk in routes.split(";"):
         parts = [part.strip() for part in chunk.split(":")]
         if len(parts) != 10:
-            fail("bad_route",
-                 "each route states code:mode:currency:goods:freight:"
-                 "insurance:duty_bp:transit:late_probability_bp:penalty",
-                 route=chunk)
-        keys = ("code", "mode", "currency", "goods_cents", "freight_cents",
-                "insurance_cents", "duty_bp", "transit_days",
-                "late_probability_bp", "late_penalty_cents_per_day")
+            fail(
+                "bad_route",
+                "each route states code:mode:currency:goods:freight:"
+                "insurance:duty_bp:transit:late_probability_bp:penalty",
+                route=chunk,
+            )
+        keys = (
+            "code",
+            "mode",
+            "currency",
+            "goods_cents",
+            "freight_cents",
+            "insurance_cents",
+            "duty_bp",
+            "transit_days",
+            "late_probability_bp",
+            "late_penalty_cents_per_day",
+        )
         parsed.append(dict(zip(keys, parts, strict=True)))
     result = landed_cost_comparison(parsed, deadline_days=deadline_days)
     groups = result["currencies"]
     assert isinstance(groups, dict)
     rows = [
         {"currency": currency, **row}
-        for currency, group in groups.items() if isinstance(group, dict)
-        for row in group["routes"] if isinstance(row, dict)
-    ]
-    verdict = "cheapest_is_fastest" if all(
-        group["cheapest_is_fastest"] for group in groups.values()
+        for currency, group in groups.items()
         if isinstance(group, dict)
-    ) else "trade_off"
+        for row in group["routes"]
+        if isinstance(row, dict)
+    ]
+    verdict = (
+        "cheapest_is_fastest"
+        if all(group["cheapest_is_fastest"] for group in groups.values() if isinstance(group, dict))
+        else "trade_off"
+    )
     return verdict, {**result, "rows": rows}

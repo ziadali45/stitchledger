@@ -43,8 +43,12 @@ def insert_buyer(
     session: Session, code: str, name: str = "X", actor: str = "a", **extra: str
 ) -> int:
     """One audited buyer insert; the store tests state only what varies."""
-    return session.insert("buyers", {"code": code, "name": name, "created_at": now_iso(), **extra},
-                          actor=actor, action="buyer.create")
+    return session.insert(
+        "buyers",
+        {"code": code, "name": name, "created_at": now_iso(), **extra},
+        actor=actor,
+        action="buyer.create",
+    )
 
 
 @contextlib.contextmanager
@@ -57,8 +61,14 @@ def migrated_session(path: Path) -> Iterator[Session]:
 
 def update_buyer(session: Session, row_id: int, status: str, expect_status: str) -> None:
     """One audited buyer status transition guarded on the prior status."""
-    session.update("buyers", row_id, {"status": status}, actor="a",
-                   action="buyer.transition", expect={"status": expect_status})
+    session.update(
+        "buyers",
+        row_id,
+        {"status": status},
+        actor="a",
+        action="buyer.transition",
+        expect={"status": expect_status},
+    )
 
 
 def test_migration_frozen_and_contiguous() -> None:

@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-CIRCULAR_MODEL_CALCS = model_rows("planning",
+CIRCULAR_MODEL_CALCS = model_rows(
+    "planning",
     "water-footprint-garment|water_litres garments:i reuse_bp:bp=0|"
     "water_litres:positive,garment_count:positive_int,reuse_share:bp_frac|"
     "fresh_water=water_litres * (1 - reuse_share);per_garment=fresh_water / "
@@ -117,7 +118,8 @@ CIRCULAR_MODEL_CALCS = model_rows("planning",
     "substitution would remove.",
 )
 
-FREIGHT_MODEL_CALCS = model_rows("planning",
+FREIGHT_MODEL_CALCS = model_rows(
+    "planning",
     "last-mile-cost|route_km cost_per_km:m cartons:i|route_km:positive,"
     "cost_per_km:positive_int,carton_count:positive_int|total_cents=ceil(route_km * "
     "cost_per_km)|delivery_dear delivery_standard total_cents // carton_count > 500|"
@@ -216,5 +218,5 @@ FREIGHT_MODEL_CALCS = model_rows("planning",
     "avg_late_days~=late_days|Carrier on-time share with average late days when "
     "late.~On-time share alone hides how late the late shipments were, both figures "
     "together rank carriers for the next booking round instead of the cheapest quote "
-    "winning by default."
+    "winning by default.",
 )

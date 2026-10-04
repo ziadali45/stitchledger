@@ -40,7 +40,7 @@ TRADE_FINANCE_CASES = calc_rows(
 )
 
 TRADE_FINANCE_REFUSALS = refusal_rows(
-    "supply-chain-finance-cost|invoice_value=0;annual_rate_bp=730;days_early=50",
+    "supply-chain-finance-cost|invoice_value=0;annual_rate_bp=730;days_early=50"
 )
 
 

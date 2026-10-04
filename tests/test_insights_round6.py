@@ -44,8 +44,6 @@ ROUND6_REPORTS = [
 ]
 
 
-
-
 def test_every_round6_report_runs_on_seeded_factory(factory: Cli) -> None:
     assert_reports(factory, ROUND6_REPORTS)
 

@@ -49,8 +49,6 @@ def style_operations(session: Session, style_id: int) -> list[Payload]:
     return _operations_rows
 
 
-
-
 def wip_queueing_payload(
     operations: Sequence[BalancingOperation],
     assigned: Sequence[int],
@@ -108,9 +106,7 @@ def wip_queueing_payload(
             "nothing while an operation has no operator",
             operations=unmanned,
         )
-    if any(operation.smv < 0 for operation in operations) or any(
-        count < 0 for count in assigned
-    ):
+    if any(operation.smv < 0 for operation in operations) or any(count < 0 for count in assigned):
         refuse("bad_bulletin", "operation SMV and assigned operators must not be negative")
     total_smv = sum((operation.smv for operation in operations), Decimal(0))
     if total_smv <= 0:
@@ -146,9 +142,7 @@ def wip_queueing_payload(
     little_flow = Decimal(wip * 60) / forecast if forecast > 0 else None
     flow = max(raw_process, little_flow) if little_flow is not None else raw_process
     excess_wip = max(Decimal(wip) - critical_wip, Decimal(0))
-    growth = (
-        max(Decimal(release) - forecast, Decimal(0)) if release is not None else None
-    )
+    growth = max(Decimal(release) - forecast, Decimal(0)) if release is not None else None
     if release is not None and Decimal(release) > bottleneck_capacity:
         regime = "unstable_release_exceeds_bottleneck"
     elif Decimal(wip) < critical_wip:
@@ -190,9 +184,7 @@ def wip_queueing_payload(
         "bottleneck_capacity_per_hour": _q2(bottleneck_capacity),
         "raw_process_minutes": _q2(raw_process),
         "critical_wip_pieces": _q2(critical_wip),
-        "wip_shortfall_to_critical_pieces": _q2(
-            max(critical_wip - Decimal(wip), Decimal(0))
-        ),
+        "wip_shortfall_to_critical_pieces": _q2(max(critical_wip - Decimal(wip), Decimal(0))),
         "excess_wip_over_critical_pieces": _q2(excess_wip),
         "bottleneck_queue_pieces": _q2(excess_wip),
         "bottleneck_wait_minutes": _q2(excess_wip * 60 / bottleneck_capacity),
@@ -212,7 +204,10 @@ def wip_queueing_payload(
     }
 
 
-def line_balance(session: Session, style_id: int, *,
+def line_balance(
+    session: Session,
+    style_id: int,
+    *,
     operators: int | None = None,
     shift_minutes: int = 480,
     efficiency_bp: int = 10000,
@@ -220,7 +215,8 @@ def line_balance(session: Session, style_id: int, *,
     target_output: int | None = None,
     wip_pieces: int | None = None,
     release_rate_per_hour: int | None = None,
-    queue_horizon_minutes: int | None = None) -> Payload:
+    queue_horizon_minutes: int | None = None,
+) -> Payload:
     """Allocate operators across operations and derive pitch/output.
 
     With ``line_id`` the active roster supplies the headcount and a
@@ -239,8 +235,7 @@ def line_balance(session: Session, style_id: int, *,
     ):
         fail(
             "wip_required",
-            "state --wip-pieces for queueing analysis; release rate and "
-            "horizon only qualify it",
+            "state --wip-pieces for queueing analysis; release rate and horizon only qualify it",
         )
     balance_style = fetch_record(session, "style", style_id)
     minutes = v.positive_int(shift_minutes, "shift_minutes")
@@ -287,7 +282,8 @@ def line_balance(session: Session, style_id: int, *,
     bottleneck: dict[str, object] | None = None
     for row, smv, line_balance_count in zip(operations, smvs, assigned, strict=True):
         cycle = smv / line_balance_count if line_balance_count else Decimal(0)
-        line_balance_entry = { "seq": row["seq"],
+        line_balance_entry = {
+            "seq": row["seq"],
             "operation": row["name"],
             "machine": row["machine"],
             "grade": row["grade"],
@@ -298,7 +294,8 @@ def line_balance(session: Session, style_id: int, *,
         }
         line_balance_rows.append(line_balance_entry)
         if line_balance_count and (
-            bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"])) ):
+            bottleneck is None or cycle > Decimal(str(bottleneck["_cycle"]))
+        ):
             bottleneck = {**line_balance_entry, "_cycle": cycle}
     if bottleneck is None:
         refuse("bad_balance", "no operation received an operator")
@@ -310,7 +307,9 @@ def line_balance(session: Session, style_id: int, *,
     theoretical_pitch = total_smv / headcount
     balance_efficiency = theoretical_pitch / pitch if pitch > 0 else Decimal(0)
     bottleneck.pop("_cycle")
-    result: Payload = {"style": balance_style["code"], "operators": headcount,
+    result: Payload = {
+        "style": balance_style["code"],
+        "operators": headcount,
         "total_smv": str(total_smv),
         "pitch_minutes": str(v.quantize(pitch, "0.0001")),
         "theoretical_pitch_minutes": str(v.quantize(theoretical_pitch, "0.0001")),
@@ -357,9 +356,7 @@ def line_balance(session: Session, style_id: int, *,
             efficiency=efficiency,
             wip_pieces=wip_pieces,
             release_rate_per_hour=release_rate_per_hour,
-            horizon_minutes=queue_horizon_minutes
-            if queue_horizon_minutes is not None
-            else minutes,
+            horizon_minutes=queue_horizon_minutes if queue_horizon_minutes is not None else minutes,
         )
     return result
 
@@ -386,7 +383,9 @@ def skill_matrix(session: Session, line_id: int) -> Payload:
             "active": row_int(row, "active") if row else 0,
             "avg_efficiency_bp": int(str(row.get("avg_efficiency_bp") or 0)),
         }
-    return {"line": matrix_line["code"], "declared_operators": matrix_line["operators"],
+    return {
+        "line": matrix_line["code"],
+        "declared_operators": matrix_line["operators"],
         "registered": sum(row_int(row, "operators") for row in skill_matrix_rows),
         "active": sum(row_int(row, "active") for row in skill_matrix_rows),
         "grades": grades,
@@ -440,7 +439,8 @@ def skill_gaps(session: Session, line_id: int, *, style_id: object) -> BoardResu
                 }
             )
     assignments.sort(key=lambda row: int(str(row["seq"])))
-    return ("staffed" if not gaps else "gap"), { "line": gaps_line["code"],
+    return ("staffed" if not gaps else "gap"), {
+        "line": gaps_line["code"],
         "style": gaps_style["code"],
         "operations": len(operations),
         "active_operators": len(skill_gaps_operators),

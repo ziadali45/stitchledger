@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-_CAPA_ROWS_1 = model_rows("quality",
+_CAPA_ROWS_1 = model_rows(
+    "quality",
     "repeat-finding-risk|findings:i audits:i critical_findings:i=0 repeat_pairs:i=0|"
     "findings:integer:findings,audits:positive_int:audits,critical:integer:critical_findings,"
     "repeats:integer:repeat_pairs|"
@@ -52,8 +53,8 @@ _CAPA_ROWS_1 = model_rows("quality",
 )
 
 
-
-_CAPA_ROWS_2 = model_rows("quality",
+_CAPA_ROWS_2 = model_rows(
+    "quality",
     "audit-detection-sample|population:i defect_rate_bp:bp confidence_bp:bp=9500|"
     "population:positive_int:population,rate_bp:integer:defect_rate_bp,"
     "confidence_bp:integer:confidence_bp|"
@@ -69,8 +70,8 @@ _CAPA_ROWS_2 = model_rows("quality",
 )
 
 
-
-_CAPA_ROWS_3 = model_rows("quality",
+_CAPA_ROWS_3 = model_rows(
+    "quality",
     "corrective-action-payback|action_cost_cents:i recurrence_bp:bp incident_cost_cents:i "
     "horizon_years:i=3|action_cost:positive_int:action_cost_cents,"
     "recurrence_bp:integer:recurrence_bp,incident_cost:positive_int:incident_cost_cents,"
@@ -90,11 +91,7 @@ _CAPA_ROWS_3 = model_rows("quality",
     "total_remediation_hours=v.quantize(total_hours);"
     "hours_per_thousand_workers=v.quantize(per_thousand);"
     "findings_per_thousand_workers=v.quantize(Decimal(findings) * 1000 / workers)|Remediation "
-    "effort load per thousand workers from open findings.."
+    "effort load per thousand workers from open findings..",
 )
 
-CAPA_CALCS = (
-    _CAPA_ROWS_1 +
-    _CAPA_ROWS_2 +
-    _CAPA_ROWS_3
-)
+CAPA_CALCS = _CAPA_ROWS_1 + _CAPA_ROWS_2 + _CAPA_ROWS_3

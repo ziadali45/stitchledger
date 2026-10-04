@@ -17,15 +17,20 @@ from stitchledger.render import BoardResult, Payload
 from stitchledger.store import Session, row_decimal, row_int
 
 
-def overtime_plan(session: Session, line_id: int, *,
+def overtime_plan(
+    session: Session,
+    line_id: int,
+    *,
     style_id: object,
     extra_minutes: int,
-    efficiency_bp: int = 10000) -> Payload:
+    efficiency_bp: int = 10000,
+) -> Payload:
     """Extra pieces from overtime minutes at the balanced pitch."""
     overtime_line = fetch_record(session, "sewing-line", line_id)
     extra = v.positive_int(extra_minutes, "extra_minutes")
     overtime_style = fetch_record(session, "style", style_id)
-    balance = line_balance(session,
+    balance = line_balance(
+        session,
         row_int(overtime_style, "id"),
         operators=row_int(overtime_line, "operators"),
         shift_minutes=row_int(overtime_line, "shift_minutes"),
@@ -35,7 +40,9 @@ def overtime_plan(session: Session, line_id: int, *,
     efficiency = v.bp_fraction(efficiency_bp, "efficiency_bp")
     extra_pieces = Decimal(extra) / pitch * efficiency if pitch > 0 else Decimal(0)
     operator_minutes = extra * row_int(overtime_line, "operators")
-    return {"line": overtime_line["code"], "style": balance["style"],
+    return {
+        "line": overtime_line["code"],
+        "style": balance["style"],
         "extra_minutes": extra,
         "operator_minutes": operator_minutes,
         "pitch_minutes": balance["pitch_minutes"],
@@ -46,10 +53,14 @@ def overtime_plan(session: Session, line_id: int, *,
     }
 
 
-def line_rebalance_plan(session: Session, style_id: int, *,
+def line_rebalance_plan(
+    session: Session,
+    style_id: int,
+    *,
     line_id: object,
     target_hourly_output: int,
-    efficiency_bp: int = 8000) -> BoardResult:
+    efficiency_bp: int = 8000,
+) -> BoardResult:
     """Operators per operation to hit a target hourly output.
 
     Line balance allocates the crew the line has; this plan starts
@@ -107,7 +118,8 @@ def line_rebalance_plan(session: Session, style_id: int, *,
     current_output = Decimal(60) / current_pitch * efficiency if current_pitch else Decimal(0)
     shortfall = max(total_required - declared, 0)
     verdict = "rebalance_needed" if shortfall else "staffed_for_target"
-    return verdict, { "style": rebalance_style["code"],
+    return verdict, {
+        "style": rebalance_style["code"],
         "line": rebalance_line["code"],
         "target_hourly_output": target,
         "efficiency_bp": efficiency_bp,

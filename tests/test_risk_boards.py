@@ -13,10 +13,7 @@ def _inspection(factory: Cli, code: str, inspected: str) -> None:
 
 
 def _defects(factory: Cli, inspection_code: str, code: str, count: int) -> None:
-    factory.defect_record( inspection_id=inspection_code,
-        defect_code=code,
-        count=count,
-    )
+    factory.defect_record(inspection_id=inspection_code, defect_code=code, count=count)
 
 
 def test_order_risk_scoreboard_critical_when_unproduced_near_ship(factory: Cli) -> None:
@@ -91,7 +88,8 @@ def test_defect_cusum_board_drifting_code(factory: Cli) -> None:
         ("INS-JAN", "2026-01-15", 10),
         ("INS-FEB", "2026-02-15", 10),
         ("INS-MAR", "2026-03-15", 50),
-        ("INS-APR", "2026-04-15", 60), ):
+        ("INS-APR", "2026-04-15", 60),
+    ):
         _inspection(factory, defect_cusum_code, inspected)
         _defects(factory, defect_cusum_code, "OPEN-SEAM", defect_cusum_count)
     defect_cusum_payload = factory.negative("quality defect-cusum", as_of="2026-04-30", months=6)
@@ -108,7 +106,8 @@ def test_defect_cusum_board_stable_code(factory: Cli) -> None:
         ("INS-JAN", "2026-01-15", 10),
         ("INS-FEB", "2026-02-15", 12),
         ("INS-MAR", "2026-03-15", 11),
-        ("INS-APR", "2026-04-15", 13), ):
+        ("INS-APR", "2026-04-15", 13),
+    ):
         _inspection(factory, defect_cusum_code, inspected)
         _defects(factory, defect_cusum_code, "SHADE-BAND", defect_cusum_count)
     defect_cusum_result = factory.ok("quality defect-cusum", as_of="2026-04-30", months=6)
@@ -134,10 +133,8 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
 
 
 def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
-    factory.invoice( "INV-1",
-        amount_cents="7000.00",
-        issued_date="2026-03-01",
-        due_date="2026-03-27",
+    factory.invoice(
+        "INV-1", amount_cents="7000.00", issued_date="2026-03-01", due_date="2026-03-27"
     )
     cash_gap_result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_result["verdict"] == "funded_horizon"
@@ -147,7 +144,8 @@ def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
 
 def test_supplier_roll_quality_review_rate(factory: Cli) -> None:
     factory.fabric_roll("R-BAD", shade_lot="S9", supplier="CheapTex", received_date="2026-02-01")
-    factory.ok("fabric-roll inspect",
+    factory.ok(
+        "fabric-roll inspect",
         key="R-BAD",
         inspected_m="100",
         points="80",

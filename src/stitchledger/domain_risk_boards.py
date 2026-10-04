@@ -15,17 +15,20 @@ from stitchledger.sql_fragments import declared_sql
 
 order_risk_scoreboard = board_row(
     "order_risk_scoreboard",
-    declared_sql("SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"
-    " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
-    " COALESCE((SELECT SUM(produced) FROM production_entries pe"
-    "   WHERE pe.po_id = po.id), 0) AS produced,"
-    " COALESCE((SELECT SUM(quantity) FROM cartons c"
-    "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
-    " (SELECT COUNT(*) FROM tna_tasks t WHERE t.po_id = po.id"
-    "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
-    "   AS tna_overdue",
-    rt.ORDER_BUYER_FROM_SQL, OPEN_PO_WHERE,
-    rt.ORDER_BY_SHIP_DATE),
+    declared_sql(
+        "SELECT po.code AS po, b.code AS buyer, po.quantity, po.ship_date,"
+        " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship,"
+        " COALESCE((SELECT SUM(produced) FROM production_entries pe"
+        "   WHERE pe.po_id = po.id), 0) AS produced,"
+        " COALESCE((SELECT SUM(quantity) FROM cartons c"
+        "   WHERE c.po_id = po.id AND c.status != 'held'), 0) AS packed,"
+        " (SELECT COUNT(*) FROM tna_tasks t WHERE t.po_id = po.id"
+        "   AND t.status IN ('pending', 'blocked') AND t.planned_date < ?)"
+        "   AS tna_overdue",
+        rt.ORDER_BUYER_FROM_SQL,
+        OPEN_PO_WHERE,
+        rt.ORDER_BY_SHIP_DATE,
+    ),
     "po; buyer; quantity; ship_date; days_to_ship; produced; packed;"
     " tna_overdue;"
     " _pressure=dec(40) if days_to_ship <= 0"
@@ -87,8 +90,7 @@ fabric_cover_horizon = board_row(
     " state='short' if _free < 0"
     "   else 'thin' if _ratio is not None and _ratio < dec('0.25')"
     "   else 'covered'",
-    "'cover_short' if n_state('short')"
-    " else 'cover_thin' if n_state('thin') else 'cover_ok'",
+    "'cover_short' if n_state('short') else 'cover_thin' if n_state('thin') else 'cover_ok'",
     "fabric_colours=len(entries); short=n_state('short'); thin=n_state('thin')",
     doc="""Inspected free metres against held demand, by fabric and colour.
 

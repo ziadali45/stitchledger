@@ -34,7 +34,8 @@ from stitchledger.store import row_int
 
 # Single-sampling normal inspection, general level II (declared factory
 # plan table): lot-size ceiling -> (code letter, sample size).
-AQL_LOTS: tuple[tuple[int, str, int], ...] = ( (8, "A", 2),
+AQL_LOTS: tuple[tuple[int, str, int], ...] = (
+    (8, "A", 2),
     (15, "B", 3),
     (25, "C", 5),
     (50, "D", 8),
@@ -82,7 +83,8 @@ def aql_plan(lot_size: int, aql: str) -> dict[str, object]:
             # Samples above the table reuse the largest row's accept number.
             accept = AQL_ACCEPT.get(sample, AQL_ACCEPT[1250])[aql]
             accept = min(accept, sample)
-            return {"code_letter": letter,
+            return {
+                "code_letter": letter,
                 "sample_size": sample,
                 "accept_no": accept,
                 "reject_no": accept + 1,
@@ -107,7 +109,8 @@ def aql_verdict(values: Values) -> dict[str, object]:
     return plan
 
 
-_QUALITY_ROWS_1 = model_rows("quality",
+_QUALITY_ROWS_1 = model_rows(
+    "quality",
     "defect-rate-ci|inspected:i defective:i z=1.96|"
     "inspected:integer:inspected,defective:integer:defective,z:decimal:z|"
     "!2:out_of_range:defective must be within inspected::inspected <= 0 or defective > "
@@ -147,15 +150,8 @@ _QUALITY_ROWS_1 = model_rows("quality",
 )
 
 
-
-
-
-
-
-
-
-
-_QUALITY_ROWS_2 = model_rows("quality",
+_QUALITY_ROWS_2 = model_rows(
+    "quality",
     "pareto-share|top_defects:i total_defects:i|top:integer+dec:top_defects,"
     "pareto_share_total:positive_int+dec:total_defects|-|-|top_share_pct=pct(top, "
     "pareto_share_total);remaining=int(pareto_share_total - top)|Top defect share of all "
@@ -169,7 +165,9 @@ _QUALITY_ROWS_2 = model_rows("quality",
 )
 
 QUALITY_CALCS = (
-    calcs_from(__name__) + _QUALITY_ROWS_1 + _QUALITY_ROWS_2
+    calcs_from(__name__)
+    + _QUALITY_ROWS_1
+    + _QUALITY_ROWS_2
     + QUALITY_COST_CALCS
     + QUALITY_STATS_CALCS
     + SWITCHING_CALCS

@@ -152,8 +152,12 @@ class Session:
         register_decimal_sql(conn)
         # NORMAL keeps WAL durability against application crashes while
         # avoiding an fsync per small audited transaction.
-        for pragma in ("foreign_keys = ON", "busy_timeout = 30000",
-                       "journal_mode = WAL", "synchronous = NORMAL"):
+        for pragma in (
+            "foreign_keys = ON",
+            "busy_timeout = 30000",
+            "journal_mode = WAL",
+            "synchronous = NORMAL",
+        ):
             conn.execute(f"PRAGMA {pragma}")
         if not existed and path != Path(":memory:"):
             os.chmod(path, 0o600)
@@ -162,8 +166,12 @@ class Session:
     def __enter__(self) -> Session:
         return self
 
-    def __exit__(self, exc_type: type[BaseException] | None,
-                 exc: BaseException | None, tb: TracebackType | None) -> None:
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
         self.close()
 
     def backup_to(self, target: Path) -> None:
@@ -285,19 +293,24 @@ class Session:
         last = self.fetchone("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1")
         if last is None or last["entry_hash"] == "":
             if last is not None and self.scalar_int(
-                "SELECT COUNT(*) AS n FROM audit_log WHERE entry_hash <> ''"):
-                refuse("audit_chain_broken",
+                "SELECT COUNT(*) AS n FROM audit_log WHERE entry_hash <> ''"
+            ):
+                refuse(
+                    "audit_chain_broken",
                     "latest audit row is unchained after chained rows;"
-                    " refusing to fork the audit chain")
+                    " refusing to fork the audit chain",
+                )
             return AUDIT_GENESIS_HASH
         head = last["entry_hash"]
         if audit_hash_valid(head):
             return head
-        refuse("audit_chain_broken",
-            "latest audit entry hash is malformed; refusing to chain onto it")
+        refuse(
+            "audit_chain_broken", "latest audit entry hash is malformed; refusing to chain onto it"
+        )
 
-    def audit(self, actor: str, action: str, entity: str,
-              entity_id: int = 0, detail: str = "") -> None:
+    def audit(
+        self, actor: str, action: str, entity: str, entity_id: int = 0, detail: str = ""
+    ) -> None:
         """Append one hash-chained audit row in the write transaction.
 
         The predecessor is read and the entry hash computed inside
@@ -310,12 +323,20 @@ class Session:
         with self.transaction():
             prev_hash = self._prev_hash()
             created_at = now_iso()
-            entry_hash = audit_entry_hash(prev_hash=prev_hash, actor=actor, action=action,
-                entity=entity, entity_id=entity_id, detail=detail, created_at=created_at)
+            entry_hash = audit_entry_hash(
+                prev_hash=prev_hash,
+                actor=actor,
+                action=action,
+                entity=entity,
+                entity_id=entity_id,
+                detail=detail,
+                created_at=created_at,
+            )
             self.execute(
                 "INSERT INTO audit_log(actor, action, entity, entity_id, detail,"
                 " created_at, prev_hash, entry_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (actor, action, entity, entity_id, detail, created_at, prev_hash, entry_hash))
+                (actor, action, entity, entity_id, detail, created_at, prev_hash, entry_hash),
+            )
 
     def verify_audit_chain(self) -> dict[str, object]:
         """Verify the whole audit chain, first broken link stated."""
@@ -329,8 +350,15 @@ class Session:
         except sqlite3.IntegrityError as exc:
             raise refused("integrity_error", f"{table}: {exc}") from exc
 
-    def insert(self, table: str, values: dict[str, Value], *, action: str,
-               actor: str = "", audit: bool = True) -> int:
+    def insert(
+        self,
+        table: str,
+        values: dict[str, Value],
+        *,
+        action: str,
+        actor: str = "",
+        audit: bool = True,
+    ) -> int:
         """Insert one row through the choke point and audit it atomically."""
         check_table(table)
         columns = [check_column(name) for name in values]
@@ -343,9 +371,17 @@ class Session:
                 self.audit(actor, action, table, row_id, str(values.get("code") or ""))
             return row_id
 
-    def update(self, table: str, row_id: int, values: dict[str, Value], *,
-               action: str, actor: str = "", expect: dict[str, Value] | None = None,
-               detail: str = "") -> None:
+    def update(
+        self,
+        table: str,
+        row_id: int,
+        values: dict[str, Value],
+        *,
+        action: str,
+        actor: str = "",
+        expect: dict[str, Value] | None = None,
+        detail: str = "",
+    ) -> None:
         """Update one row, optionally guarded by expected current values.
 
         The audit detail states ``field: old->new`` per changed
@@ -386,8 +422,17 @@ class Session:
             )
             self.audit(actor, action, table, row_id, changes + (f" | {detail}" if detail else ""))
 
-    def transition(self, table: str, row_id: int, to_status: str, *, action: str,
-                   expect_status: str, actor: str = "", detail: str = "") -> None:
+    def transition(
+        self,
+        table: str,
+        row_id: int,
+        to_status: str,
+        *,
+        action: str,
+        expect_status: str,
+        actor: str = "",
+        detail: str = "",
+    ) -> None:
         """Move one row to a new status, guarded by its current one.
 
         Status-only transitions are the common write; stating the
@@ -395,8 +440,15 @@ class Session:
         line naming its table, action and expected current status,
         through the same audited update path.
         """
-        self.update(table, row_id, {"status": to_status}, action=action, actor=actor,
-            expect={"status": expect_status}, detail=detail)
+        self.update(
+            table,
+            row_id,
+            {"status": to_status},
+            action=action,
+            actor=actor,
+            expect={"status": expect_status},
+            detail=detail,
+        )
 
     def _corrupt_setting(self, key: str, kind: str, raw: str) -> NoReturn:
         """A hand-edited setting row is unusable environment (exit 2)."""
@@ -411,9 +463,14 @@ class Session:
         row = self._setting_row(key)
         return str(row["value"]) if row else default
 
-    def _setting_parsed(self, key: str, default: Callable[[], _T],
-                        parse: Callable[[str], _T], kind: str,
-                        errors: type[Exception]) -> _T:
+    def _setting_parsed(
+        self,
+        key: str,
+        default: Callable[[], _T],
+        parse: Callable[[str], _T],
+        kind: str,
+        errors: type[Exception],
+    ) -> _T:
         """A typed setting; a corrupt stored value refuses typed.
 
         Settings validate on write, but a hand-edited or legacy row
@@ -435,7 +492,8 @@ class Session:
 
     def setting_decimal(self, key: str, default: str) -> Decimal:
         return self._setting_parsed(
-            key, lambda: Decimal(default), Decimal, "a decimal", InvalidOperation)
+            key, lambda: Decimal(default), Decimal, "a decimal", InvalidOperation
+        )
 
     def set_setting(self, key: str, value: str, *, actor: str = "") -> None:
         """Settings writes use the same audited path as every other write.

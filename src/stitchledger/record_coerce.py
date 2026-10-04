@@ -58,9 +58,12 @@ def coerce_field(session: Session, spec_field: Field, value: object) -> Value:
         # Plain notation always: str(Decimal) switches to exponent
         # below 1e-6, and stored text must read back through the
         # plain-notation parser that accepted it.
-        return format(v.decimal_range(
-            value, name, spec_field.low, spec_field.high, allow_zero=spec_field.zero_ok
-        ), "f")
+        return format(
+            v.decimal_range(
+                value, name, spec_field.low, spec_field.high, allow_zero=spec_field.zero_ok
+            ),
+            "f",
+        )
     if kind == "date":
         return v.parse_date(value, name).isoformat()
     if kind == "choice":
@@ -97,7 +100,8 @@ def coerce(
 ) -> dict[str, Value]:
     unknown = sorted(set(raw) - set(entity.field_names))
     if unknown:
-        fail("unknown_field",
+        fail(
+            "unknown_field",
             f"{entity.name} has no field(s): {', '.join(unknown)}",
             entity=entity.name,
         )
@@ -154,8 +158,7 @@ def _buyer_currencies(session: Session, rows: list[Row]) -> dict[tuple[str, int]
     currencies: dict[tuple[str, int], str] = {}
     if buyer_ids:
         for found in session.fetchall(
-            "SELECT id, currency FROM buyers"
-            " WHERE id IN (SELECT value FROM json_each(?))",
+            "SELECT id, currency FROM buyers WHERE id IN (SELECT value FROM json_each(?))",
             (json.dumps(buyer_ids),),
         ):
             currencies[("buyer", row_int(found, "id"))] = str(found["currency"])
@@ -184,8 +187,9 @@ def present_many(entity: Entity, rows: list[Row], session: Session) -> list[Row]
     return presented
 
 
-def present(entity: Entity, row: Row, session: Session | None = None,
-            currency: str | None = None) -> Row:
+def present(
+    entity: Entity, row: Row, session: Session | None = None, currency: str | None = None
+) -> Row:
     """Add human money companions without hiding the stored cents value.
 
     Factory money is USD and says so (``*_usd``). Buyer-linked cents
@@ -195,7 +199,8 @@ def present(entity: Entity, row: Row, session: Session | None = None,
     """
     out = dict(row)
     cents_fields = [
-        item for item in entity.declared_fields
+        item
+        for item in entity.declared_fields
         if item.kind == "cents" and isinstance(out.get(item.name), int)
     ]
     if entity.buyer_money and cents_fields and session is not None:

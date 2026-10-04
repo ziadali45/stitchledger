@@ -21,12 +21,15 @@ from stitchledger.store import Session, row_int
 PREVENTIVE_INTERVAL_DAYS = 90
 
 
-def complete_job(session: Session,
-    job_id: int, *,
+def complete_job(
+    session: Session,
+    job_id: int,
+    *,
     completed_date: str,
     downtime_minutes: int,
     cost: str,
-    actor: str) -> Payload:
+    actor: str,
+) -> Payload:
     """Complete a scheduled or in-progress job with downtime and cost."""
     day = v.parse_date(completed_date, "completed_date")
     downtime = v.int_range(downtime_minutes, "downtime_minutes", 0, 100_000)
@@ -38,11 +41,13 @@ def complete_job(session: Session,
                 f"maintenance job is {job['status']}; only open jobs complete", status=job["status"]
             )
         if day < date.fromisoformat(str(job["scheduled_date"])):
-            refuse("completed_before_scheduled",
+            refuse(
+                "completed_before_scheduled",
                 f"completed {day.isoformat()} before scheduled {job['scheduled_date']}",
                 scheduled_date=job["scheduled_date"],
             )
-        session.update("maintenance_jobs",
+        session.update(
+            "maintenance_jobs",
             job_id,
             {
                 "status": "done",
@@ -66,9 +71,11 @@ def _machine_board_derived(session: Session, *, as_of: date) -> dict[str, object
         " FROM maintenance_jobs WHERE status IN ('scheduled','in_progress')",
         (as_of.isoformat(),),
     )
-    return {"preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,
+    return {
+        "preventive_interval_days": PREVENTIVE_INTERVAL_DAYS,
         "open_job_count": row_int(open_jobs, "open_jobs"),
-        "overdue_job_count": int(str(open_jobs["overdue"] or 0))}
+        "overdue_job_count": int(str(open_jobs["overdue"] or 0)),
+    }
 
 
 machine_board = board_row(

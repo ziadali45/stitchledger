@@ -7,7 +7,8 @@ from tests.conftest import Cli, accept_final, make_bundle, only_row, pack, trim_
 
 def _closed_inspection(factory: Cli, code: str, inspector: str, defects: int = 0) -> None:
     factory.inspection(code, aql="2.5")
-    factory.ok("inspection result",
+    factory.ok(
+        "inspection result",
         key=code,
         defects_found=defects,
         inspector=inspector,
@@ -32,16 +33,14 @@ def test_inspector_workload_concentration(factory: Cli) -> None:
 
 def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
     _closed_inspection(factory, "INS-A", "Nadia", defects=12)
-    factory.defect_record( inspection_id="INS-A",
+    factory.defect_record(
+        inspection_id="INS-A",
         defect_code="NEEDLE-FRAGMENT",
         category="fabric",
         severity="critical",
         count=2,
     )
-    factory.defect_record( inspection_id="INS-A",
-        defect_code="OPEN-SEAM",
-        count=10,
-    )
+    factory.defect_record(inspection_id="INS-A", defect_code="OPEN-SEAM", count=10)
     defect_severity_payload = factory.negative("quality severity-mix", as_of="2026-03-25", days=90)
     assert defect_severity_payload["verdict"] == "critical_present"
     assert defect_severity_payload["critical_defects"] == 2
@@ -149,12 +148,14 @@ def test_defect_escapes_packed_without_final_is_unknown_not_zero(factory: Cli, p
 
 
 def test_defect_escapes_accepted_lot_still_carries_exposure(
-    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
+    factory: Cli, final_accepted: Cli, packed: Cli
+) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25")
     assert payload["verdict"] == "escape_risk_present"
     assert payload["escape_risk_orders"] == ["PO-1"]
     assert payload["total_expected_escapes"] == "34.50"
-    only_row( payload,
+    only_row(
+        payload,
         sampled=80,
         defects_found=3,
         defect_rate_pct="3.75",
@@ -165,7 +166,8 @@ def test_defect_escapes_accepted_lot_still_carries_exposure(
 
 
 def test_defect_escapes_watch_band_under_stated_threshold(
-    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
+    factory: Cli, final_accepted: Cli, packed: Cli
+) -> None:
     payload = factory.negative("quality defect-escapes", as_of="2026-03-25", escape_threshold="40")
     assert payload["verdict"] == "escape_watch_present"
     assert payload["escape_threshold"] == "40.00"
@@ -181,7 +183,8 @@ def test_defect_escapes_clean_sample_contains(factory: Cli) -> None:
 
 
 def test_defect_escapes_refuses_nonpositive_threshold(factory: Cli) -> None:
-    factory.refused( "quality defect-escapes",
+    factory.refused(
+        "quality defect-escapes",
         as_of="2026-03-25",
         escape_threshold="0",
         expect=2,

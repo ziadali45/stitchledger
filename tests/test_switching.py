@@ -29,7 +29,8 @@ def replay(sequence: str) -> SwitchingReplay:
     return state
 
 
-@pytest.mark.parametrize( ("sequence", "expected_state", "expected_switches"),
+@pytest.mark.parametrize(
+    ("sequence", "expected_state", "expected_switches"),
     [
         ("", "normal", 0),
         ("A", "normal", 0),
@@ -60,7 +61,8 @@ def replay(sequence: str) -> SwitchingReplay:
     ],
 )
 def test_switching_replay_sequences(
-    sequence: str, expected_state: str, expected_switches: int) -> None:
+    sequence: str, expected_state: str, expected_switches: int
+) -> None:
     state = replay(sequence)
     assert state.state == expected_state, sequence
     assert state.switches == expected_switches, sequence

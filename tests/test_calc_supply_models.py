@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "fabric-booking-cover|booked_m,required_m,wastage_bp",
+CASES = calc_rows(
+    "fabric-booking-cover|booked_m,required_m,wastage_bp",
     "1100;1000;300|need_m=1030.00;cover_pct=106.80;shortfall_m=0.00;surplus_m=70.00;"
     "verdict=covered",
     "900;1000;300|need_m=1030.00;shortfall_m=130.00;verdict=short",
@@ -28,8 +29,7 @@ CASES = calc_rows( "fabric-booking-cover|booked_m,required_m,wastage_bp",
     "100;150;180;27.5;300|expected_kg=27.000;variance_pct=1.85;verdict=weight_matches",
     "100;150;180;24;300|variance_pct=-11.11;verdict=weight_mismatch",
     "inspection-sample-metres|rolls,roll_length_m,sample_bp",
-    "40;120;1000|sampled_rolls=4;sample_m=480.00;sample_share_pct=10.00;"
-    "verdict=sampled_inspection",
+    "40;120;1000|sampled_rolls=4;sample_m=480.00;sample_share_pct=10.00;verdict=sampled_inspection",
     "reservation-cover-days|reserved_m,daily_cut_m,days_to_cut",
     "900;150;7|need_m=1050.00;cover_days=6.00;shortfall_m=150.00;verdict=short",
     "supplier-lead-cover|on_hand_m,daily_use_m,lead_days",
@@ -67,7 +67,8 @@ CASES = calc_rows( "fabric-booking-cover|booked_m,required_m,wastage_bp",
     "blended_cents_per_m=296;verdict=split_saves",
 )
 
-REFUSALS = refusal_rows( "roll-count-for-order|required_m=100;roll_length_m=50;splice_loss_m=50",
+REFUSALS = refusal_rows(
+    "roll-count-for-order|required_m=100;roll_length_m=50;splice_loss_m=50",
     "fabric-price-per-usable-metre|price_per_m=3.00;nominal_width_cm=140;usable_width_cm=150",
     "inspection-sample-metres|rolls=10;roll_length_m=100;sample_bp=0",
     "label-serial-span|start_serial=1;labels=10;void_bp=10000",

@@ -23,8 +23,14 @@ def _line(cli: Cli, code: str, operators: int) -> None:
 
 
 def _operator(cli: Cli, code: str, line: str, grade: str, status: str = "active") -> None:
-    row = cli.create("line-operator", operator_code=code, name=f"Operator {code}",
-                     line_id=line, skill_grade=grade, efficiency_bp=9000)
+    row = cli.create(
+        "line-operator",
+        operator_code=code,
+        name=f"Operator {code}",
+        line_id=line,
+        skill_grade=grade,
+        efficiency_bp=9000,
+    )
     if status != "active":
         cli.ok("line-operator transition", key=str(row["id"]), to=status)
 
@@ -44,11 +50,19 @@ def test_overtime_bought_only_when_cheaper_than_shortfall(cli: Cli) -> None:
     # Two days, one standard shift: one overtime shift at 300 beats a
     # 1000 shortfall; at 1500 the slot is left unfilled instead.
     plan = _plan(cli, days=2, standard_shifts=1, overtime_cap_shifts=1)
-    assert_fields(plan, assigned_slots=2, shortfall_slots=0, overtime_shifts=1,
-                  overtime_minutes=480, objective_cents=300, optimised_verdict="covered")
+    assert_fields(
+        plan,
+        assigned_slots=2,
+        shortfall_slots=0,
+        overtime_shifts=1,
+        overtime_minutes=480,
+        objective_cents=300,
+        optimised_verdict="covered",
+    )
     dear = _plan(cli, days=2, standard_shifts=1, overtime_cap_shifts=1, overtime_cost_cents=1500)
-    assert_fields(dear, assigned_slots=1, shortfall_slots=1, overtime_shifts=0,
-                  objective_cents=1000)
+    assert_fields(
+        dear, assigned_slots=1, shortfall_slots=1, overtime_shifts=0, objective_cents=1000
+    )
     # The cap binds on a third day however cheap overtime is.
     capped = _plan(cli, days=3, standard_shifts=1, overtime_cap_shifts=1)
     assert_fields(capped, assigned_slots=2, shortfall_slots=1, objective_cents=300 + 1000)
@@ -62,8 +76,11 @@ def test_overtime_bought_only_when_cheaper_than_shortfall(cli: Cli) -> None:
 def test_skill_bands_and_absence_shortfall(cli: Cli) -> None:
     for code, operators in (("L-1", 2), ("L-2", 1)):
         _line(cli, code, operators)
-    operators = (("OP-A", "L-1", "A", "absent"), ("OP-C", "L-1", "C", "active"),
-                 ("OP-B", "L-2", "B", "active"))
+    operators = (
+        ("OP-A", "L-1", "A", "absent"),
+        ("OP-C", "L-1", "C", "active"),
+        ("OP-B", "L-2", "B", "active"),
+    )
     for code, line, grade, status in operators:
         _operator(cli, code, line, grade, status=status)
     plan = _plan(cli, days=1, standard_shifts=1, overtime_cap_shifts=0)
@@ -85,8 +102,11 @@ def test_skill_bands_and_absence_shortfall(cli: Cli) -> None:
 def test_transfer_fills_unrostered_line_and_one_shift_per_day(cli: Cli) -> None:
     for code, operators in (("L-1", 2), ("L-2", 1)):
         _line(cli, code, operators)
-    for code, grade, status in (("OP-A", "A", "active"), ("OP-B", "B", "absent"),
-                                ("OP-C", "C", "active")):
+    for code, grade, status in (
+        ("OP-A", "A", "active"),
+        ("OP-B", "B", "absent"),
+        ("OP-C", "C", "active"),
+    ):
         _operator(cli, code, "L-1", grade, status=status)
     # L-1's A/B/C roster scales to A1+B1 at two declared; the active C
     # cannot fill the B slot, so it transfers to unrostered L-2's D
@@ -128,8 +148,10 @@ def test_optimisation_terms_refuse_loudly(cli: Cli) -> None:
         ("optimisation_needs_penalty", {"optimise": True, "overtime_cost_cents": 300}),
         ("optimisation_needs_overtime_cost", {"optimise": True, "shortfall_penalty_cents": 1000}),
         ("rest_days_cover_horizon", {"optimise": True, "days": 2, "min_rest_days": 2, **priced}),
-        ("standard_shifts_exceed_horizon",
-         {"optimise": True, "days": 2, "standard_shifts": 3, **priced}),
+        (
+            "standard_shifts_exceed_horizon",
+            {"optimise": True, "days": 2, "standard_shifts": 3, **priced},
+        ),
     ):
         cli.refused("people skill-matrix", expect=2, error=error, **fields)
 
@@ -175,20 +197,33 @@ def _brute_objective(
 def test_roster_optimisation_matches_brute_force_oracle() -> None:
     rng = random.Random(20261227)
     for _case in range(60):
-        lines = [RosterLine(code=f"L-{index + 1}", declared_operators=rng.randint(1, 2),
-                            shift_minutes=480, grade_counts={
-                                grade: rng.randint(0, 2) for grade in "ABCD" if rng.random() < 0.5})
-                 for index in range(rng.randint(1, 2))]
-        operators = [RosterOperator(code=f"OP-{index + 1}", home_line=rng.choice(lines).code,
-                                    grade=rng.choice("ABCD"),
-                                    efficiency_bp=rng.choice((6000, 8000, 10000)))
-                     for index in range(3)]
-        terms = RosterTerms(days=2, shifts_per_day=rng.randint(1, 2),
-                            standard_shifts=rng.randint(0, 2),
-                            overtime_cap_shifts=rng.randint(0, 2),
-                            min_rest_days=rng.randint(0, 1),
-                            overtime_cost_cents=rng.choice((100, 700, 2000)),
-                            shortfall_penalty_cents=rng.choice((500, 1000)))
+        lines = [
+            RosterLine(
+                code=f"L-{index + 1}",
+                declared_operators=rng.randint(1, 2),
+                shift_minutes=480,
+                grade_counts={grade: rng.randint(0, 2) for grade in "ABCD" if rng.random() < 0.5},
+            )
+            for index in range(rng.randint(1, 2))
+        ]
+        operators = [
+            RosterOperator(
+                code=f"OP-{index + 1}",
+                home_line=rng.choice(lines).code,
+                grade=rng.choice("ABCD"),
+                efficiency_bp=rng.choice((6000, 8000, 10000)),
+            )
+            for index in range(3)
+        ]
+        terms = RosterTerms(
+            days=2,
+            shifts_per_day=rng.randint(1, 2),
+            standard_shifts=rng.randint(0, 2),
+            overtime_cap_shifts=rng.randint(0, 2),
+            min_rest_days=rng.randint(0, 1),
+            overtime_cost_cents=rng.choice((100, 700, 2000)),
+            shortfall_penalty_cents=rng.choice((500, 1000)),
+        )
         plan = roster_optimisation(operators, lines, terms)
         assert plan["objective_cents"] == _brute_objective(operators, lines, terms), plan
         assert plan["assigned_slots"] + plan["shortfall_slots"] == plan["demand_slots"]

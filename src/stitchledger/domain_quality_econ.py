@@ -28,29 +28,35 @@ def _rate(value: int, name: str) -> int:
     return v.require_range(v.parse_int(value, name), name, 0, 10_000_000)
 
 
-def cost_of_quality(session: Session, *,
+def cost_of_quality(
+    session: Session,
+    *,
     as_of: date,
     rework_cents_per_piece: int,
     scrap_cents_per_piece: int,
-    inspection_cents_per_lot: int) -> Payload:
+    inspection_cents_per_lot: int,
+) -> Payload:
     """Total quality cost at stated rates, per produced piece."""
     rates = (
         _rate(rework_cents_per_piece, "rework_cents_per_piece"),
         _rate(scrap_cents_per_piece, "scrap_cents_per_piece"),
         _rate(inspection_cents_per_lot, "inspection_cents_per_lot"),
     )
-    row = session.fetch_aggregate( declared_sql("SELECT"
-        " COALESCE((SELECT SUM(quantity) FROM rework_orders"
-        "   WHERE status IN ('open', 'in_progress', 'done')), 0) AS rework_pieces,"
-        " COALESCE((SELECT SUM(quantity) FROM rework_orders"
-        "   WHERE status = 'scrapped'), 0) AS scrap_pieces,"
-        " COALESCE((SELECT COUNT(*) FROM inspections WHERE status = 'closed'), 0)"
-        "   AS inspection_lots,"
-        " COALESCE((SELECT SUM(amount_cents) FROM penalty_accruals"
-        "   WHERE status IN ('accrued', 'invoiced')), 0) AS penalty_cents,"
-        " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,",
-        rt.ORDER_VALUE_SUBQUERY,
-        "   WHERE status != 'cancelled'), 0) AS revenue_cents")
+    row = session.fetch_aggregate(
+        declared_sql(
+            "SELECT"
+            " COALESCE((SELECT SUM(quantity) FROM rework_orders"
+            "   WHERE status IN ('open', 'in_progress', 'done')), 0) AS rework_pieces,"
+            " COALESCE((SELECT SUM(quantity) FROM rework_orders"
+            "   WHERE status = 'scrapped'), 0) AS scrap_pieces,"
+            " COALESCE((SELECT COUNT(*) FROM inspections WHERE status = 'closed'), 0)"
+            "   AS inspection_lots,"
+            " COALESCE((SELECT SUM(amount_cents) FROM penalty_accruals"
+            "   WHERE status IN ('accrued', 'invoiced')), 0) AS penalty_cents,"
+            " COALESCE((SELECT SUM(produced) FROM production_entries), 0) AS produced,",
+            rt.ORDER_VALUE_SUBQUERY,
+            "   WHERE status != 'cancelled'), 0) AS revenue_cents",
+        )
     )
     parts = {
         "rework_cents": row_int(row, "rework_pieces") * rates[0],
@@ -123,7 +129,8 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
     can be argued with, not just quoted.
     """
     audit_readiness_order = fetch_record(session, "purchase-order", po_id)
-    row = session.fetch_aggregate( "SELECT"
+    row = session.fetch_aggregate(
+        "SELECT"
         " (SELECT result FROM inspections WHERE po_id = ?"
         "   AND kind IN ('final', 'pre_shipment') AND status = 'closed'"
         "   ORDER BY inspected_date DESC, id DESC LIMIT 1) AS final_result,"
@@ -158,12 +165,14 @@ def audit_readiness(session: Session, po_id: int) -> BoardResult:
         else 0,
     }
     audit_readiness_score = sum(components.values())
-    return ( "ready"
+    return (
+        "ready"
         if audit_readiness_score >= 85
         else "at_risk"
         if audit_readiness_score >= 55
         else "not_ready"
-    ), { "po_code": audit_readiness_order["code"],
+    ), {
+        "po_code": audit_readiness_order["code"],
         "score": audit_readiness_score,
         "components": components,
         "final_result": row["final_result"] or "none",

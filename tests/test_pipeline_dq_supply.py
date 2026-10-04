@@ -21,22 +21,47 @@ def _seed_supply(factory: Cli) -> None:
 
 
 # kind, summary key, legacy corruption that must fail the assertion
-FAILING_ROWS = [ ("dq_roll_rejected_reserved", "rejected_rolls_still_reserved",
-     "UPDATE fabric_rolls SET status = 'rejected' WHERE code = 'R-1'"),
-    ("dq_reservation_closed_order", "held_reservations_on_closed_orders",
-     "UPDATE purchase_orders SET status = 'closed' WHERE code = 'PO-1'"),
-    ("dq_trim_exhausted_stock", "exhausted_trim_with_quantity",
-     "UPDATE trim_stock SET status = 'exhausted' WHERE code = 'TRM-1'"),
-    ("dq_roll_inspected_unreceived", "inspected_rolls_without_receipt_date",
-     "UPDATE fabric_rolls SET received_date = '' WHERE code = 'R-1'"),
-    ("dq_remnant_rejected_roll", "available_remnants_on_rejected_rolls",
-     "UPDATE fabric_rolls SET status = 'rejected' WHERE code = 'R-1'"),
-    ("dq_reservation_zero_metres", "live_reservations_without_metres",
-     "UPDATE reservations SET metres = '0'"),
-    ("dq_roll_points_uninspected", "roll_points_without_inspected_metres",
-     "UPDATE fabric_rolls SET inspected_m = '0' WHERE code = 'R-1'"),
-    ("dq_shade_blank_reserved", "held_reservations_without_shade_lot",
-     "UPDATE fabric_rolls SET shade_lot = '' WHERE code = 'R-1'"),
+FAILING_ROWS = [
+    (
+        "dq_roll_rejected_reserved",
+        "rejected_rolls_still_reserved",
+        "UPDATE fabric_rolls SET status = 'rejected' WHERE code = 'R-1'",
+    ),
+    (
+        "dq_reservation_closed_order",
+        "held_reservations_on_closed_orders",
+        "UPDATE purchase_orders SET status = 'closed' WHERE code = 'PO-1'",
+    ),
+    (
+        "dq_trim_exhausted_stock",
+        "exhausted_trim_with_quantity",
+        "UPDATE trim_stock SET status = 'exhausted' WHERE code = 'TRM-1'",
+    ),
+    (
+        "dq_roll_inspected_unreceived",
+        "inspected_rolls_without_receipt_date",
+        "UPDATE fabric_rolls SET received_date = '' WHERE code = 'R-1'",
+    ),
+    (
+        "dq_remnant_rejected_roll",
+        "available_remnants_on_rejected_rolls",
+        "UPDATE fabric_rolls SET status = 'rejected' WHERE code = 'R-1'",
+    ),
+    (
+        "dq_reservation_zero_metres",
+        "live_reservations_without_metres",
+        "UPDATE reservations SET metres = '0'",
+    ),
+    (
+        "dq_roll_points_uninspected",
+        "roll_points_without_inspected_metres",
+        "UPDATE fabric_rolls SET inspected_m = '0' WHERE code = 'R-1'",
+    ),
+    (
+        "dq_shade_blank_reserved",
+        "held_reservations_without_shade_lot",
+        "UPDATE fabric_rolls SET shade_lot = '' WHERE code = 'R-1'",
+    ),
 ]
 
 

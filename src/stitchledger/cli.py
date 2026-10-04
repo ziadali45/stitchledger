@@ -31,9 +31,24 @@ from stitchledger.command_types import (
     req,
 )
 
-__all__ = ["Arg", "Command", "CommandRow", "Context", "Handler", "Registry",
-    "all_commands", "bound", "build_parser", "cmd", "dispatch", "main",
-    "num", "opt", "opt_num", "req"]
+__all__ = [
+    "Arg",
+    "Command",
+    "CommandRow",
+    "Context",
+    "Handler",
+    "Registry",
+    "all_commands",
+    "bound",
+    "build_parser",
+    "cmd",
+    "dispatch",
+    "main",
+    "num",
+    "opt",
+    "opt_num",
+    "req",
+]
 from stitchledger.config import Settings
 from stitchledger.errors import StitchError, fail, refuse, unusable
 from stitchledger.migrations import LATEST_VERSION
@@ -89,8 +104,9 @@ def build_parser(commands: Sequence[Command]) -> argparse.ArgumentParser:
 
 
 def _request_hash(command: Command, values: dict[str, object], actor: str) -> str:
-    canonical = json.dumps({"command": command.name, "actor": actor, "values": values},
-        sort_keys=True, default=str)
+    canonical = json.dumps(
+        {"command": command.name, "actor": actor, "values": values}, sort_keys=True, default=str
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -278,9 +294,7 @@ def dispatch(commands: Sequence[Command], argv: Sequence[str]) -> int:
         # caught before OSError, its parent class.
         return 0
     except OSError as exc:
-        return _refusal_outcome(
-            settings, unusable("io_error", f"file error: {exc}").payload(), 2
-        )
+        return _refusal_outcome(settings, unusable("io_error", f"file error: {exc}").payload(), 2)
     finally:
         if ctx.session is not None:
             ctx.session.close()
@@ -302,8 +316,15 @@ def all_commands() -> list[Command]:
     from stitchledger.commands_round3 import round3_commands
 
     registry = Registry()
-    for factory in (core_commands, entity_commands, domain_commands, ops_commands,
-                    planning_commands, analytics_commands, round3_commands):
+    for factory in (
+        core_commands,
+        entity_commands,
+        domain_commands,
+        ops_commands,
+        planning_commands,
+        analytics_commands,
+        round3_commands,
+    ):
         registry.extend(factory())
     names = [command.name for command in registry.commands]
     if len(names) != len(set(names)):

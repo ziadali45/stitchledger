@@ -74,7 +74,8 @@ def test_shipment_blocked_without_accepted_final_audit(factory: Cli, packed: Cli
 
 def test_shipment_blocked_by_rejected_final_audit(factory: Cli, packed: Cli) -> None:
     factory.inspection("INS-F")
-    factory.ok("inspection result",
+    factory.ok(
+        "inspection result",
         key="INS-F",
         defects_found=30,
         inspector="Nadia",
@@ -294,7 +295,8 @@ def test_invoice_dunning_current_and_threshold_refusal(factory: Cli) -> None:
     payload = factory.ok("invoice dunning", as_of="2026-05-01")
     assert payload["verdict"] == "collections_current"
     assert payload["overdue_outstanding_cents_by_currency"] == {"USD": 0}
-    factory.refused( "invoice dunning",
+    factory.refused(
+        "invoice dunning",
         as_of="2026-05-01",
         escalation_days=60,
         hold_days=30,
@@ -327,9 +329,11 @@ def test_buyer_currency_labels_and_groups(factory: Cli) -> None:
     make_invoice(factory)
     by_status = factory.ok("report run", name="invoice-status-flow", as_of="2026-04-01")
     assert {(row["currency"], row["billed_cents"]) for row in by_status["rows"]} == {
-        ("USD", 625000), ("EUR", 100000),
+        ("USD", 625000),
+        ("EUR", 100000),
     }
     orders = factory.ok("report run", name="orders-by-status", as_of="2026-04-01")
     assert {(row["currency"], row["value_cents"]) for row in orders["rows"]} == {
-        ("USD", 625000), ("EUR", 100000),
+        ("USD", 625000),
+        ("EUR", 100000),
     }

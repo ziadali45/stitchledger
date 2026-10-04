@@ -67,9 +67,15 @@ def _month_start(day: date, offset: int = 0) -> date:
 
 
 def _blank() -> dict[str, int]:
-    return {"orders": 0, "quantity": 0, "value_cents": 0,
-            "open_orders": 0, "open_cents": 0,
-            "overdue_orders": 0, "overdue_cents": 0}
+    return {
+        "orders": 0,
+        "quantity": 0,
+        "value_cents": 0,
+        "open_orders": 0,
+        "open_cents": 0,
+        "overdue_orders": 0,
+        "overdue_cents": 0,
+    }
 
 
 def _add(bucket: dict[str, int], order: Payload) -> None:
@@ -87,37 +93,45 @@ def _add(bucket: dict[str, int], order: Payload) -> None:
 
 def _shape(bucket: dict[str, int], currency_total: int) -> Payload:
     value = bucket["value_cents"]
-    return {**bucket,
-            "value_amount": v.format_money(value),
-            "open_amount": v.format_money(bucket["open_cents"]),
-            "share_pct": (None if not currency_total
-                          else v.percent_text(value, currency_total)),
-            "weighted_unit_price_cents": (
-                None if not bucket["quantity"]
-                else str(v.quantize(
-                    Decimal(value) / Decimal(bucket["quantity"]), "0.01")))}
+    return {
+        **bucket,
+        "value_amount": v.format_money(value),
+        "open_amount": v.format_money(bucket["open_cents"]),
+        "share_pct": (None if not currency_total else v.percent_text(value, currency_total)),
+        "weighted_unit_price_cents": (
+            None
+            if not bucket["quantity"]
+            else str(v.quantize(Decimal(value) / Decimal(bucket["quantity"]), "0.01"))
+        ),
+    }
 
 
-def _orders(session: Session, start: date, end: date,
-            as_of: date) -> list[Payload]:
+def _orders(session: Session, start: date, end: date, as_of: date) -> list[Payload]:
     rows = session.fetchall(
         "SELECT po.code, po.quantity, po.unit_price_cents, po.ship_date,"
         " po.status, b.code AS buyer, b.currency AS currency"
         " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
         " WHERE po.ship_date >= ? AND po.ship_date < ?"
         " AND po.status != 'cancelled' ORDER BY po.ship_date, po.code",
-        (start.isoformat(), end.isoformat()))
+        (start.isoformat(), end.isoformat()),
+    )
     orders: list[Payload] = []
     for row in rows:
         ship = v.parse_date(row["ship_date"], "ship_date")
         quantity = row_int(row, "quantity")
-        orders.append({
-            "code": row_text(row, "code"), "buyer": row_text(row, "buyer"),
-            "currency": row_text(row, "currency"),
-            "status": row_text(row, "status"), "ship_date": ship.isoformat(),
-            "month": ship.strftime("%Y-%m"), "quantity": quantity,
-            "value_cents": quantity * row_int(row, "unit_price_cents"),
-            "overdue": ship < as_of})
+        orders.append(
+            {
+                "code": row_text(row, "code"),
+                "buyer": row_text(row, "buyer"),
+                "currency": row_text(row, "currency"),
+                "status": row_text(row, "status"),
+                "ship_date": ship.isoformat(),
+                "month": ship.strftime("%Y-%m"),
+                "quantity": quantity,
+                "value_cents": quantity * row_int(row, "unit_price_cents"),
+                "overdue": ship < as_of,
+            }
+        )
     return orders
 
 
@@ -131,32 +145,30 @@ def _excluded(session: Session, start: date, end: date) -> Payload:
         " SUM(CASE WHEN status != 'cancelled' AND ship_date >= ?"
         "   THEN 1 ELSE 0 END) AS after"
         " FROM purchase_orders",
-        (start.isoformat(), end.isoformat(),
-         start.isoformat(), end.isoformat()))
-    return {"cancelled_in_window": row_int(row, "cancelled"),
-            "before_window": row_int(row, "before"),
-            "after_window": row_int(row, "after")}
+        (start.isoformat(), end.isoformat(), start.isoformat(), end.isoformat()),
+    )
+    return {
+        "cancelled_in_window": row_int(row, "cancelled"),
+        "before_window": row_int(row, "before"),
+        "after_window": row_int(row, "after"),
+    }
 
 
-def _group(orders: list[Payload], key: str,
-           totals: dict[str, dict[str, int]]) -> list[Payload]:
+def _group(orders: list[Payload], key: str, totals: dict[str, dict[str, int]]) -> list[Payload]:
     buckets: dict[tuple[str, str], dict[str, int]] = {}
     for order in orders:
-        bucket = buckets.setdefault(
-            (str(order["currency"]), str(order[key])), _blank())
+        bucket = buckets.setdefault((str(order["currency"]), str(order[key])), _blank())
         _add(bucket, order)
-    rows = [{key: name, "currency": currency,
-             **_shape(bucket, totals[currency]["value_cents"])}
-            for (currency, name), bucket in buckets.items()]
+    rows = [
+        {key: name, "currency": currency, **_shape(bucket, totals[currency]["value_cents"])}
+        for (currency, name), bucket in buckets.items()
+    ]
     if key == "status":
-        rows.sort(key=lambda r: (str(r["currency"]),
-                                 _STATUSES.index(str(r["status"]))))
+        rows.sort(key=lambda r: (str(r["currency"]), _STATUSES.index(str(r["status"]))))
     elif key == "month":
         rows.sort(key=lambda r: (str(r["month"]), str(r["currency"])))
     else:
-        rows.sort(key=lambda r: (str(r["currency"]),
-                                 -_int(r["value_cents"]),
-                                 str(r["buyer"])))
+        rows.sort(key=lambda r: (str(r["currency"]), -_int(r["value_cents"]), str(r["buyer"])))
     return rows
 
 
@@ -180,33 +192,50 @@ def _summary(session: Session, as_of: date, months: int) -> BoardResult:
         month = _month_start(as_of, offset).strftime("%Y-%m")
         for currency in totals:
             if (month, currency) not in present:
-                by_month.append({"month": month, "currency": currency,
-                                 **_shape(_blank(),
-                                          totals[currency]["value_cents"])})
+                by_month.append(
+                    {
+                        "month": month,
+                        "currency": currency,
+                        **_shape(_blank(), totals[currency]["value_cents"]),
+                    }
+                )
     by_month.sort(key=lambda r: (str(r["month"]), str(r["currency"])))
 
     concentration = []
     for currency in sorted(totals):
         top = next(r for r in by_buyer if r["currency"] == currency)
         share = top["share_pct"]
-        concentration.append({
-            "currency": currency, "buyer": top["buyer"],
-            "value_cents": top["value_cents"], "share_pct": share,
-            "concentrated": _int(top["value_cents"]) * 10_000
-            >= _CONCENTRATED_BP * totals[currency]["value_cents"]})
+        concentration.append(
+            {
+                "currency": currency,
+                "buyer": top["buyer"],
+                "value_cents": top["value_cents"],
+                "share_pct": share,
+                "concentrated": _int(top["value_cents"]) * 10_000
+                >= _CONCENTRATED_BP * totals[currency]["value_cents"],
+            }
+        )
     overdue = sum(bucket["overdue_orders"] for bucket in totals.values())
     largest = []
     for currency in sorted(totals):
-        top = max((o for o in orders if o["currency"] == currency),
-                  key=lambda o: _int(o["value_cents"]))
-        largest.append({
-            "code": top["code"], "buyer": top["buyer"],
-            "currency": currency, "status": top["status"],
-            "ship_date": top["ship_date"],
-            "quantity": top["quantity"], "value_cents": top["value_cents"],
-            "value_amount": v.format_money(_int(top["value_cents"])),
-            "share_pct": v.percent_text(
-                _int(top["value_cents"]), totals[currency]["value_cents"])})
+        top = max(
+            (o for o in orders if o["currency"] == currency), key=lambda o: _int(o["value_cents"])
+        )
+        largest.append(
+            {
+                "code": top["code"],
+                "buyer": top["buyer"],
+                "currency": currency,
+                "status": top["status"],
+                "ship_date": top["ship_date"],
+                "quantity": top["quantity"],
+                "value_cents": top["value_cents"],
+                "value_amount": v.format_money(_int(top["value_cents"])),
+                "share_pct": v.percent_text(
+                    _int(top["value_cents"]), totals[currency]["value_cents"]
+                ),
+            }
+        )
     if not orders:
         verdict = "order_book_empty"
     elif overdue:
@@ -216,31 +245,38 @@ def _summary(session: Session, as_of: date, months: int) -> BoardResult:
     else:
         verdict = "order_book_summarised"
     return verdict, {
-        "mode": "order_book_summary", "as_of": as_of.isoformat(),
-        "window": {"from_date": start.isoformat(),
-                   "to_date": (end - timedelta(days=1)).isoformat(),
-                   "months": months,
-                   "month_list": [_month_start(as_of, o).strftime("%Y-%m")
-                                  for o in range(months)]},
+        "mode": "order_book_summary",
+        "as_of": as_of.isoformat(),
+        "window": {
+            "from_date": start.isoformat(),
+            "to_date": (end - timedelta(days=1)).isoformat(),
+            "months": months,
+            "month_list": [_month_start(as_of, o).strftime("%Y-%m") for o in range(months)],
+        },
         "orders": len(orders),
         "currencies": sorted(totals),
-        "totals": [{"currency": currency, "buyers": len(buyers[currency]),
-                    **_shape(totals[currency],
-                             totals[currency]["value_cents"])}
-                   for currency in sorted(totals)],
-        "by_buyer": by_buyer, "by_status": by_status, "by_month": by_month,
+        "totals": [
+            {
+                "currency": currency,
+                "buyers": len(buyers[currency]),
+                **_shape(totals[currency], totals[currency]["value_cents"]),
+            }
+            for currency in sorted(totals)
+        ],
+        "by_buyer": by_buyer,
+        "by_status": by_status,
+        "by_month": by_month,
         "concentration": concentration,
         "largest_by_currency": largest,
-        "next_ship_date": (min(str(o["ship_date"]) for o in orders)
-                           if orders else None),
-        "last_ship_date": (max(str(o["ship_date"]) for o in orders)
-                           if orders else None),
+        "next_ship_date": (min(str(o["ship_date"]) for o in orders) if orders else None),
+        "last_ship_date": (max(str(o["ship_date"]) for o in orders) if orders else None),
         "excluded": _excluded(session, start, end),
     }
 
 
-def order_board(session: Session, *, as_of: date, limit: int = 50,
-                order_book_months: int = 0) -> BoardResult:
+def order_board(
+    session: Session, *, as_of: date, limit: int = 50, order_book_months: int = 0
+) -> BoardResult:
     """Every open order with stage percentages, soonest ship first.
 
     With ``order_book_months`` the same leaf instead answers the
@@ -255,6 +291,6 @@ def order_board(session: Session, *, as_of: date, limit: int = 50,
         return _board(session, as_of=as_of, limit=limit)
     if v.parse_int(limit, "limit") != 50:
         raise out_of_range(
-            "--limit pages the plain board; it does not apply to "
-            "--order-book-months", field="limit")
+            "--limit pages the plain board; it does not apply to --order-book-months", field="limit"
+        )
     return _summary(session, as_of, months)

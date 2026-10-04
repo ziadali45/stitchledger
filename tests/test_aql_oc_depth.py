@@ -43,9 +43,7 @@ def _hypergeometric(
     ]
     escaped = sum(
         ways * (defectives - k)
-        for k, ways in enumerate(
-            outcomes, start=max(0, sample - (lot - defectives))
-        )
+        for k, ways in enumerate(outcomes, start=max(0, sample - (lot - defectives)))
     )
     return Fraction(sum(outcomes), total), Fraction(escaped, total)
 
@@ -56,9 +54,7 @@ def _assert_binomial_row(row: dict, lot: int, sample: int, accept: int, rate: st
     assert row["defect_rate_pct"] == rate
     assert row["acceptance_probability"] == _render(pa, "0.000001")
     assert row["aoq_pct"] == _render(escaped * 100 / lot, "0.000001")
-    assert row["average_total_inspection"] == _render(
-        sample + (1 - pa) * (lot - sample), "0.0001"
-    )
+    assert row["average_total_inspection"] == _render(sample + (1 - pa) * (lot - sample), "0.0001")
     assert row["expected_escaped_defectives"] == _render(escaped, "0.0001")
     assert row["screening_share_pct"] == _render((1 - pa) * 100, "0.0001")
     return pa
@@ -68,11 +64,7 @@ def test_binomial_oc_risks_rectifying_and_compare(factory: Cli) -> None:
     with sqlite3.connect(factory.db_path) as conn:
         before = conn.execute("SELECT COUNT(*) FROM inspections").fetchone()[0]
     payload = factory.negative(
-        "quality aql-oc",
-        lot_size=1000,
-        sample_size=80,
-        accept_no=7,
-        compare_plan="125:10",
+        "quality aql-oc", lot_size=1000, sample_size=80, accept_no=7, compare_plan="125:10"
     )
     with sqlite3.connect(factory.db_path) as conn:
         assert conn.execute("SELECT COUNT(*) FROM inspections").fetchone()[0] == before
@@ -91,9 +83,7 @@ def test_binomial_oc_risks_rectifying_and_compare(factory: Cli) -> None:
         "producer_risk_pct": _render((1 - producer_pa) * 100, "0.0001"),
         "risk_limit_pct": "5.00",
     }
-    assert payload["consumer_point"]["consumer_risk_pct"] == _render(
-        consumer_pa * 100, "0.0001"
-    )
+    assert payload["consumer_point"]["consumer_risk_pct"] == _render(consumer_pa * 100, "0.0001")
     # Consumer risk at the LTPD is what breaks the ten percent limit.
     assert consumer_pa * 100 > 10
     assert (1 - producer_pa) * 100 <= 5
@@ -118,18 +108,14 @@ def test_binomial_oc_risks_rectifying_and_compare(factory: Cli) -> None:
     assert compare["producer_risk_delta_pct"] == _render(
         alt_producer - (1 - producer_pa) * 100, "0.0001"
     )
-    assert compare["consumer_risk_delta_pct"] == _render(
-        alt_consumer - consumer_pa * 100, "0.0001"
-    )
+    assert compare["consumer_risk_delta_pct"] == _render(alt_consumer - consumer_pa * 100, "0.0001")
     # Both risks fall under the larger sample: dominance, not a trade.
     assert compare["risk_dominance"] == "dominates"
     assert compare["balanced"] is False
 
 
 def test_balanced_plan_answers_zero(factory: Cli) -> None:
-    payload = factory.ok(
-        "quality aql-oc", lot_size=3200, sample_size=200, accept_no=14
-    )
+    payload = factory.ok("quality aql-oc", lot_size=3200, sample_size=200, accept_no=14)
     assert payload["verdict"] == "plan_balanced"
     assert payload["compare_plan"] is None
     assert payload["producer_point"]["producer_risk_pct"] == _render(
@@ -175,9 +161,7 @@ def test_hypergeometric_finite_lot_exact(factory: Cli) -> None:
         assert row["acceptance_probability"] == _render(pa, "0.000001")
         assert row["aoq_pct"] == _render(escaped * 100 / 200, "0.000001")
         assert row["expected_escaped_defectives"] == _render(escaped, "0.0001")
-        assert row["average_total_inspection"] == _render(
-            32 + (1 - pa) * (200 - 32), "0.0001"
-        )
+        assert row["average_total_inspection"] == _render(32 + (1 - pa) * (200 - 32), "0.0001")
     # Sampling a sixth of the lot without replacement is not the
     # binomial curve: the finite-lot correction moves acceptance.
     pa_hyper, _ = _hypergeometric(200, 32, 3, 20)
@@ -190,50 +174,52 @@ def test_hypergeometric_finite_lot_exact(factory: Cli) -> None:
         ({"lot_size": 100, "sample_size": 101, "accept_no": 1}, "sample_exceeds_lot"),
         ({"lot_size": 1000, "sample_size": 80, "accept_no": 81}, "accept_exceeds_sample"),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "aql_pct": "10",
-             "ltpd_pct": "10"},
+            {
+                "lot_size": 1000,
+                "sample_size": 80,
+                "accept_no": 7,
+                "aql_pct": "10",
+                "ltpd_pct": "10",
+            },
             "ltpd_not_above_aql",
         ),
+        ({"lot_size": 1000, "sample_size": 80, "accept_no": 7, "model": "poisson"}, "bad_choice"),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "model": "poisson"},
-            "bad_choice",
-        ),
-        (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7,
-             "defect_rates_pct": "2.5,2.50"},
+            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "defect_rates_pct": "2.5,2.50"},
             "duplicate_defect_rate",
         ),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7,
-             "defect_rates_pct": "2.5,,5"},
+            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "defect_rates_pct": "2.5,,5"},
             "bad_defect_rates",
         ),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7,
-             "defect_rates_pct": "101"},
+            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "defect_rates_pct": "101"},
             "out_of_range",
         ),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7,
-             "compare_plan": "125-10"},
+            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "compare_plan": "125-10"},
             "bad_compare_plan",
         ),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7,
-             "compare_plan": "1001:10"},
+            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "compare_plan": "1001:10"},
             "sample_exceeds_lot",
         ),
         (
-            {"lot_size": 1000, "sample_size": 80, "accept_no": 7,
-             "compare_plan": "125:126"},
+            {"lot_size": 1000, "sample_size": 80, "accept_no": 7, "compare_plan": "125:126"},
             "accept_exceeds_sample",
         ),
         # 1% of a 250-piece lot is 2.5 defectives: the hypergeometric
         # model refuses to round the stated lot into a different one.
         (
-            {"lot_size": 250, "sample_size": 32, "accept_no": 3,
-             "defect_rates_pct": "1", "aql_pct": "2", "ltpd_pct": "10",
-             "model": "hypergeometric"},
+            {
+                "lot_size": 250,
+                "sample_size": 32,
+                "accept_no": 3,
+                "defect_rates_pct": "1",
+                "aql_pct": "2",
+                "ltpd_pct": "10",
+                "model": "hypergeometric",
+            },
             "noninteger_lot_defectives",
         ),
     ],

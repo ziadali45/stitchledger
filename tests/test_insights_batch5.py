@@ -12,7 +12,8 @@ def test_grade_rules_by_style(factory: Cli) -> None:
     seed_rules(factory)
     factory.style("ST-200")
     rows = report(factory, "grade-rules-by-style")["rows"]
-    assert rows == [ {"style": "ST-100", "rules": 6, "measurements": 2, "sizes": 3},
+    assert rows == [
+        {"style": "ST-100", "rules": 6, "measurements": 2, "sizes": 3},
         {"style": "ST-200", "rules": 0, "measurements": 0, "sizes": 0},
     ]
 
@@ -21,7 +22,8 @@ def test_shade_lots_report(factory: Cli) -> None:
     assert report(factory, "shade-lots")["rows"] == []
     inspect_roll_ok(factory)
     rows = report(factory, "shade-lots")["rows"]
-    assert rows == [ {
+    assert rows == [
+        {
             "fabric_code": "FAB-1",
             "colour": "navy",
             "shade_lot": "S1",

@@ -54,7 +54,8 @@ class RollCut:
         return self.remnant_m
 
     def payload(self, effective_lay_m: Decimal) -> Payload:
-        return {"roll": self.code,
+        return {
+            "roll": self.code,
             "shade_lot": self.shade_lot,
             "free_m": str(self.free_m),
             "lays": self.lays,
@@ -90,7 +91,8 @@ class CuttingStockPlan:
 
     @property
     def stranded_m(self) -> Decimal:
-        return sum( (
+        return sum(
+            (
                 cut.remnant_m
                 for cut in self.cuts
                 if Decimal(0) < cut.remnant_m < self.effective_lay_m
@@ -100,7 +102,8 @@ class CuttingStockPlan:
 
     @property
     def reusable_m(self) -> Decimal:
-        return sum( (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.effective_lay_m),
+        return sum(
+            (cut.remnant_m for cut in self.cuts if cut.remnant_m >= self.effective_lay_m),
             Decimal(0),
         )
 
@@ -246,8 +249,9 @@ def _exact_plan(
                 (cut.remnant_m for cut in chosen if Decimal(0) < cut.remnant_m < boundary),
                 Decimal(0),
             )
-            if ( max(lays_required - reachable, 0) == best.shortfall_lays
-                and partial_waste > best.waste_now_m(min_remnant_m) ):
+            if max(
+                lays_required - reachable, 0
+            ) == best.shortfall_lays and partial_waste > best.waste_now_m(min_remnant_m):
                 return
         code, shade_lot, free_m = candidates[index]
         most = min(max_lays(free_m, effective_lay_m), lays_required - lays_done)
@@ -286,8 +290,9 @@ def greedy_plan(
 
     def rank(candidate: tuple[str, str, Decimal]) -> tuple[Decimal, Decimal, str]:
         code, _shade, free_m = candidate
-        lays = _allowed_lays(free_m, effective_lay_m, max_lays(free_m, effective_lay_m),
-            min_remnant_m)
+        lays = _allowed_lays(
+            free_m, effective_lay_m, max_lays(free_m, effective_lay_m), min_remnant_m
+        )
         remnant = free_m - effective_lay_m * lays
         waste = remnant if Decimal(0) < remnant < boundary else Decimal(0)
         return (waste, free_m, code)

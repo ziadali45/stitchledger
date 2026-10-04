@@ -120,9 +120,7 @@ def test_buyer_and_style_cannot_close_with_open_orders(factory: Cli) -> None:
         session.close()
     assert error.code == "transition_guard"
     assert error.exit_code == 1
-    factory.refused(
-        "style transition", key="ST-100", to="discontinued", error="transition_guard"
-    )
+    factory.refused("style transition", key="ST-100", to="discontinued", error="transition_guard")
     assert factory.ok("buyer show", key="B-01")["status"] == "active"
     assert factory.ok("style show", key="ST-100")["status"] == "development"
 

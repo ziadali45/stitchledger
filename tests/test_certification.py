@@ -9,7 +9,8 @@ from tests.conftest import Cli, certify_operator, report
 from stitchledger.engine import run_calc
 
 
-def cert( cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
+def cert(
+    cli: Cli, code: str, operator: str, skill: str, level: str, issued: str, expiry: str
 ) -> dict:
     return certify_operator(cli, code, operator, skill, level, issued, expiry)
 
@@ -51,7 +52,8 @@ def test_board_expired_expiring_coverage(factory: Cli) -> None:
 
 def test_renewal_reactivates_and_revoked_stays(factory: Cli) -> None:
     cert(factory, "CERT-1", "OP-1", "sewing", "advanced", "2025-03-01", "2026-03-01")
-    renewed = factory.ok( "operator-certification renew",
+    renewed = factory.ok(
+        "operator-certification renew",
         key="CERT-1",
         issued_date="2026-03-20",
         expiry_date="2027-03-20",
@@ -60,14 +62,16 @@ def test_renewal_reactivates_and_revoked_stays(factory: Cli) -> None:
     assert renewed["expiry_date"] == "2027-03-20"
     board = factory.ok("certification board", as_of="2026-03-20")
     assert board["verdict"] == "covered"
-    renewal_reactivates_refused = factory.refused( "operator-certification renew",
+    renewal_reactivates_refused = factory.refused(
+        "operator-certification renew",
         key="CERT-1",
         issued_date="2026-01-01",
         expiry_date="2027-01-01",
     )
     assert renewal_reactivates_refused["error"] == "renewal_backdated"
     factory.ok("operator-certification transition", key="CERT-1", to="revoked")
-    renewal_reactivates_refused = factory.refused( "operator-certification renew",
+    renewal_reactivates_refused = factory.refused(
+        "operator-certification renew",
         key="CERT-1",
         issued_date="2026-04-01",
         expiry_date="2027-04-01",

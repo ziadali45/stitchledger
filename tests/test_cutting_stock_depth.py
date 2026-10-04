@@ -53,20 +53,32 @@ def test_cli_depth_and_min_remnant_simulation_write_nothing(factory: Cli) -> Non
     seeded(factory)
     before = table_counts(factory)
     payload = factory.ok(
-        BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10",
-        lays_required=5, min_remnant_m="15",
+        BOARD,
+        fabric_code="FAB-1",
+        colour="navy",
+        lay_length_m="10",
+        lays_required=5,
+        min_remnant_m="15",
     )
     assert table_counts(factory) == before
     assert payload["verdict"] == "covered"
     assert payload["min_remnant_m"] == "15"
     assert [(row["roll"], row["lays"]) for row in payload["rolls"]] == [
-        ("R-A", 1), ("R-B", 2), ("R-C", 2),
+        ("R-A", 1),
+        ("R-B", 2),
+        ("R-C", 2),
     ]
     analysis = payload["analysis"]
     assert analysis["metrics"] == {
-        "lays_planned": 5, "opened_m": "99", "marker_m": "50",
-        "end_loss_total_m": "0", "used_m": "50", "stranded_m": "0",
-        "reusable_m": "49", "waste_m": "0", "waste_per_lay_m": "0.0000",
+        "lays_planned": 5,
+        "opened_m": "99",
+        "marker_m": "50",
+        "end_loss_total_m": "0",
+        "used_m": "50",
+        "stranded_m": "0",
+        "reusable_m": "49",
+        "waste_m": "0",
+        "waste_per_lay_m": "0.0000",
         "marker_utilisation_pct": "50.51",
     }
     comparison = analysis["method_comparison"]
@@ -78,7 +90,10 @@ def test_cli_depth_and_min_remnant_simulation_write_nothing(factory: Cli) -> Non
     assert comparison["greedy"]["stranded_m"] == "10"
     assert comparison["greedy"]["rolls_opened"] == 2
     assert comparison["greedy_gap"] == {
-        "shortfall_lays": 0, "stranded_m": "10", "rolls_opened": -1, "used_m": "0",
+        "shortfall_lays": 0,
+        "stranded_m": "10",
+        "rolls_opened": -1,
+        "used_m": "0",
     }
     assert comparison["greedy_optimal"] is False
     forecast = analysis["remnant_forecast"]
@@ -95,8 +110,12 @@ def test_cli_depth_and_min_remnant_simulation_write_nothing(factory: Cli) -> Non
     assert simulation["simulated"]["lays_planned"] == 4
     assert simulation["simulated"]["below_min_remnant_m"] == "0"
     assert simulation["simulated_minus_baseline"] == {
-        "shortfall_lays": 1, "rolls_opened": -1, "opened_m": "-21",
-        "stranded_m": "0", "below_min_remnant_m": "-11", "keepable_m": "0",
+        "shortfall_lays": 1,
+        "rolls_opened": -1,
+        "opened_m": "-21",
+        "stranded_m": "0",
+        "below_min_remnant_m": "-11",
+        "keepable_m": "0",
     }
     assert [row["roll"] for row in simulation["simulated_rolls"]] == ["R-B", "R-C"]
 
@@ -116,8 +135,12 @@ def test_cli_without_threshold_has_no_simulation(factory: Cli) -> None:
 def test_cli_refuses_negative_min_remnant(factory: Cli) -> None:
     seeded(factory)
     payload = factory.unusable(
-        BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10",
-        lays_required=5, min_remnant_m="-1",
+        BOARD,
+        fabric_code="FAB-1",
+        colour="navy",
+        lay_length_m="10",
+        lays_required=5,
+        min_remnant_m="-1",
     )
     assert isinstance(payload, dict)
     assert payload["error"] == "out_of_range"
@@ -230,8 +253,14 @@ def test_cli_pooled_simulation_compares_waste_and_values_remnants(factory: Cli) 
     make_roll(factory, "R-C", "19")
     before = table_counts(factory)
     payload = factory.ok(
-        BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10", lays_required=3,
-        pooled=True, pooled_orders="ORD-A:10x3,ORD-B:7x2", remnant_value_per_m="2.50",
+        BOARD,
+        fabric_code="FAB-1",
+        colour="navy",
+        lay_length_m="10",
+        lays_required=3,
+        pooled=True,
+        pooled_orders="ORD-A:10x3,ORD-B:7x2",
+        remnant_value_per_m="2.50",
     )
     assert table_counts(factory) == before
     assert payload["verdict"] == "covered"
@@ -251,15 +280,19 @@ def test_cli_pooled_simulation_compares_waste_and_values_remnants(factory: Cli) 
     assert sim["per_order"]["valuation"]["reusable_remnant_value"] == "37.50"
     assert sim["pooled"]["valuation"]["stranded_remnant_value"] == "0.00"
     assert sim["pooled_minus_per_order"] == {
-        "shortfall_lays": 0, "waste_m": "-10", "waste_saved_m": "10", "rolls_opened": 0,
-        "opened_m": "0", "reusable_m": "10", "reusable_remnant_value": "25.00",
+        "shortfall_lays": 0,
+        "waste_m": "-10",
+        "waste_saved_m": "10",
+        "rolls_opened": 0,
+        "opened_m": "0",
+        "reusable_m": "10",
+        "reusable_remnant_value": "25.00",
         "net_fabric_value": "-25.00",
     }
     # Without --pooled the simulation and its args are refused, not ignored.
     for fields in ({"pooled": True}, {"pooled_orders": "ORD-A:10x3,ORD-B:7x2"}):
         refused = factory.unusable(
-            BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10",
-            lays_required=3, **fields,
+            BOARD, fabric_code="FAB-1", colour="navy", lay_length_m="10", lays_required=3, **fields
         )
         assert refused["error"] == "out_of_range"
 
@@ -269,9 +302,11 @@ def pooled_brute_force_objective(rolls, orders, end_loss):
     effectives = [order.lay_length_m + end_loss for order in orders]
     boundary = min(effectives)
     per_roll = [
-        [taken for taken in itertools.product(
-            *(range(order.lays_required + 1) for order in orders))
-         if sum(eff * count for eff, count in zip(effectives, taken, strict=True)) <= free]
+        [
+            taken
+            for taken in itertools.product(*(range(order.lays_required + 1) for order in orders))
+            if sum(eff * count for eff, count in zip(effectives, taken, strict=True)) <= free
+        ]
         for free in rolls
     ]
     best = None
@@ -287,15 +322,17 @@ def pooled_brute_force_objective(rolls, orders, end_loss):
                 continue
             opened_rolls += 1
             opened += free
-            remnant = free - sum(
-                eff * count for eff, count in zip(effectives, taken, strict=True))
+            remnant = free - sum(eff * count for eff, count in zip(effectives, taken, strict=True))
             if Decimal(0) < remnant < boundary:
                 waste += remnant
             elif remnant >= boundary:
                 reusable += remnant
         objective = (
             sum(order.lays_required for order in orders) - sum(planned),
-            waste, opened_rolls, -reusable, opened,
+            waste,
+            opened_rolls,
+            -reusable,
+            opened,
         )
         if best is None or objective < best:
             best = objective
@@ -324,8 +361,10 @@ def test_pooled_exact_matches_brute_force_oracle_on_small_cases() -> None:
         for plan in (sim.pooled, sim.per_order):
             payload = plan.payload(rate)
             marker = Decimal(payload["marker_m"])
-            assert Decimal(payload["valuation"]["net_fabric_value"]) == (
-                marker + Decimal(payload["waste_m"])) * rate
+            assert (
+                Decimal(payload["valuation"]["net_fabric_value"])
+                == (marker + Decimal(payload["waste_m"])) * rate
+            )
 
 
 def test_pooled_beyond_exact_bound_names_sequential_fallback() -> None:
@@ -339,11 +378,16 @@ def test_pooled_beyond_exact_bound_names_sequential_fallback() -> None:
 
 
 def test_pooled_orders_refuse_unusable_specs() -> None:
-    for spec in ("ORD-A:10x3", "ORD-A:10x3,ORD-A:7x2", "ORD-A:10,ORD-B:7x2",
-                 "ORD-A:0x3,ORD-B:7x2", "ORD-A:10x0,ORD-B:7x2", "ORD-A:tenx3,ORD-B:7x2"):
+    for spec in (
+        "ORD-A:10x3",
+        "ORD-A:10x3,ORD-A:7x2",
+        "ORD-A:10,ORD-B:7x2",
+        "ORD-A:0x3,ORD-B:7x2",
+        "ORD-A:10x0,ORD-B:7x2",
+        "ORD-A:tenx3,ORD-B:7x2",
+    ):
         assert refused_call(parse_pooled_orders, spec).code == "out_of_range"
     candidates = [("R-A", "S1", Decimal(50))]
     orders = parse_pooled_orders("ORD-A:10x3,ORD-B:7x2")
-    error = refused_call(
-        pooled_cutting_simulation, candidates, orders, Decimal(0), Decimal(-1))
+    error = refused_call(pooled_cutting_simulation, candidates, orders, Decimal(0), Decimal(-1))
     assert error.code == "out_of_range"

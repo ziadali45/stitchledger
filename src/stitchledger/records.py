@@ -37,7 +37,8 @@ from stitchledger.store_ident import check_table
 
 Row = dict[str, object]
 
-__all__ = [ "coerce",
+__all__ = [
+    "coerce",
     "coerce_field",
     "create_record",
     "fetch_record",
@@ -66,10 +67,14 @@ def fetch_record(session: Session, entity_name: str, key: object) -> Row:
 # planned/done pair is absent on purpose -- finishing early is
 # legitimate; an expiry before issue never is.
 _DATE_WINDOWS = (
-    ("order_date", "ship_date"), ("issued_date", "due_date"),
-    ("issued_date", "expiry_date"), ("sent_date", "due_date"),
-    ("sent_date", "decision_date"), ("cutoff_date", "etd"),
-    ("etd", "eta"), ("opened_date", "closed_date"),
+    ("order_date", "ship_date"),
+    ("issued_date", "due_date"),
+    ("issued_date", "expiry_date"),
+    ("sent_date", "due_date"),
+    ("sent_date", "decision_date"),
+    ("cutoff_date", "etd"),
+    ("etd", "eta"),
+    ("opened_date", "closed_date"),
     ("scheduled_date", "completed_date"),
 )
 
@@ -78,24 +83,25 @@ def _check_date_windows(entity: Entity, values: Mapping[str, object]) -> None:
     for start, end in _DATE_WINDOWS:
         first, last = values.get(start), values.get(end)
         if isinstance(first, str) and isinstance(last, str) and first and last and last < first:
-            refuse("date_window",
-                f"{entity.name} {end} {last} precedes {start} {first}",
-                field=end,
-            )
+            refuse("date_window", f"{entity.name} {end} {last} precedes {start} {first}", field=end)
 
 
 def _refuse_guarded(entity: Entity, raw: dict[str, object], verb: str) -> None:
     """Guarded fields are set by their domain command, never generic CRUD."""
     for name in entity.guarded_fields:
         if name in raw:
-            fail("guarded_field",
+            fail(
+                "guarded_field",
                 f"{entity.name} {name} is set by its domain command, not {verb}",
                 field=name,
             )
 
 
-def create_record(session: Session, entity: Entity,
-    raw: dict[str, object], *,
+def create_record(
+    session: Session,
+    entity: Entity,
+    raw: dict[str, object],
+    *,
     actor: str = "",
     internal: bool = False,
 ) -> Row:
@@ -106,7 +112,8 @@ def create_record(session: Session, entity: Entity,
         _refuse_guarded(entity, raw, "create")
         status = entity.field(entity.status_field) if entity.status_field else None
         if status is not None and raw.get(entity.status_field, status.default) != status.default:
-            fail("guarded_field",
+            fail(
+                "guarded_field",
                 f"{entity.name} starts as {status.default}; use transition or its domain command",
                 field=entity.status_field,
             )
@@ -117,8 +124,7 @@ def create_record(session: Session, entity: Entity,
             CREATE_VALIDATOR_FNS[validator_name](session, entity, values)
         if entity.has_code:
             clash = session.fetchone(
-                declared_sql("SELECT id FROM ", entity.table, " WHERE code = ?"),
-                (values["code"],),
+                declared_sql("SELECT id FROM ", entity.table, " WHERE code = ?"), (values["code"],)
             )
             if clash is not None:
                 raise duplicate(entity.name, values["code"])
@@ -128,12 +134,15 @@ def create_record(session: Session, entity: Entity,
         return get_record(session, entity, row_id)
 
 
-def list_records(session: Session,
-    entity: Entity, *,
+def list_records(
+    session: Session,
+    entity: Entity,
+    *,
     status: str = "",
     search: str = "",
     limit: int = 50,
-    offset: int = 0) -> Payload:
+    offset: int = 0,
+) -> Payload:
     check_table(entity.table)
     limit = v.require_range(limit, "limit", 1, 500)
     offset = v.require_range(offset, "offset", 0, 1_000_000)
@@ -155,8 +164,7 @@ def list_records(session: Session,
     params: list[Value] = [status, status] if entity.status_field else []
     params += [search, *([pattern] * len(searchable))]
     total_row = session.fetch_aggregate(
-        declared_sql("SELECT COUNT(*) AS n FROM ", entity.table, " WHERE ", where),
-        params,
+        declared_sql("SELECT COUNT(*) AS n FROM ", entity.table, " WHERE ", where), params
     )
     rows = session.fetchall(
         declared_sql(
@@ -164,7 +172,8 @@ def list_records(session: Session,
         ),
         [*params, limit, offset],
     )
-    return {"entity": entity.name,
+    return {
+        "entity": entity.name,
         "total": row_int(total_row, "n"),
         "returned": len(rows),
         "limit": limit,
@@ -193,7 +202,8 @@ def update_record(
     _refuse_guarded(entity, raw, "update")
     for forbidden in ("code", entity.status_field):
         if forbidden and forbidden in raw:
-            fail("immutable_field",
+            fail(
+                "immutable_field",
                 f"{forbidden} cannot change through update"
                 + ("; use transition" if forbidden == entity.status_field else ""),
                 field=forbidden,
@@ -203,23 +213,27 @@ def update_record(
         values = coerce(session, entity, raw, partial=True)
         merged = {**current, **values}
         _check_date_windows(entity, merged)
-        changed = frozenset(
-            name for name in values if str(values[name]) != str(current.get(name))
-        )
+        changed = frozenset(name for name in values if str(values[name]) != str(current.get(name)))
         check = UpdateCheck(session, entity, current, merged, changed)
         for validator_name in entity.update_validators:
             UPDATE_VALIDATOR_FNS[validator_name](check)
-        session.update(entity.table, row_int(current, "id"),
+        session.update(
+            entity.table,
+            row_int(current, "id"),
             values,
-            action=f"{entity.name}.update", actor=actor,
+            action=f"{entity.name}.update",
+            actor=actor,
             expect={name: cast(Value, current.get(name)) for name in values},
         )
         return get_record(session, entity, row_int(current, "id"))
 
 
-def transition_record(session: Session, entity: Entity,
+def transition_record(
+    session: Session,
+    entity: Entity,
     key: object,
-    to_status: str, *,
+    to_status: str,
+    *,
     actor: str = "",
     internal: bool = False,
 ) -> Row:
@@ -230,7 +244,8 @@ def transition_record(session: Session, entity: Entity,
         fail("no_transitions", f"{entity.name} has no status transitions")
     v.require_choice(to_status, "to", entity.statuses)
     if to_status in entity.guarded_transitions and not internal:
-        refuse("guarded_transition",
+        refuse(
+            "guarded_transition",
             f"{entity.name} reaches {to_status} through its domain command, not transition",
             to=to_status,
         )
@@ -238,16 +253,16 @@ def transition_record(session: Session, entity: Entity,
         current = get_record(session, entity, key)
         current_status = row_text(current, entity.status_field)
         allowed = entity.transitions.get(current_status, ())
-        if ( entity.name == "actor"
+        if (
+            entity.name == "actor"
             and to_status == "suspended"
             and row_text(current, "role") == "admin"
-            and other_active_admins(session, row_int(current, "id")) == 0 ):
-            refuse("last_admin",
-                "the last active admin cannot be suspended",
-                actor=current["code"],
-            )
+            and other_active_admins(session, row_int(current, "id")) == 0
+        ):
+            refuse("last_admin", "the last active admin cannot be suspended", actor=current["code"])
         if to_status not in allowed:
-            raise bad_transition(f"{entity.name} cannot move {current_status} -> {to_status}",
+            raise bad_transition(
+                f"{entity.name} cannot move {current_status} -> {to_status}",
                 **{"from": current_status, "to": to_status, "allowed": list(allowed)},
             )
         # The graph allows the move; dependent records may still
@@ -255,9 +270,12 @@ def transition_record(session: Session, entity: Entity,
         # The probe runs in this transaction, so the count and the
         # write it guards cannot be split by a concurrent change.
         check_transition_guard(session, entity, current, to_status)
-        session.update(entity.table, row_int(current, "id"),
+        session.update(
+            entity.table,
+            row_int(current, "id"),
             {entity.status_field: to_status},
-            action=f"{entity.name}.transition", actor=actor,
+            action=f"{entity.name}.transition",
+            actor=actor,
             expect={entity.status_field: current_status},
         )
         return get_record(session, entity, row_int(current, "id"))
@@ -277,10 +295,10 @@ def require_actor(session: Session, actor: str, permission: str) -> Row:
     if require_actor_row["status"] != "active":
         refuse("actor_suspended", f"actor {code!r} is suspended", actor=code)
     if not role_can(row_text(require_actor_row, "role"), permission):
-        refuse("permission_denied",
+        refuse(
+            "permission_denied",
             f"actor {code!r} with role {require_actor_row['role']} lacks permission {permission!r}",
             actor=code,
             permission=permission,
         )
     return require_actor_row
-

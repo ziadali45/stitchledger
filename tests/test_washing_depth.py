@@ -28,8 +28,10 @@ BATCHES = [
     ("WB-5", "WR-ENZ2", "150"),
     ("WB-6", "WR-BLE", "50"),
 ]
-INCOMPATIBLE = {frozenset(pair) for pair in
-                (("bleach", "enzyme"), ("bleach", "silicone"), ("stone", "silicone"))}
+INCOMPATIBLE = {
+    frozenset(pair)
+    for pair in (("bleach", "enzyme"), ("bleach", "silicone"), ("stone", "silicone"))
+}
 FACTOR = {"none": "0", "minor": "0.25", "medium": "0.5", "full": "1", "incompatible": "1.5"}
 
 
@@ -39,8 +41,15 @@ def q(value: Decimal, places: str) -> Decimal:
 
 def seed_recipes(cli: Cli) -> None:
     for code, (process, chemical, cycle, ratio, dose, temp) in RECIPES.items():
-        cli.wash_recipe(code, process=process, chemical_name=chemical, cycle_minutes=cycle,
-                        liquor_ratio=ratio, dose_g_per_litre=dose, temp_c=temp)
+        cli.wash_recipe(
+            code,
+            process=process,
+            chemical_name=chemical,
+            cycle_minutes=cycle,
+            liquor_ratio=ratio,
+            dose_g_per_litre=dose,
+            temp_c=temp,
+        )
 
 
 def oracle_changeover(prev: tuple, following: tuple) -> tuple[Decimal, Decimal, str]:
@@ -52,8 +61,11 @@ def oracle_changeover(prev: tuple, following: tuple) -> tuple[Decimal, Decimal, 
     else:
         same_process = RECIPES[prev[1]][0] == RECIPES[following[1]][0]
         same_chemical = RECIPES[prev[1]][1] == RECIPES[following[1]][1]
-        kind = "minor" if same_process and same_chemical else (
-            "medium" if same_process or same_chemical else "full")
+        kind = (
+            "minor"
+            if same_process and same_chemical
+            else ("medium" if same_process or same_chemical else "full")
+        )
     factor = Decimal(FACTOR[kind])
     return q(Decimal(30) * factor, "0.01"), q(Decimal(500) * factor, "0.01"), kind
 
@@ -93,13 +105,13 @@ def test_schedule_matches_brute_force_oracle(factory: Cli) -> None:
     assert Decimal(plan["makespan_minutes"]) == cycles + changeover
     assert plan["cycle_minutes_total"] == cycles
     # Baseline is the planned order; the optimum must beat it here.
-    baseline = sum(
-        (oracle_changeover(a, b)[0] for a, b in pairwise(BATCHES)), Decimal(0))
+    baseline = sum((oracle_changeover(a, b)[0] for a, b in pairwise(BATCHES)), Decimal(0))
     assert Decimal(plan["baseline_changeover_minutes"]) == baseline
     assert Decimal(plan["changeover_saved_minutes"]) == baseline - changeover > 0
     assert Decimal(plan["lower_bound_changeover_minutes"]) <= changeover
     assert Decimal(plan["bound_gap_minutes"]) == (
-        changeover - Decimal(plan["lower_bound_changeover_minutes"]))
+        changeover - Decimal(plan["lower_bound_changeover_minutes"])
+    )
 
     liquor = sum((oracle_amounts(b)[0] for b in BATCHES), Decimal(0))
     chemical = sum((oracle_amounts(b)[1] for b in BATCHES), Decimal(0))
@@ -112,19 +124,22 @@ def test_schedule_matches_brute_force_oracle(factory: Cli) -> None:
     for batch in BATCHES:
         name = RECIPES[batch[1]][1]
         by_chemical[name] = by_chemical.get(name, Decimal(0)) + oracle_amounts(batch)[1]
-    assert {row["chemical_name"]: Decimal(row["chemical_kg"])
-            for row in plan["chemical_totals"]} == by_chemical
+    assert {
+        row["chemical_name"]: Decimal(row["chemical_kg"]) for row in plan["chemical_totals"]
+    } == by_chemical
 
     rows = plan["rows"]
     assert Decimal(rows[0]["start_minute"]) == 0
     for prev, row in pairwise(rows):
         assert Decimal(row["start_minute"]) == (
-            Decimal(prev["finish_minute"]) + Decimal(row["changeover_before_minutes"]))
+            Decimal(prev["finish_minute"]) + Decimal(row["changeover_before_minutes"])
+        )
     for row, batch in zip(rows, best, strict=True):
         assert row["batch"] == batch[0]
         assert Decimal(row["liquor_litres"]) == oracle_amounts(batch)[0]
         assert Decimal(row["capacity_utilisation_pct"]) == q(
-            Decimal(batch[2]) * 100 / Decimal(300), "0.01")
+            Decimal(batch[2]) * 100 / Decimal(300), "0.01"
+        )
         assert row["late"] is False
     assert plan["late_batches"] == [] and plan["slack_minutes"] is None
     # Simulation only: rerunning is identical and nothing left planned.
@@ -134,8 +149,7 @@ def test_schedule_matches_brute_force_oracle(factory: Cli) -> None:
 
 def test_deadline_names_late_batches_and_outranks_tie_break(factory: Cli) -> None:
     factory.wash_recipe("WR-ENZ", cycle_minutes=10)
-    factory.wash_recipe("WR-BLE", process="bleach", chemical_name="hypochlorite",
-                        cycle_minutes=10)
+    factory.wash_recipe("WR-BLE", process="bleach", chemical_name="hypochlorite", cycle_minutes=10)
     factory.wash_batch("WB-A", recipe_id="WR-BLE", quantity=10, garment_weight_kg="100")
     factory.wash_batch("WB-B", recipe_id="WR-ENZ", quantity=10, garment_weight_kg="100")
     factory.wash_batch("WB-C", recipe_id="WR-ENZ", quantity=10, garment_weight_kg="100")
@@ -148,7 +162,8 @@ def test_deadline_names_late_batches_and_outranks_tie_break(factory: Cli) -> Non
     assert late["verdict"] == "late"
     assert late["sequence"] == ["WB-B", "WB-C", "WB-A"]
     assert late["late_batches"] == [
-        {"batch": "WB-A", "finish_minute": "75.00", "lateness_minutes": "15.00"}]
+        {"batch": "WB-A", "finish_minute": "75.00", "lateness_minutes": "15.00"}
+    ]
     assert late["late_count"] == 1
     assert Decimal(late["total_lateness_minutes"]) == Decimal("15.00")
     assert Decimal(late["slack_minutes"]) == Decimal("-15.00")
@@ -171,10 +186,16 @@ def test_over_capacity_named_and_excluded_not_split(factory: Cli) -> None:
     assert plan["verdict"] == "over_capacity"
     assert plan["sequence"] == ["WB-SMALL"]
     assert plan["running_batches_excluded"] == 1
-    assert plan["unschedulable"] == [{
-        "batch": "WB-BIG", "recipe_code": "WR-ENZ",
-        "reason": "exceeds_machine_capacity", "garment_weight_kg": "350",
-        "machine_capacity_kg": "300", "excess_kg": "50.000"}]
+    assert plan["unschedulable"] == [
+        {
+            "batch": "WB-BIG",
+            "recipe_code": "WR-ENZ",
+            "reason": "exceeds_machine_capacity",
+            "garment_weight_kg": "350",
+            "machine_capacity_kg": "300",
+            "excess_kg": "50.000",
+        }
+    ]
     assert Decimal(plan["total_garment_weight_kg"]) == Decimal("100.000")
     # A larger machine takes both; same recipe, zero changeover, and
     # the code tie-break orders WB-BIG before WB-SMALL.
@@ -190,20 +211,26 @@ def test_empty_schedule_and_invalid_parameters(factory: Cli) -> None:
     assert empty["rows"] == [] and empty["sequence"] == []
     assert Decimal(empty["makespan_minutes"]) == 0
     assert Decimal(empty["water_litres_total"]) == 0
-    for fields in ({"machine_capacity_kg": "0"}, {"deadline_minutes": -1},
-                   {"changeover_minutes": -5}, {"flush_litres": "-1"}):
+    for fields in (
+        {"machine_capacity_kg": "0"},
+        {"deadline_minutes": -1},
+        {"changeover_minutes": -5},
+        {"flush_litres": "-1"},
+    ):
         refused = factory.refused("wash schedule", expect=2, **fields)
         assert refused["error"] == "out_of_range", fields
 
 
 def test_heuristic_groups_recipes_beyond_exact_limit(factory: Cli) -> None:
     factory.wash_recipe("WR-ENZ", cycle_minutes=10)
-    factory.wash_recipe("WR-BLE", process="bleach", chemical_name="hypochlorite",
-                        cycle_minutes=10)
+    factory.wash_recipe("WR-BLE", process="bleach", chemical_name="hypochlorite", cycle_minutes=10)
     for index in range(14):
-        factory.wash_batch(f"WB-{index + 1:02d}",
-                           recipe_id="WR-ENZ" if index % 2 == 0 else "WR-BLE",
-                           quantity=10, garment_weight_kg="10")
+        factory.wash_batch(
+            f"WB-{index + 1:02d}",
+            recipe_id="WR-ENZ" if index % 2 == 0 else "WR-BLE",
+            quantity=10,
+            garment_weight_kg="10",
+        )
     plan = factory.ok("wash schedule")
     assert plan["method"] == "heuristic"
     assert sorted(plan["sequence"]) == [f"WB-{index + 1:02d}" for index in range(14)]

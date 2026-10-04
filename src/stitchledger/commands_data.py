@@ -42,10 +42,7 @@ admin = bound("admin")
 
 # Table names a database declares, system tables aside; the backup
 # gate, the verify probe and the live side all read the same set.
-_TABLES_SQL = (
-    "SELECT name FROM sqlite_master WHERE type = 'table'"
-    " AND name NOT LIKE 'sqlite_%'"
-)
+_TABLES_SQL = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
 
 
 def _path(values: dict[str, object]) -> Path:
@@ -63,7 +60,9 @@ def _backup_create(ctx: Context, values: dict[str, object]) -> Payload:
     atomic_private_file(target, session.backup_to, fsync=True)
     with session.transaction():
         session.audit(ctx.actor, "backup.create", "backup", 0, str(target))
-    return {"path": str(target), "bytes": target.stat().st_size,
+    return {
+        "path": str(target),
+        "bytes": target.stat().st_size,
         "schema_version": session.schema_version(),
     }
 
@@ -119,18 +118,22 @@ def _validate_backup(source: Path, actor: str) -> int:
             refuse("backup_version", f"backup schema version {version} is not supported")
         missing = sorted(_expected_tables(version) - present)
         if missing:
-            refuse("backup_shape",
+            refuse(
+                "backup_shape",
                 f"backup schema v{version} is missing table(s): {', '.join(missing)}",
                 missing=missing,
             )
         unknown = sorted(present - TABLES)
         if unknown:
-            refuse("backup_shape", f"backup carries unknown table(s): {', '.join(unknown)}",
+            refuse(
+                "backup_shape",
+                f"backup carries unknown table(s): {', '.join(unknown)}",
                 unknown=unknown,
             )
         broken = probe.execute("PRAGMA foreign_key_check").fetchall()
         if broken:
-            refuse("backup_foreign_keys",
+            refuse(
+                "backup_foreign_keys",
                 f"backup has {len(broken)} broken foreign key reference(s)",
                 violations=len(broken),
             )
@@ -138,9 +141,11 @@ def _validate_backup(source: Path, actor: str) -> int:
             "SELECT role, status FROM actors WHERE code = ?", (actor,)
         ).fetchone()
         if actor_row is None or actor_row[0] != "admin" or actor_row[1] != "active":
-            refuse("backup_actor",
+            refuse(
+                "backup_actor",
                 f"actor {actor!r} is not an active admin in the backup;"
-                " restoring would lock the factory out", actor=actor,
+                " restoring would lock the factory out",
+                actor=actor,
             )
         return version
 
@@ -233,9 +238,7 @@ def _backup_verify(ctx: Context, source: Path) -> tuple[Payload, int]:
     chain = verify_audit_rows(audit_rows)
     only_in_backup = sorted((present - live_present) - _VOLATILE_TABLES)
     only_in_live = sorted((live_present - present) - _VOLATILE_TABLES)
-    deltas = _count_deltas(
-        backup_counts, live_counts, (present & live_present) - _VOLATILE_TABLES
-    )
+    deltas = _count_deltas(backup_counts, live_counts, (present & live_present) - _VOLATILE_TABLES)
     volatile_deltas = _count_deltas(
         backup_counts, live_counts, (present | live_present) & _VOLATILE_TABLES
     )
@@ -320,7 +323,8 @@ def _backup_restore(ctx: Context, values: dict[str, object]) -> Payload | tuple[
             with contextlib.suppress(OSError, sqlite3.Error):
                 ctx.session = Session.connect(target)
         raise
-    return {"path": str(source),
+    return {
+        "path": str(source),
         "database": str(target),
         "schema_version": version,
         "safety_copy": str(safety),
@@ -347,20 +351,45 @@ def _bundle_check(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
 def data_commands() -> list[Command]:
     # Admin rows: path, handler, arguments, help, mutation.
     rows = (
-        ("backup create", _backup_create, (req("path"),),
-         "write a 0600 database backup", True),
-        ("backup restore", _backup_restore,
-         (req("path"), Arg("verify", kind="bool",
-              help="verify the backup against the live database without restoring")),
-         "restore a verified backup, or verify only with --verify", True),
-        ("bundle export", _bundle_export, (req("path"),),
-         "export a schema-contract bundle", True),
-        ("bundle import", _bundle_import, (req("path"),),
-         "import a bundle with per-row refusals", True),
-        ("bundle check", _bundle_check, (req("path"),),
-         "validate a bundle contract without applying", False),
-        ("bundle schema", lambda ctx, values: contract_schema(), (),
-         "print the bundle contract schema", False),
+        ("backup create", _backup_create, (req("path"),), "write a 0600 database backup", True),
+        (
+            "backup restore",
+            _backup_restore,
+            (
+                req("path"),
+                Arg(
+                    "verify",
+                    kind="bool",
+                    help="verify the backup against the live database without restoring",
+                ),
+            ),
+            "restore a verified backup, or verify only with --verify",
+            True,
+        ),
+        ("bundle export", _bundle_export, (req("path"),), "export a schema-contract bundle", True),
+        (
+            "bundle import",
+            _bundle_import,
+            (req("path"),),
+            "import a bundle with per-row refusals",
+            True,
+        ),
+        (
+            "bundle check",
+            _bundle_check,
+            (req("path"),),
+            "validate a bundle contract without applying",
+            False,
+        ),
+        (
+            "bundle schema",
+            lambda ctx, values: contract_schema(),
+            (),
+            "print the bundle contract schema",
+            False,
+        ),
     )
-    return [admin(path, handler, args, help=help, mutation=mutation)
-            for path, handler, args, help, mutation in rows]
+    return [
+        admin(path, handler, args, help=help, mutation=mutation)
+        for path, handler, args, help, mutation in rows
+    ]
