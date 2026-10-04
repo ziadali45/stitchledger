@@ -8,6 +8,7 @@ guards are seeded directly and must still be caught.
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, assert_dq_row, make_invoice
 
 

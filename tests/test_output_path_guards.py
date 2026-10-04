@@ -6,9 +6,9 @@ import os
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger.atomic_files import write_atomic_0600
+from tests.conftest import Cli
 
 
 def test_backup_bundle_and_csv_refuse_live_database(factory: Cli, tmp_path: Path) -> None:

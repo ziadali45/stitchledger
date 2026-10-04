@@ -7,12 +7,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from tests.conftest import migration_digest, refused_call
 
 from stitchledger import validate as v
 from stitchledger.migrations import MIGRATIONS, check_contiguous
 from stitchledger.store import Session, now_iso, row_decimal, row_int, row_text
 from stitchledger.store_ident import check_column, check_table
+from tests.conftest import migration_digest, refused_call
 
 
 @pytest.fixture()

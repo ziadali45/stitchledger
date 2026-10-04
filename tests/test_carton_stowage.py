@@ -10,6 +10,7 @@ to the two an exact pack allows (50+48+2 and 49+2+2).
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, assert_fields, outcome_run
 
 

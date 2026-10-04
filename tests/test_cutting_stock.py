@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, inspect_roll_ok, refused_call
-
 from stitchledger.domain_cutting_stock import plan_cutting_stock
+from tests.conftest import Cli, inspect_roll_ok, refused_call
 
 
 def candidates(*rolls: tuple[str, str]) -> list[tuple[str, str, Decimal]]:

@@ -10,6 +10,7 @@ itself changes only while the shipment is booked.
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, accept_final
 
 

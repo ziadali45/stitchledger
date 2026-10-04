@@ -10,10 +10,10 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from tests.conftest import Cli, certificate, refused_call, second_order
 
 from stitchledger import board_helpers
 from stitchledger.board_helpers import BOARD_ROW_CAP, _cap_rows, _shape_entries
+from tests.conftest import Cli, certificate, refused_call, second_order
 
 
 def _entries(count: int) -> list[dict[str, object]]:

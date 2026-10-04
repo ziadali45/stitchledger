@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, accept_final, pack, refused_call
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, accept_final, pack, refused_call
 
 
 def book(cli: Cli, code: str = "BK-1", **overrides: object) -> dict:

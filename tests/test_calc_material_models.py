@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal, calc_cases, calc_rows
-
 from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_refusal, calc_cases, calc_rows
 
 
 def test_roll_splice_plan_charges_each_join() -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, inspect_roll_ok, produce, reserve
 
 RISK_REPORT_NAMES = [

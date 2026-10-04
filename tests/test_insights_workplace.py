@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, complete_wash, produce, rows
-
 from stitchledger.insights_workplace import WORKPLACE_REPORTS
+from tests.conftest import Cli, complete_wash, produce, rows
 
 
 def complete_jobs(factory: Cli) -> None:

@@ -6,6 +6,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 import pytest
+
 from tests.conftest import Cli, fabric_roll, inspect_roll_ok, outcome_run, trend_oracle
 from tests.conftest import half_up_fraction as q
 

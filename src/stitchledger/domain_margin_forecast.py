@@ -156,7 +156,7 @@ def _blank_month(index: int) -> dict[str, object]:
 
 
 def _num(row: dict[str, object], key: str) -> int:
-    return int(row[key])  # type: ignore[arg-type]
+    return int(row[key])  # type: ignore[call-overload, no-any-return]
 
 
 def _add_order(month: dict[str, object], order: dict[str, object]) -> None:
@@ -328,7 +328,7 @@ def _forecast(
         loss_months = [
             str(month["month"])
             for month, leg in zip(horizon, legs, strict=True)
-            if leg["margin_cents"] is not None and int(leg["margin_cents"]) < 0
+            if leg["margin_cents"] is not None and int(leg["margin_cents"]) < 0  # type: ignore[call-overload]
         ]
         worst = min(
             (
@@ -336,7 +336,7 @@ def _forecast(
                 for month, leg in zip(horizon, legs, strict=True)
                 if month["orders"] and leg["margin_cents"] is not None
             ),
-            key=lambda leg: int(leg["margin_cents"]),
+            key=lambda leg: int(leg["margin_cents"]),  # type: ignore[call-overload]
             default=None,
         )
         scenario_totals.append(
@@ -351,7 +351,7 @@ def _forecast(
                     "loss_months": loss_months,
                     "worst_month_margin_cents": None
                     if worst is None
-                    else int(worst["margin_cents"]),
+                    else int(worst["margin_cents"]),  # type: ignore[call-overload]
                 },
             )
         )

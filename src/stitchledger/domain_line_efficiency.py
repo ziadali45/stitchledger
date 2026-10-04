@@ -312,17 +312,17 @@ def _forecast_line(
         days_to_target: int | None = 0 if fitted_now >= target_fraction else None
         volume = Decimal(cumulative)
         for step in range(1, max(horizon, TARGET_SEARCH_DAYS) + 1):
-            efficiency = _efficiency_at(fit, volume)
+            efficiency = _efficiency_at(fit, volume)  # type: ignore[assignment]
             if days_to_target is None and efficiency >= target_fraction:
                 days_to_target = step
             if efficiency * 100 > PLAUSIBLE_MAX_PCT:
                 implausible = step <= horizon
                 break
-            produced = efficiency * capacity
+            produced = efficiency * capacity  # type: ignore[operator]
             if step <= horizon:
                 forecast_produced += produced
                 forecast_days = step
-                end_efficiency = efficiency
+                end_efficiency = efficiency  # type: ignore[assignment]
             volume += produced
             if step >= horizon and days_to_target is not None:
                 break
@@ -445,7 +445,10 @@ def line_efficiency_trend_or_forecast(
         defaults=_FORECAST_DEFAULTS,
         run_default=lambda: line_efficiency_trend(session, as_of=as_of, window_days=window_days),
         run_other=lambda: line_efficiency_forecast(
-            session, as_of=as_of, window_days=window_days, **stated
+            session,
+            as_of=as_of,
+            window_days=window_days,
+            **stated,  # type: ignore[arg-type]
         ),
     )
 

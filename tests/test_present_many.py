@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import sqlite3
 
-from tests.conftest import Cli
-
 from stitchledger.record_coerce import present_many
 from stitchledger.specs import entity
 from stitchledger.store import Session
+from tests.conftest import Cli
 
 
 def test_present_many_batches_currency_probes(factory: Cli) -> None:

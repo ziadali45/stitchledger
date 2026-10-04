@@ -8,6 +8,7 @@ and the new calculator families price the same story in isolation.
 
 from __future__ import annotations
 
+from stitchledger.engine import run_calc
 from tests.conftest import (
     PORT_STORAGE_CASE,
     Cli,
@@ -17,8 +18,6 @@ from tests.conftest import (
     produce,
     washco_order,
 )
-
-from stitchledger.engine import run_calc
 
 
 def _seed_workshop(factory: Cli) -> None:

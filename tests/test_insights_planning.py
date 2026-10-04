@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, accept_final, index_by, produce, rows
-
 from stitchledger.insights_planning import PLANNING_REPORTS
+from tests.conftest import Cli, accept_final, index_by, produce, rows
 
 
 def seed_tna(factory: Cli) -> None:

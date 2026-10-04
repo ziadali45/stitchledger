@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import refused_call
-
 from stitchledger.engine import Values, run_calc
+from tests.conftest import refused_call
 
 
 def test_values_typed_accessors() -> None:

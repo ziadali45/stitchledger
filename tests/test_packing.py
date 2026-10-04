@@ -9,9 +9,9 @@ leaving S22 M44 L22 for 1+2+1 solid cartons.
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, refused_call
 
 from stitchledger.calc_packing import pack_sizes, ratio_contents
+from tests.conftest import Cli, refused_call
 
 
 def test_solver_seeded_matrix_exact() -> None:

@@ -317,8 +317,8 @@ def reservation_expiry_or_release(
         stated=release_stated,
         defaults=_RELEASE_DEFAULTS,
         run_default=lambda: reservation_expiry_board(session, as_of=as_of),
-        run_other=lambda: reservation_release_plan(session, as_of=as_of, **release_stated),
-    )  # type: ignore[arg-type]
+        run_other=lambda: reservation_release_plan(session, as_of=as_of, **release_stated),  # type: ignore[arg-type]
+    )
 
 
 __all__ = ["reservation_expiry_board", "reservation_expiry_or_release", "reservation_release_plan"]

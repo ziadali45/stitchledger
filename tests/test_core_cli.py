@@ -9,12 +9,12 @@ import stat
 from pathlib import Path
 
 import pytest
-from tests.conftest import PIPELINE_KINDS, Cli
 
 from stitchledger import __version__, commands_data
 from stitchledger.command_types import Context
 from stitchledger.config import Settings
 from stitchledger.store import Session
+from tests.conftest import PIPELINE_KINDS, Cli
 
 
 def test_init_idempotent_and_health(cli: Cli) -> None:

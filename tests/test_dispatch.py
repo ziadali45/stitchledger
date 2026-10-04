@@ -12,9 +12,8 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from tests.conftest import Cli, only_row, produce, report
-
 from stitchledger.domain_dispatch import OpenWork
+from tests.conftest import Cli, only_row, produce, report
 
 
 def board(factory: Cli, as_of: str, **fields: object) -> dict:

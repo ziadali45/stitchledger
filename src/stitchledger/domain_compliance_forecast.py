@@ -476,7 +476,7 @@ def certificate_expiry_or_forecast(
         stated=stated,
         defaults=_FORECAST_DEFAULTS,
         run_default=lambda: certificate_expiry(session, as_of=as_of, warn_days=warn_days),
-        run_other=lambda: compliance_forecast(session, as_of=as_of, warn_days=warn_days, **stated),
+        run_other=lambda: compliance_forecast(session, as_of=as_of, warn_days=warn_days, **stated),  # type: ignore[arg-type]
     )
 
 

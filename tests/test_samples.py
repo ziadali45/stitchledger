@@ -5,9 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli, refused_call
 
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, refused_call
 
 
 def submit(cli: Cli, code: str, kind: str = "fit", **overrides: object) -> dict:

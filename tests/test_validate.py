@@ -5,9 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import refused_call
 
 from stitchledger import validate as v
+from tests.conftest import refused_call
 
 
 @pytest.mark.parametrize(

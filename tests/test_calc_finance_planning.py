@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
-
 from stitchledger.engine import run_calc
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
 FINANCE_CASES = calc_rows(
     "garment-cost|consumption_m,fabric_price_cents_per_m,wastage_bp,trims_cents,smv_minutes,"

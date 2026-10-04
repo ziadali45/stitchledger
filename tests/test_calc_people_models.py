@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal, calc_cases, calc_rows
-
 from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_refusal, calc_cases, calc_rows
 
 
 def test_multi_skill_flexibility_fragile_coverage() -> None:

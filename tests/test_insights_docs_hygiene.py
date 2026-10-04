@@ -9,13 +9,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, cut_plan, trim_stock
 
 from stitchledger.cli import all_commands
 from stitchledger.engine import registry
 from stitchledger.insights import REPORTS
 from stitchledger.pipeline_watches import DQ_KINDS
 from stitchledger.specs import ENTITIES
+from tests.conftest import Cli, cut_plan, trim_stock
 
 ROOT = Path(__file__).resolve().parent.parent
 

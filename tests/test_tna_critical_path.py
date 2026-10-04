@@ -10,9 +10,9 @@ through the real CLI against the seeded PO-1 (ship date 2026-04-01).
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, refused_call
 
 from stitchledger.domain_tna_schedule import MilestoneNode, critical_path
+from tests.conftest import Cli, refused_call
 
 # Hand-computed network: A(3) -> B(2) and A -> C(4), both -> D(1).
 # Forward: A 0-3, B 3-5, C 3-7, D 7-8 (projected finish day 8).

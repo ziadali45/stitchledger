@@ -7,9 +7,9 @@ import random
 from datetime import date, timedelta
 
 import pytest
-from tests.conftest import Cli, assert_fields, index_by, outcome_run, second_order, trim_stock
 
 from stitchledger.domain_trim_plan import Demand, Source, optimise_plan
+from tests.conftest import Cli, assert_fields, index_by, outcome_run, second_order, trim_stock
 
 
 def _substitute(factory: Cli, surplus: int, cost: str = "0.10") -> None:

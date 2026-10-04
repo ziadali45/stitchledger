@@ -12,11 +12,11 @@ from itertools import pairwise
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, assert_fields, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, check_contiguous
 from stitchledger.store import Session, now_iso
 from stitchledger.store_audit import AUDIT_GENESIS_HASH, audit_entry_hash
+from tests.conftest import Cli, assert_fields, migration_digest, refused_call
 
 # Frozen-DDL pin for v15: editing the shipped statements must fail
 # here first, exactly as the earlier pins in test_store guard v1-v14.

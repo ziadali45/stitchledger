@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from stitchledger.engine import run_calc
+from stitchledger.observability import get_logger, init_sentry
 from tests.conftest import (
     Cli,
     accept_final,
@@ -16,9 +18,6 @@ from tests.conftest import (
     pack,
     refused_call,
 )
-
-from stitchledger.engine import run_calc
-from stitchledger.observability import get_logger, init_sentry
 
 
 def test_composition_label_problems_named(factory: Cli) -> None:

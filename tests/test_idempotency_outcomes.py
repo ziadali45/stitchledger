@@ -14,12 +14,11 @@ import json
 import sqlite3
 from pathlib import Path
 
-from tests.conftest import Cli
-
 from stitchledger.cli import dispatch
 from stitchledger.command_types import Command, Context
 from stitchledger.errors import refuse
 from stitchledger.render import Payload
+from tests.conftest import Cli
 
 
 def _count(cli: Cli, table: str) -> int:

@@ -7,9 +7,9 @@ asserts the named outputs exactly, including Decimal scale.
 from __future__ import annotations
 
 import pytest
-from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows, refused_call
 
 from stitchledger.engine import list_calcs, registry, run_calc
+from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows, refused_call
 
 PRODUCTION_QUALITY_CASES = calc_rows(
     "smv|observed_minutes,rating_pct,allowance_pct",

@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, rows
-
 from stitchledger.insights_order_depth import ORDER_DEPTH_REPORTS
+from tests.conftest import Cli, rows
 
 
 def seed_book(factory: Cli) -> None:
