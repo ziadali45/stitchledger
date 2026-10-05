@@ -14,7 +14,7 @@ import stat
 from pathlib import Path
 
 from stitchledger.migrations import LATEST_VERSION
-from tests.conftest import Cli, assert_fields, outcome_run
+from tests.conftest import HAS_FCHMOD, Cli, assert_fields, outcome_run
 
 
 def make_backup(factory: Cli, tmp_path: Path, name: str = "backup.db") -> Path:
@@ -76,7 +76,8 @@ def test_verify_clean_backup_answers_exit_zero_and_writes_nothing(
     # unchanged, and no pre-restore safety copy was made.
     assert live_counts(factory) == before
     assert hashlib.sha256(backup.read_bytes()).hexdigest() == digest
-    assert stat.S_IMODE(backup.stat().st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(backup.stat().st_mode) == 0o600
     assert not Path(str(factory.db_path) + ".pre-restore").exists()
 
 

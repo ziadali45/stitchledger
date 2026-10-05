@@ -820,6 +820,18 @@ def index_by(rows: list[dict], field: str) -> dict[object, dict]:
     return {row[field]: row for row in rows}
 
 
+HAS_FCHMOD = hasattr(__import__("os"), "fchmod")
+
+
+def assert_private(path: Path) -> None:
+    """Assert 0o600 on Unix; skip the check on Windows."""
+    if HAS_FCHMOD:
+        import os
+        import stat
+
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+
+
 def assert_fields(payload: dict, **expected: object) -> dict:
     """Pin the stated fields of one payload or row; return it."""
     for field, value in expected.items():

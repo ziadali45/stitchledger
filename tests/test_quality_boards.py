@@ -54,7 +54,7 @@ def test_defect_severity_mix_weighted_categories(factory: Cli) -> None:
 
 
 def test_rework_ageing_cost_prices_queue(factory: Cli) -> None:
-    make_bundle(factory)
+    make_bundle(factory, quantity=200)
     factory.rework_order("RW-OLD", defect_code="OPEN-SEAM", quantity=120, opened_date="2026-02-01")
     factory.rework_order("RW-NEW", defect_code="OPEN-SEAM", quantity=30, opened_date="2026-03-20")
     rework_ageing_payload = factory.negative(

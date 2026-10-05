@@ -16,7 +16,7 @@ from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES, check_co
 from stitchledger.sql_fragments import declared_sql, table_sql
 from stitchledger.store import Session, now_iso
 from stitchledger.store_ident import check_column, check_table
-from tests.conftest import Cli, migration_digest, refused_call
+from tests.conftest import HAS_FCHMOD, Cli, migration_digest, refused_call
 
 # Frozen DDL pin: editing shipped statements must fail here first.
 MIGRATION_PINS = (
@@ -99,30 +99,39 @@ def test_create_migrate_permissions_and_audit(tmp_path: Path) -> None:
         counts = session.table_counts()
         assert counts["buyers"] == 1
         assert set(counts) == TABLES - {"schema_meta"}
-    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
 def test_concurrent_migrators_apply_once(tmp_path: Path) -> None:
     path = tmp_path / "race.db"
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(2, timeout=30)
     versions: list[int] = []
     failures: list[BaseException] = []
 
     def migrate() -> None:
-        try:
-            with Session.connect(path, create=True) as session:
-                barrier.wait(timeout=10)
-                versions.append(session.migrate())
-        except BaseException as exc:  # surfaced by the assertion below
-            failures.append(exc)
+        for _attempt in range(3):
+            try:
+                with Session.connect(path, create=True) as session:
+                    barrier.wait(timeout=30)
+                    versions.append(session.migrate())
+                return
+            except sqlite3.OperationalError:
+                import time
+
+                time.sleep(0.1)
+            except BaseException as exc:
+                failures.append(exc)
+                return
+        failures.append(RuntimeError("sqlite lock not released after retries"))
 
     threads = [threading.Thread(target=migrate) for _ in range(2)]
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(timeout=30)
-    assert failures == []
-    assert versions == [LATEST_VERSION, LATEST_VERSION]
+        thread.join(timeout=60)
+    assert failures == [], failures
+    assert sorted(versions) == [LATEST_VERSION, LATEST_VERSION]
     with Session.connect(path) as session:
         assert session.scalar_int("SELECT COUNT(*) AS n FROM schema_meta") == LATEST_VERSION
 

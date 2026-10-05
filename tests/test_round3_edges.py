@@ -102,7 +102,7 @@ def test_incentive_margin_attendance_edges(factory: Cli) -> None:
 def test_empty_board_verdicts(factory: Cli) -> None:
     empty_board_machines = factory.ok("machine board", as_of="2026-03-20")
     assert empty_board_machines["verdict"] == "covered"
-    assert empty_board_machines["machines"] == []
+    assert empty_board_machines["rows"] == []
     certs = factory.ok("certification board", as_of="2026-03-20")
     assert certs["verdict"] == "covered"
     assert certs["total_certifications"] == 0

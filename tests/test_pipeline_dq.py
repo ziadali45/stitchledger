@@ -794,9 +794,10 @@ def test_dq_carton_colour_matrix_fails(factory: Cli) -> None:
 
 
 def test_dq_line_roster_overcount_fails(factory: Cli) -> None:
-    factory.sewing_line("L-SMALL", name="Small line", operators=1)
+    factory.sewing_line("L-SMALL", name="Small line", operators=2)
     operator(factory, "L-SMALL", "OP-OVER-1", "B", 8000)
     operator(factory, "L-SMALL", "OP-OVER-2", "B", 8000)
+    legacy_row(factory, "UPDATE sewing_lines SET operators = 1 WHERE code = 'L-SMALL'")
     dq_fails(factory, "dq_line_roster_overcount", "lines_roster_beyond_declared_operators")
 
 

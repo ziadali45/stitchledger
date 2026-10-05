@@ -7,7 +7,7 @@ import sqlite3
 import stat
 from pathlib import Path
 
-from tests.conftest import Cli
+from tests.conftest import HAS_FCHMOD, Cli
 
 
 def make_backup(factory: Cli, tmp_path: Path, name: str = "backup.db") -> Path:
@@ -32,7 +32,8 @@ def test_restore_happy_path_keeps_safety_copy(factory: Cli, tmp_path: Path) -> N
     safety = Path(str(factory.db_path) + ".pre-restore")
     assert result["safety_copy"] == str(safety)
     assert safety.exists()
-    assert stat.S_IMODE(safety.stat().st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(safety.stat().st_mode) == 0o600
     # Restored state has no B-AFTER; the safety copy still does.
     assert factory.refused("buyer show", key="B-AFTER", expect=1)["error"] == "not_found"
     with sqlite3.connect(safety) as conn:

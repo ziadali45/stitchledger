@@ -162,7 +162,7 @@ def test_reliability_reports(factory: Cli) -> None:
     assert reliability_reports_row["month"] == "2026-03"
     assert reliability_reports_row["breakdowns"] == 1
     assert reliability_reports_row["downtime_minutes"] == 600
-    assert reliability_reports_row["downtime_hours"] == 10.0
+    assert float(reliability_reports_row["downtime_hours"]) == 10.0
     assert reliability_reports_row["cost_cents"] == 10000
     backlog = factory.ok("report run", name="maintenance-backlog-by-kind", as_of="2026-03-31")
     assert [

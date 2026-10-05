@@ -16,7 +16,7 @@ import pytest
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, check_contiguous
 from stitchledger.store import Session, now_iso
 from stitchledger.store_audit import AUDIT_GENESIS_HASH, audit_entry_hash
-from tests.conftest import Cli, assert_fields, migration_digest, refused_call
+from tests.conftest import HAS_FCHMOD, Cli, assert_fields, migration_digest, refused_call
 
 # Frozen-DDL pin for v15: editing the shipped statements must fail
 # here first, exactly as the earlier pins in test_store guard v1-v14.
@@ -121,7 +121,9 @@ def test_legacy_segment_anchors_to_genesis_and_append_only(tmp_path: Path) -> No
             session.execute("UPDATE audit_log SET detail = 'forged' WHERE id = 1")
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             session.execute("DELETE FROM audit_log WHERE id = 1")
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
 
 
 def test_verify_reports_first_broken_link_on_tamper(northwind: Cli) -> None:
@@ -257,7 +259,8 @@ def test_audit_export_same_filters_hash_columns_and_mode(northwind: Cli, tmp_pat
     listed = cli.ok("audit list", action="buyer.create", entity_id=1)["rows"][0]
     assert rows[0]["prev_hash"] == listed["prev_hash"]
     assert rows[0]["entry_hash"] == listed["entry_hash"]
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
     # The export itself is audited and chained; the chain still verifies.
     assert cli.ok("audit list", verify=True)["verification"]["valid"] is True
     exports = cli.ok("audit list", action="audit.export")

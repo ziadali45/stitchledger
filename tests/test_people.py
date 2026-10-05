@@ -72,13 +72,13 @@ def test_roster_understaffed_with_absence(factory: Cli) -> None:
 
 
 def test_roster_staffed_and_high_absence(factory: Cli) -> None:
-    small_line(factory, "L-3", 2)
+    small_line(factory, "L-3", 3)
     operator(factory, "L-3", "OP-1", "A", 9000)
     operator(factory, "L-3", "OP-2", "C", 6000)
+    operator(factory, "L-3", "OP-3", "D", 5000)
     roster_staffed_result = factory.ok("sewing-line roster", key="L-3")
     assert roster_staffed_result["verdict"] == "staffed"
     assert roster_staffed_result["shortfall"] == 0
-    operator(factory, "L-3", "OP-3", "D", 5000)
     mark_absent(factory, "OP-3")
     absent = factory.refused("sewing-line roster", key="L-3")
     assert absent["verdict"] == "high_absence"

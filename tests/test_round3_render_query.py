@@ -48,7 +48,7 @@ def test_board_query_counts_do_not_grow_with_rows(factory: Cli) -> None:
     for index in range(12):
         factory.machine(f"M-{index}", name=f"Machine {index}")
         factory.order_amendment(f"AMD-{index}", new_quantity=1001 + index)
-    machine_queries = _count_queries(factory, lambda s: machine_board(s, as_of="2026-03-20"))
+    machine_queries = _count_queries(factory, lambda s: machine_board(s, as_of=date(2026, 3, 20)))
     assert machine_queries <= 3
     order = factory.ok("purchase-order show", key="PO-1")
     impact_queries = _count_queries(factory, lambda s: amendment_impact(s, int(order["id"])))
