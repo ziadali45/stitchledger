@@ -61,10 +61,10 @@ jobs:
       # copies of the same coverage measurement.
       - name: Test with coverage (one cell)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
-        run: pytest --cov --cov-report=term-missing
+        run: python -m pytest --cov --cov-report=term-missing
       - name: Test
         if: matrix.os != 'ubuntu-latest' || matrix.python != '3.12'
-        run: pytest
+        run: python -m pytest
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
