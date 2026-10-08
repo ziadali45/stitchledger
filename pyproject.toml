@@ -20,14 +20,14 @@ dependencies = [
 [project.scripts]
 stitchledger = "stitchledger.cli:main"
 
-[dependency-groups]
+[project.optional-dependencies]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "ruff>=0.3",
     "mypy>=1.8",
     "pip-audit>=2.7",
-    "types-jsonschema>=4.26.0.20261224",
+    "types-jsonschema>=4.17",
 ]
 
 [tool.hatch.version]
