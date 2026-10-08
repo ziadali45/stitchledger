@@ -13,13 +13,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
         with:
-          enable-cache: true
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy
       - run: python3 scripts/duplication.py --ratchet
       - name: Duplication baseline may only fall
         if: github.event_name == 'pull_request'
@@ -35,13 +35,13 @@ jobs:
               sys.exit(f"duplication baseline raised for: {', '.join(raised)}")
           print("duplication baseline not raised")
           PY
-      - run: uv run pip-audit
+      - run: pip-audit
       - name: README quick start, as written
         run: |
-          uv run stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
-          uv run stitchledger --db factory.db buyer create --actor amina --code B-01 --name "Northwind Apparel" --country DE --currency USD
-          uv run stitchledger --db factory.db style create --actor amina --code ST-100 --name "Crew tee" --category knit_top --smv-minutes 12.5
-          uv run stitchledger --db factory.db health
+          stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
+          stitchledger --db factory.db buyer create --actor amina --code B-01 --name "Northwind Apparel" --country DE --currency USD
+          stitchledger --db factory.db style create --actor amina --code ST-100 --name "Crew tee" --category knit_top --smv-minutes 12.5
+          stitchledger --db factory.db health
   test:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -52,20 +52,19 @@ jobs:
         python: ["3.10", "3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
         with:
-          enable-cache: true
           python-version: ${{ matrix.python }}
-      - run: uv sync --locked
+      - run: pip install -e ".[dev]"
       # Coverage gates on one cell; the other eight run the suite
       # plain so the matrix stays a compatibility check, not nine
       # copies of the same coverage measurement.
       - name: Test with coverage (one cell)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
-        run: uv run pytest --cov --cov-report=term-missing
+        run: pytest --cov --cov-report=term-missing
       - name: Test
         if: matrix.os != 'ubuntu-latest' || matrix.python != '3.12'
-        run: uv run pytest
+        run: pytest
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15

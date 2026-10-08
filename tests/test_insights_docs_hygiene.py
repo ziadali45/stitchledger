@@ -273,20 +273,12 @@ def test_version_single_source_and_changelog() -> None:
     assert 'dynamic = ["version"]' in pyproject
 
 
-def test_lockfile_matches_declared_runtime_dependencies() -> None:
-    """uv.lock must carry exactly the runtime specifiers pyproject states.
-
-    ``uv sync --locked`` already refuses a stale lock in CI; this pin
-    makes the same drift fail in the suite, where it is seen first.
-    """
+def test_declared_runtime_dependencies_have_upper_bounds() -> None:
+    """Every runtime dependency must declare an upper bound."""
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     block = re.search(r"^dependencies = \[(.*?)\]", pyproject, re.M | re.S)
     assert block is not None
     declared = dict(re.findall(r'"([a-z0-9-]+)([^"]*)"', block.group(1)))
-    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    locked = dict(re.findall(r'\{ name = "([a-z0-9-]+)", specifier = "([^"]+)" \}', lock))
-    runtime = {name: locked[name] for name in declared if name in locked}
-    assert runtime == declared
     for name, specifier in declared.items():
         assert "<" in specifier, f"{name} needs an upper bound"
 

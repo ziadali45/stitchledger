@@ -75,7 +75,7 @@ move a whole factory with backup/restore instead.
 
 Migrations are append-only and applied by `init` on an existing database
 (or any command after upgrading the package, once `init` has run).
-Back up first, upgrade with `uv sync --locked`, run `init`, then
+Back up first, upgrade with `pip install -e ".[dev]"`, run `init`, then
 `health` and confirm `schema_version` equals `latest_schema`.
 
 ## Incidents

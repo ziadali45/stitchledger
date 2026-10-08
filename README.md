@@ -53,13 +53,13 @@ docker compose run --rm stitchledger buyer create --actor amina --code B-01 --na
 ```
 
 ```bash
-uv sync --locked
-uv run stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
-uv run stitchledger --db factory.db buyer create --actor amina \
+pip install -e ".[dev]"
+stitchledger --db factory.db init --actor-name amina --name Amina --factory-name "Example Factory"
+stitchledger --db factory.db buyer create --actor amina \
     --code B-01 --name "Northwind Apparel" --country DE --currency USD
-uv run stitchledger --db factory.db style create --actor amina \
+stitchledger --db factory.db style create --actor amina \
     --code ST-100 --name "Crew tee" --category knit_top --smv-minutes 12.5
-uv run stitchledger --db factory.db health
+stitchledger --db factory.db health
 ```
 
 Add `--json` before the command group for machine-readable output. Exit codes
@@ -202,10 +202,10 @@ without double-applying, and a conflicting reuse is refused.
 ## Contributing
 
 ```bash
-uv sync --locked
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
+pip install -e ".[dev]"
+pytest
+ruff check . && ruff format --check .
+mypy
 python3 scripts/duplication.py --ratchet
 ```
 

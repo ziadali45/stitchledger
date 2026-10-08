@@ -3,23 +3,22 @@
 ## Setup
 
 ```bash
-uv sync --locked
-uv run stitchledger --db /tmp/factory.db init --actor dev
+pip install -e ".[dev]"
+stitchledger --db /tmp/factory.db init --actor dev
 ```
 
-Python 3.10+ is supported; CI tests 3.10, 3.11 and 3.12. Dependencies are
-locked in `uv.lock`; install with `--locked` so local and CI agree.
+Python 3.10+ is supported; CI tests 3.10, 3.11 and 3.12.
 
 ## Quality gates
 
 All of these must pass before a change lands:
 
 ```bash
-uv run pytest
-uv run ruff check . && uv run ruff format --check .
-uv run mypy
+pytest
+ruff check . && ruff format --check .
+mypy
 python3 scripts/duplication.py --ratchet
-uv run pip-audit
+pip-audit
 python3 scripts/generate_docs.py   # then commit docs/commands.md if changed
 ```
 
