@@ -212,6 +212,63 @@ def _declared_params(params: str, owner: str) -> tuple[Param, ...]:
     return declared
 
 
+def _read_specs(
+    reads: str, declared: tuple[Param, ...], owner: str
+) -> list[tuple[str, str, str]]:
+    """Parse declared reads: ``var:accessor:param`` or positional.
+
+    The positional form ``var:accessor`` reads the parameter declared
+    at the same position in the params segment, so a row whose reads
+    follow declaration order states each parameter name once (in
+    params) instead of twice; the accessor stays explicit because it
+    carries the validation rule. Rows reading out of order keep the
+    full form naming their parameter.
+    """
+    param_names = {param.name for param in declared}
+    specs: list[tuple[str, str, str]] = []
+    for index, token in enumerate(reads.split(",")):
+        parts = token.split(":")
+        if len(parts) == 2:
+            var, accessor = parts
+            if index >= len(declared):
+                fail("bad_model_row", f"{owner} positional read {token!r} has no parameter")
+            param = declared[index].name
+        elif len(parts) == 3:
+            var, accessor, param = parts
+        else:
+            fail("bad_model_row", f"{owner} read {token!r} is not var:accessor[:param]")
+        if not _IDENT.match(var):
+            fail("bad_model_row", f"{owner} read variable {var!r} is not a name")
+        if accessor.removesuffix("+dec") not in _READ_ACCESSORS:
+            fail("bad_model_row", f"{owner} read accessor {accessor!r} does not exist")
+        if param not in param_names:
+            fail("bad_model_row", f"{owner} reads undeclared parameter {param!r}")
+        specs.append((var, accessor, param))
+    return specs
+
+
+# Quantized field shorthand: ``name~`` / ``name~0.0001`` quantizes the
+# same-named derived value, ``name~=expr`` / ``name~0.0001=expr``
+# quantizes an expression, at the stated quantum or the default.
+_QUANTIZED_FIELD = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)~(\d+(?:\.\d+)?)?(?:=(.*))?$", re.S)
+
+
+def _expand_fields(fields: str) -> str:
+    """Expand quantized-field shorthand to ``v.quantize`` assignments."""
+    expanded = []
+    for chunk in fields.split(";"):
+        match = _QUANTIZED_FIELD.match(chunk)
+        if match is None:
+            expanded.append(chunk)
+            continue
+        name, quantum, expr = match.groups()
+        call = f"v.quantize({expr if expr is not None else name}"
+        if quantum:
+            call += f", '{quantum}'"
+        expanded.append(f"{name}={call})")
+    return ";".join(expanded)
+
+
 def _validate_model_row(
     name: str, params: str, reads: str, derived: str, verdict: str, fields: str, summary: str
 ) -> tuple[Param, ...]:
@@ -228,19 +285,8 @@ def _validate_model_row(
     if not summary.strip():
         fail("bad_model_row", f"{name} declares no summary")
     declared = _declared_params(params, name)
-    param_names = {param.name for param in declared}
     env: set[str] = set()
-    for token in reads.split(","):
-        parts = token.split(":")
-        if len(parts) != 3:
-            fail("bad_model_row", f"{name} read {token!r} is not var:accessor:param")
-        var, accessor, param = parts
-        if not _IDENT.match(var):
-            fail("bad_model_row", f"{name} read variable {var!r} is not a name")
-        if accessor.removesuffix("+dec") not in _READ_ACCESSORS:
-            fail("bad_model_row", f"{name} read accessor {accessor!r} does not exist")
-        if param not in param_names:
-            fail("bad_model_row", f"{name} reads undeclared parameter {param!r}")
+    for var, _accessor, _param in _read_specs(reads, declared, name):
         env.add(var)
     for chunk in [] if derived == "-" else derived.split(";"):
         if chunk.startswith("!"):
@@ -266,7 +312,7 @@ def _validate_model_row(
             fail("bad_model_row", f"{name} verdict {verdict!r} is malformed")
         validate_model_expr(verdict_parts[2], env)
     field_names: set[str] = set()
-    for field, expr in model_assignments(fields):
+    for field, expr in model_assignments(_expand_fields(fields)):
         if not _IDENT.match(field) or field in field_names:
             fail("bad_model_row", f"{name} field {field!r} is malformed or repeated")
         field_names.add(field)
@@ -319,10 +365,14 @@ class CalcGroup:
         """Declare pure-arithmetic calculators from expression rows.
 
         Row grammar: ``name|params|reads|derived|verdict|fields|
-        summary`` where reads are ``var:accessor:param`` entries,
+        summary`` where reads are ``var:accessor`` entries in params
+        order (or ``var:accessor:param`` when reading out of order),
         derived and fields are ``name=expr`` entries separated by
         semicolons (a derived entry ``!exit:code:message:field:test`` is a guard
-        refusing with that code when its test holds), and verdict is
+        refusing with that code when its test holds; a field
+        ``name~quantum=expr`` is the quantized assignment
+        ``name=v.quantize(expr, 'quantum')``, quantum and ``=expr``
+        each optional), and verdict is
         ``held low test``, ``=expr`` for a computed verdict, or ``-``.
         Expressions are evaluated by the safe Decimal evaluator
         below, never ``eval``; the arithmetic shape lives here once
@@ -333,16 +383,15 @@ class CalcGroup:
             if len(segments) != 7:
                 fail("bad_model_row", f"declared row {row[:60]!r} has no seven segments")
             name, params, reads, derived, verdict, fields, summary = segments
-            _validate_model_row(name, params, reads, derived, verdict, fields, summary)
-            read_specs = []
-            for token in reads.split(","):
-                var, accessor, param = token.split(":")
-                read_specs.append((var, accessor, param))
+            declared = _validate_model_row(
+                name, params, reads, derived, verdict, fields, summary
+            )
+            read_specs = _read_specs(reads, declared, name)
             derived_specs = [
                 ("guard", chunk[1:]) if chunk.startswith("!") else ("assign", chunk)
                 for chunk in ([] if derived == "-" else derived.split(";"))
             ]
-            field_specs = model_assignments(fields)
+            field_specs = model_assignments(_expand_fields(fields))
             if verdict == "-" or verdict.startswith("="):
                 held = low = test = ""
             else:
