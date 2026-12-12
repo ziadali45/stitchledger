@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 from decimal import Decimal
 
-from tests.conftest import Cli, inspect_roll_ok, reserve
+from tests.conftest import Cli, assert_fields, index_by, inspect_roll_ok, reserve
 
 
 def add_roll(factory: Cli, code: str, lot: str, metres: str, *, inspect: bool = True) -> None:
@@ -20,19 +20,20 @@ def add_roll(factory: Cli, code: str, lot: str, metres: str, *, inspect: bool = 
         inspect_roll_ok(factory, code=code, metres=metres)
 
 
-def allocate(factory: Cli, required_m: str, **fields: object) -> dict:
-    return factory.ok(
-        "fabric shade-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        required_m=required_m,
-        mode="allocation",
-        **fields,
-    )
+def allocate(factory: Cli, required_m: str, *, outcome: str = "ok", **fields: object) -> dict:
+    """Allocation mode on FAB-1 navy, in the stated outcome.
+
+    A stated ``mode`` overrides the allocation default, as the
+    unknown-mode refusal requires.
+    """
+    runners = {"ok": factory.ok, "negative": factory.negative, "unusable": factory.unusable}
+    base = {"fabric_code": "FAB-1", "colour": "navy", "required_m": required_m,
+            "mode": "allocation"}
+    return runners[outcome]("fabric shade-plan", **{**base, **fields})  # type: ignore[return-value]
 
 
 def roll_rows(payload: dict) -> dict[str, dict]:
-    return {row["roll"]: row for row in payload["rolls"]}
+    return index_by(payload["rolls"], "roll")
 
 
 def write_snapshot(factory: Cli) -> tuple[int, int, tuple[tuple[str, str], ...]]:
@@ -48,26 +49,20 @@ def write_snapshot(factory: Cli) -> tuple[int, int, tuple[tuple[str, str], ...]]
 def test_allocation_prefers_exact_fit_over_wasteful_roll(
     factory: Cli, roll_inspected: Cli
 ) -> None:
-    add_roll(factory, "R-2", "S1", "400")
-    add_roll(factory, "R-3", "S1", "450")
+    for code, metres in (("R-2", "400"), ("R-3", "450")):
+        add_roll(factory, code, "S1", metres)
     before = write_snapshot(factory)
 
     plan = allocate(factory, "400")
 
-    assert plan["verdict"] == "covered"
-    assert plan["mode"] == "allocation"
+    assert_fields(plan, verdict="covered", mode="allocation")
     assert plan["simulation_only"] is True
     assert plan["method"] == "greedy_best_fit_decreasing"
     assert [
         (row["roll"], row["taken_m"], row["remaining_m"], row["reason"]) for row in plan["plan"]
     ] == [("R-2", "400", "0", "exact_fit")]
-    assert plan["allocated_m"] == "400"
-    assert plan["unmet_m"] == "0"
-    assert plan["rolls_opened"] == 1
-    assert plan["exact_fit_rolls"] == 1
-    assert plan["projected_remnant_count"] == 0
-    assert plan["projected_remnant_m"] == "0"
-    assert plan["waste_m"] == "0"
+    assert_fields(plan, allocated_m="400", unmet_m="0", rolls_opened=1, exact_fit_rolls=1,
+                  projected_remnant_count=0, projected_remnant_m="0", waste_m="0")
     rows = roll_rows(plan)
     assert rows["R-2"]["decision"] == "chosen"
     # The 1500 m and 450 m rolls stay whole: a tighter fit existed.
@@ -81,8 +76,8 @@ def test_allocation_prefers_exact_fit_over_wasteful_roll(
 
 
 def test_allocation_honours_shade_lot_constraint(factory: Cli, roll_inspected: Cli) -> None:
-    add_roll(factory, "R-2", "S2", "400")
-    add_roll(factory, "R-3", "S2", "400")
+    for code in ("R-2", "R-3"):
+        add_roll(factory, code, "S2", "400")
 
     # Unpinned, the plan still stays inside one lot: S2 covers 700
     # stranding 100, where S1 would strand 800.
@@ -162,13 +157,7 @@ def test_allocation_states_unmet_demand_and_exits_one(
     add_roll(factory, "R-2", "S2", "400")
     before = write_snapshot(factory)
 
-    plan = factory.negative(
-        "fabric shade-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        required_m="2000",
-        mode="allocation",
-    )
+    plan = allocate(factory, "2000", outcome="negative")
     assert plan["verdict"] == "short"
     # No silent mixing to close the gap: S1 alone is proposed and
     # the exact unmet metres are stated.
@@ -178,16 +167,8 @@ def test_allocation_states_unmet_demand_and_exits_one(
     assert roll_rows(plan)["R-2"]["reason"] == "shade_mismatch"
     assert write_snapshot(factory) == before
 
-    mixed = factory.negative(
-        "fabric shade-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        required_m="2000",
-        mode="allocation",
-        allow_mixed_shade=True,
-    )
-    assert mixed["allocated_m"] == "1900"
-    assert mixed["unmet_m"] == "100"
+    mixed = allocate(factory, "2000", outcome="negative", allow_mixed_shade=True)
+    assert_fields(mixed, allocated_m="1900", unmet_m="100")
 
 
 def test_allocation_refuses_bad_demand(factory: Cli, roll_inspected: Cli) -> None:
@@ -206,10 +187,4 @@ def test_allocation_refuses_bad_demand(factory: Cli, roll_inspected: Cli) -> Non
             "fabric shade-plan", expect=expect, error=error, **{**base, **fields}
         )
     # An unknown mode is a usage error, never a silent shade plan.
-    factory.unusable(
-        "fabric shade-plan",
-        fabric_code="FAB-1",
-        colour="navy",
-        required_m="100",
-        mode="optimal",
-    )
+    allocate(factory, "100", outcome="unusable", mode="optimal")

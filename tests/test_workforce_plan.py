@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certify_operator
+from tests.conftest import Cli, assert_fields, certify_operator, index_by, outcome_run
 
 AS_OF = "2026-03-31"
 
@@ -18,30 +18,30 @@ def _cert(factory: Cli, code: str, operator: str, skill: str, expiry: str) -> No
 def _seeded(factory: Cli) -> None:
     for code, grade in (("OP-A", "A"), ("OP-B", "B"), ("OP-C", "B"), ("OP-D", "C"), ("OP-E", "A")):
         _operator(factory, code, grade)
-    _cert(factory, "CERT-1", "OP-A", "sewing", "2027-01-01")
-    # Expires 2026-04-13: depth in weeks 0-1, gone from week 2.
-    _cert(factory, "CERT-2", "OP-B", "sewing", "2026-04-13")
-    _cert(factory, "CERT-3", "OP-E", "overlock", "2027-01-01")
-    # Certified but not rostered: named, never counted as supply.
-    _cert(factory, "CERT-4", "OP-X", "cutting", "2027-01-01")
+    # CERT-2 expires 2026-04-13: depth in weeks 0-1, gone from week 2.
+    # CERT-4 is certified but not rostered: named, never counted.
+    for code, operator, skill, expiry in (("CERT-1", "OP-A", "sewing", "2027-01-01"),
+                                          ("CERT-2", "OP-B", "sewing", "2026-04-13"),
+                                          ("CERT-3", "OP-E", "overlock", "2027-01-01"),
+                                          ("CERT-4", "OP-X", "cutting", "2027-01-01")):
+        _cert(factory, code, operator, skill, expiry)
+
+
+def _cross_training(factory: Cli, *, outcome: str = "negative", **fields: object) -> dict:
+    """Workforce-mode cross-training at AS_OF, in the stated outcome.
+
+    The shared base (as-of, mode, zero target) states once; a stated
+    ``mode`` overrides it, as the refusal rows require.
+    """
+    base = {"as_of": AS_OF, "mode": "workforce", "target_per_skill": 0}
+    return outcome_run(factory, outcome)("people cross-training", **{**base, **fields})
 
 
 def _plan(factory: Cli, **fields: object) -> dict:
-    return factory.negative(
-        "people cross-training",
-        as_of=AS_OF,
-        mode="workforce",
-        target_per_skill=0,
-        demand="sewing:3,overlock:2,cutting:1",
-        horizon_weeks=6,
-        trainer_capacity=1,
-        training_weeks=2,
-        hires_per_week=1,
-        hire_lead_weeks=3,
-        training_cost_cents=1000,
-        hire_cost_cents=5000,
-        **fields,
-    )
+    terms = {"demand": "sewing:3,overlock:2,cutting:1", "horizon_weeks": 6,
+             "trainer_capacity": 1, "training_weeks": 2, "hires_per_week": 1,
+             "hire_lead_weeks": 3, "training_cost_cents": 1000, "hire_cost_cents": 5000}
+    return _cross_training(factory, **{**terms, **fields})
 
 
 def test_pipeline_closes_gap_exactly(factory: Cli) -> None:
@@ -55,34 +55,23 @@ def test_pipeline_closes_gap_exactly(factory: Cli) -> None:
     # sewing, name first), candidate OP-A, productive week 3;
     # week 1 hire to sewing, productive week 4. Then no gap remains
     # projected, so the pipeline stops: 2 trainees, 2 hires.
-    assert payload["verdict"] == "workforce_plan_closes"
-    assert payload["mode"] == "workforce"
-    assert payload["total_demand"] == 6
-    assert payload["total_certified_now"] == 3
-    assert payload["trainees"] == 2
-    assert payload["hires"] == 2
-    assert payload["total_cost_cents"] == 2 * 1000 + 2 * 5000
-    assert payload["operator_weeks_short"] == 4 + 3 + 3
-    assert payload["skills_short"] == ["sewing", "cutting", "overlock"]
-    assert payload["skills_unclosed"] == []
-    assert payload["worst_skill"] == "sewing"
-    by_skill = {row["skill"]: row for row in payload["rows"]}
+    assert_fields(payload, verdict="workforce_plan_closes", mode="workforce", total_demand=6,
+                  total_certified_now=3, trainees=2, hires=2,
+                  total_cost_cents=2 * 1000 + 2 * 5000, operator_weeks_short=4 + 3 + 3,
+                  skills_short=["sewing", "cutting", "overlock"], skills_unclosed=[],
+                  worst_skill="sewing")
+    by_skill = index_by(payload["rows"], "skill")
     sewing = by_skill["sewing"]
-    assert sewing["supply_by_week"] == [2, 2, 2, 2, 3, 3]
-    assert sewing["gap_by_week"] == [1, 1, 1, 1, 0, 0]
-    assert sewing["closure_week"] == 4
-    assert sewing["expiring_during_horizon"] == 1
-    assert sewing["trainees"] == [{"operator": "OP-E", "start_week": 0, "productive_week": 2}]
-    assert sewing["hire_start_weeks"] == [1]
+    assert_fields(sewing, supply_by_week=[2, 2, 2, 2, 3, 3], gap_by_week=[1, 1, 1, 1, 0, 0],
+                  closure_week=4, expiring_during_horizon=1,
+                  trainees=[{"operator": "OP-E", "start_week": 0, "productive_week": 2}],
+                  hire_start_weeks=[1])
     overlock = by_skill["overlock"]
-    assert overlock["supply_by_week"] == [1, 1, 1, 2, 2, 2]
-    assert overlock["closure_week"] == 3
-    assert overlock["trainees"] == [{"operator": "OP-A", "start_week": 1, "productive_week": 3}]
+    assert_fields(overlock, supply_by_week=[1, 1, 1, 2, 2, 2], closure_week=3,
+                  trainees=[{"operator": "OP-A", "start_week": 1, "productive_week": 3}])
     cutting = by_skill["cutting"]
-    assert cutting["certified_now"] == 0
-    assert cutting["certified_not_rostered"] == 1
-    assert cutting["supply_by_week"] == [0, 0, 0, 1, 1, 1]
-    assert cutting["hire_start_weeks"] == [0]
+    assert_fields(cutting, certified_now=0, certified_not_rostered=1,
+                  supply_by_week=[0, 0, 0, 1, 1, 1], hire_start_weeks=[0])
     # Unnamed skills demand the target (0 here) and stay clear.
     assert by_skill["pressing"]["demand"] == 0
     assert by_skill["pressing"]["closure_week"] == 0
@@ -91,17 +80,8 @@ def test_pipeline_closes_gap_exactly(factory: Cli) -> None:
 
 
 def test_unclosed_gap_is_reported_not_scheduled_beyond_horizon(factory: Cli) -> None:
-    payload = factory.negative(
-        "people cross-training",
-        as_of=AS_OF,
-        mode="workforce",
-        target_per_skill=0,
-        demand="sewing:2",
-        horizon_weeks=3,
-        trainer_capacity=1,
-        training_weeks=2,
-        hires_per_week=0,
-    )
+    payload = _cross_training(factory, demand="sewing:2", horizon_weeks=3,
+                              trainer_capacity=1, training_weeks=2, hires_per_week=0)
     assert payload["verdict"] == "workforce_gap_unclosed"
     assert payload["skills_unclosed"] == ["sewing"]
     assert payload["trainees"] == 0 and payload["hires"] == 0
@@ -116,29 +96,13 @@ def test_unclosed_gap_is_reported_not_scheduled_beyond_horizon(factory: Cli) -> 
 def test_covered_and_immediate_hire(factory: Cli) -> None:
     _operator(factory, "OP-A", "A")
     _cert(factory, "CERT-1", "OP-A", "sewing", "2027-01-01")
-    payload = factory.ok(
-        "people cross-training",
-        as_of=AS_OF,
-        mode="workforce",
-        target_per_skill=0,
-        demand="sewing:1",
-        horizon_weeks=4,
-    )
+    payload = _cross_training(factory, outcome="ok", demand="sewing:1", horizon_weeks=4)
     assert payload["verdict"] == "workforce_covered"
     assert payload["operator_weeks_short"] == 0
     assert payload["worst_skill"] is None
     # A zero-lead hire is productive the week it is placed.
-    hired = factory.ok(
-        "people cross-training",
-        as_of=AS_OF,
-        mode="workforce",
-        target_per_skill=0,
-        demand="sewing:2",
-        horizon_weeks=4,
-        trainer_capacity=0,
-        hires_per_week=1,
-        hire_lead_weeks=0,
-    )
+    hired = _cross_training(factory, outcome="ok", demand="sewing:2", horizon_weeks=4,
+                            trainer_capacity=0, hires_per_week=1, hire_lead_weeks=0)
     assert hired["verdict"] == "workforce_covered"
     assert hired["hires"] == 1
     sewing = next(row for row in hired["rows"] if row["skill"] == "sewing")
@@ -155,7 +119,6 @@ def test_default_mode_is_cross_training_unchanged(factory: Cli) -> None:
 
 
 def test_workforce_refusals(factory: Cli) -> None:
-    base = {"as_of": AS_OF, "mode": "workforce", "target_per_skill": 0}
     for fields, code, expect in (
         ({"mode": "guess"}, "bad_requirement", 1),
         ({"demand": "welding:2"}, "bad_requirement", 1),
@@ -166,8 +129,7 @@ def test_workforce_refusals(factory: Cli) -> None:
         ({"training_weeks": 0}, "out_of_range", 2),
         ({"hire_cost_cents": -1}, "out_of_range", 2),
     ):
-        factory.refused("people cross-training", expect=expect, error=code, **{**base, **fields})
+        _cross_training(factory, outcome="refused", expect=expect, error=code, **fields)
     # Workforce parameters in the default mode refuse, not ignore.
-    factory.refused(
-        "people cross-training", expect=1, error="bad_requirement", as_of=AS_OF, demand="sewing:2"
-    )
+    factory.refused("people cross-training", expect=1, error="bad_requirement",
+                    as_of=AS_OF, demand="sewing:2")

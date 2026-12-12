@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import Cli, certificate, certify_operator
+from tests.conftest import Cli, certificate, certify_operator, index_by
 
 AS_OF = "2026-03-20"
 AUDIT = "2026-06-30"
@@ -20,32 +20,34 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     # is revoked. Sewing lapses before
     # the audit, overlock ends on the horizon end, quality-operator
     # cover ends on as_of itself.
-    certificate(factory, "SA-1", "social_audit", "2026-06-30", issued="2025-07-01")
-    certificate(factory, "SA-2", "social_audit", "2027-07-14", issued="2026-07-15")
-    certificate(factory, "QS-1", "quality_system", "2026-12-31", issued="2026-01-01")
-    certificate(factory, "ORG-1", "organic", "2026-03-01", issued="2025-03-02")
-    certificate(factory, "CHEM-1", "chemical", "2027-01-01", issued="2026-01-01")
-    factory.ok("certificate transition", key="CHEM-1", to="expired")
-    certificate(factory, "REC-1", "recycled", "2026-04-01", issued="2025-04-01")
-    factory.ok("certificate transition", key="REC-1", to="revoked")
-    certify_operator(factory, "OP-Q", "OP-Q", "quality", "advanced", "2025-03-21", "2026-03-20")
-    certify_operator(factory, "OP-SEW", "OP-SEW", "sewing", "advanced", "2025-05-20", "2026-05-19")
-    certify_operator(factory, "OP-OVR", "OP-OVR", "overlock", "advanced",
-        "2025-09-16", "2026-09-15")
-    factory.audit_finding(
-        category="safety",
-        severity="critical",
-        description="Blocked fire exit",
-        due_date="2026-06-15",
-    )
-    factory.capa_action("CAPA-1", action="Clear corridor", owner="Rahim", due_date="2026-06-01")
-    factory.capa_action("CAPA-2", action="Exit drill", owner="Rahim", due_date="2026-07-10")
+    # Certificate rows: code, kind, expiry, issued, transition after.
+    for code, kind, expiry, issued, transition in (
+        ("SA-1", "social_audit", "2026-06-30", "2025-07-01", None),
+        ("SA-2", "social_audit", "2027-07-14", "2026-07-15", None),
+        ("QS-1", "quality_system", "2026-12-31", "2026-01-01", None),
+        ("ORG-1", "organic", "2026-03-01", "2025-03-02", None),
+        ("CHEM-1", "chemical", "2027-01-01", "2026-01-01", "expired"),
+        ("REC-1", "recycled", "2026-04-01", "2025-04-01", "revoked"),
+    ):
+        certificate(factory, code, kind, expiry, issued=issued)
+        if transition is not None:
+            factory.ok("certificate transition", key=code, to=transition)
+    for code, skill, issued, expiry in (
+        ("OP-Q", "quality", "2025-03-21", "2026-03-20"),
+        ("OP-SEW", "sewing", "2025-05-20", "2026-05-19"),
+        ("OP-OVR", "overlock", "2025-09-16", "2026-09-15"),
+    ):
+        certify_operator(factory, code, code, skill, "advanced", issued, expiry)
+    factory.audit_finding(category="safety", severity="critical",
+                          description="Blocked fire exit", due_date="2026-06-15")
+    for code, action, due in (("CAPA-1", "Clear corridor", "2026-06-01"),
+                              ("CAPA-2", "Exit drill", "2026-07-10")):
+        factory.capa_action(code, action=action, owner="Rahim", due_date=due)
 
-    payload = _forecast(
-        factory, audit_date=AUDIT, horizon_days=179, bucket_days=30,
-        renewal_lead_days=45, required_kinds="social_audit,quality_system,fire_safety",
-        required_skills="sewing,overlock",
-    )
+    terms = {"audit_date": AUDIT, "horizon_days": 179, "bucket_days": 30,
+             "renewal_lead_days": 45, "required_kinds": "social_audit,quality_system,fire_safety",
+             "required_skills": "sewing,overlock"}
+    payload = _forecast(factory, **terms)
     # Hand oracle: as_of + 179 days = 2026-09-15, six 30-day buckets
     # Mar20-Apr18 .. Aug17-Sep15; audit is 102 days out.
     assert payload["verdict"] == "compliance_not_ready"
@@ -66,7 +68,7 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
         "coverage_ends_within_warn:kind:social_audit",
         "coverage_ends_within_warn:skill:overlock",
     ]
-    kinds = {row["requirement"]: row for row in payload["kind_rows"]}
+    kinds = index_by(payload["kind_rows"], "requirement")
     social = kinds["social_audit"]
     assert social["evidence"] == 2
     assert social["valid_at_as_of"] == 1 and social["valid_at_audit"] == 1
@@ -88,7 +90,7 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     assert fire["evidence"] == 0 and fire["covered_at_audit"] is False
     assert fire["coverage_until"] is None and fire["gap_start"] is None
     assert fire["renewal_start_by"] is None and fire["renewal_state"] == "no_evidence"
-    skills = {row["requirement"]: row for row in payload["skill_rows"]}
+    skills = index_by(payload["skill_rows"], "requirement")
     sewing = skills["sewing"]
     assert sewing["valid_at_as_of"] == 1 and sewing["valid_at_audit"] == 0
     assert sewing["covered_at_audit"] is False
@@ -102,19 +104,11 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     # Evidence partitions sum to the non-revoked totals.
     assert payload["certificates"] == 5
     assert payload["certificates_revoked_excluded"] == 1
-    assert payload["certificate_counts"] == {
-        "already_expired": 2,
-        "expiring_in_horizon": 1,
-        "beyond_horizon": 2,
-        "invalid_windows": 0,
-    }
+    assert payload["certificate_counts"] == {"already_expired": 2, "expiring_in_horizon": 1,
+                                             "beyond_horizon": 2, "invalid_windows": 0}
     assert payload["operator_certifications"] == 3
     assert payload["operator_certification_counts"] == {
-        "already_expired": 0,
-        "expiring_in_horizon": 3,
-        "beyond_horizon": 0,
-        "invalid_windows": 0,
-    }
+        "already_expired": 0, "expiring_in_horizon": 3, "beyond_horizon": 0, "invalid_windows": 0}
     assert payload["certificates_valid_at_audit"] == 2
     assert payload["operator_certifications_valid_at_audit"] == 1
     assert payload["next_certificate_expiry"] == "2026-06-30"
@@ -140,37 +134,30 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
         ("2026-07-18", "2026-08-16"),
         ("2026-08-17", "2026-09-15"),
     ]
-    assert [row["certificates_expiring"] for row in rows] == [0, 0, 0, 1, 0, 0]
-    assert [row["operator_certifications_expiring"] for row in rows] == [1, 0, 1, 0, 0, 1]
-    assert [row["cumulative_operator_certifications_expiring"] for row in rows] == [
-        1,
-        1,
-        2,
-        2,
-        2,
-        3,
-    ]
-    assert [row["findings_due"] for row in rows] == [0, 0, 1, 0, 0, 0]
-    assert [row["capa_due"] for row in rows] == [0, 0, 1, 1, 0, 0]
-    # Bucket-end kind cover stays 2 (social successor lands inside
-    # bucket 3); the exact Jul1-14 gap is in the kind row above.
-    assert [row["required_kinds_covered_at_end"] for row in rows] == [2, 2, 2, 2, 2, 2]
-    assert [row["required_skills_covered_at_end"] for row in rows] == [2, 2, 1, 1, 1, 1]
-    assert [row["covered_at_end"] for row in rows] == [False] * 6
+    # Bucket columns in order; kind cover stays 2 (social successor
+    # lands inside bucket 3), the exact Jul1-14 gap is above.
+    for field, expected in (
+        ("certificates_expiring", [0, 0, 0, 1, 0, 0]),
+        ("operator_certifications_expiring", [1, 0, 1, 0, 0, 1]),
+        ("cumulative_operator_certifications_expiring", [1, 1, 2, 2, 2, 3]),
+        ("findings_due", [0, 0, 1, 0, 0, 0]),
+        ("capa_due", [0, 0, 1, 1, 0, 0]),
+        ("required_kinds_covered_at_end", [2, 2, 2, 2, 2, 2]),
+        ("required_skills_covered_at_end", [2, 2, 1, 1, 1, 1]),
+        ("covered_at_end", [False] * 6),
+    ):
+        assert [row[field] for row in rows] == expected, field
     # A forecast writes nothing: it repeats identically.
-    assert _forecast(
-        factory, audit_date=AUDIT, horizon_days=179, bucket_days=30,
-        renewal_lead_days=45, required_kinds="social_audit,quality_system,fire_safety",
-        required_skills="sewing,overlock",
-    ) == payload
+    assert _forecast(factory, **terms) == payload
 
 
 def test_forecast_ready_touching_renewal_and_watch(factory: Cli) -> None:
     # Successor issued the day after expiry: no gap, coverage merges.
-    certificate(factory, "QS-1", "quality_system", "2026-06-30", issued="2025-07-01")
-    certificate(factory, "QS-2", "quality_system", "2027-06-30", issued="2026-07-01")
+    for code, expiry, issued in (("QS-1", "2026-06-30", "2025-07-01"),
+                                 ("QS-2", "2027-06-30", "2026-07-01")):
+        certificate(factory, code, "quality_system", expiry, issued=issued)
     certify_operator(factory, "OP-OVR", "OP-OVR", "overlock", "advanced",
-        "2026-01-01", "2027-01-01")
+                     "2026-01-01", "2027-01-01")
     ready = _forecast(
         factory, ok=True, audit_date=AUDIT, horizon_days=179,
         required_kinds="quality_system", required_skills="overlock",
@@ -242,6 +229,5 @@ def test_default_mode_unchanged_and_refusals(factory: Cli) -> None:
         factory.refused("certificate expiry", expect=expect, error=code, **{**base, **fields})
     # Forecast parameters in the default mode refuse, not ignore.
     for fields in ({"audit_date": AUDIT}, {"required_kinds": "organic"}):
-        factory.refused(
-            "certificate expiry", expect=1, error="bad_requirement", as_of=AS_OF, **fields
-        )
+        factory.refused("certificate expiry", expect=1, error="bad_requirement",
+                        as_of=AS_OF, **fields)
