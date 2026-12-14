@@ -52,7 +52,15 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import mode_result, refuse_bad_requirement
+from stitchledger.domain_analysis_common import (
+    count_where,
+    date_text,
+    grouped,
+    mode_result,
+    refuse_bad_requirement,
+    spec_entries,
+    verdict_of,
+)
 from stitchledger.domain_assurance import certificate_expiry
 from stitchledger.render import Payload, board_payload
 from stitchledger.store import Session
@@ -98,29 +106,21 @@ _OPERATOR_SQL = (
 def _evidence(session: Session, sql: str) -> tuple[list[_Evidence], int]:
     """Non-revoked evidence rows for one declared query, plus revoked count."""
     rows = session.fetchall(sql)
-    evidence: list[_Evidence] = []
-    revoked = 0
-    for row in rows:
-        if row["status"] == "revoked":
-            revoked += 1
-            continue
-        evidence.append(
-            _Evidence(
-                code=str(row["code"]),
-                group=str(row["grp"]),
-                issued=v.parse_date(row["issued_date"], "issued_date"),
-                expiry=v.parse_date(row["expiry_date"], "expiry_date"),
-                live=row["status"] != "expired",
-            )
-        )
-    return evidence, revoked
+    evidence = [
+        _Evidence(code=str(row["code"]), group=str(row["grp"]),
+                  issued=v.parse_date(row["issued_date"], "issued_date"),
+                  expiry=v.parse_date(row["expiry_date"], "expiry_date"),
+                  live=row["status"] != "expired")
+        for row in rows if row["status"] != "revoked"
+    ]
+    return evidence, count_where(rows, lambda row: row["status"] == "revoked")
 
 
 def _required(spec: str, allowed: tuple[str, ...], field: str) -> list[str] | None:
     """Stated requirement list, or None when the caller stated none."""
     if not spec.strip():
         return None
-    names = [part.strip() for part in spec.split(",")]
+    names = [part.strip() for part in spec_entries(spec)]
     if any(not name or name not in allowed for name in names) or len(set(names)) != len(names):
         refuse_bad_requirement(f"{field} must name each of {', '.join(allowed)} at most once",
                                **{field: spec})
@@ -139,10 +139,6 @@ def _intervals(evidence: list[_Evidence]) -> list[tuple[date, date]]:
         else:
             merged.append((start, end))
     return merged
-
-
-def _iso(day: date | None) -> str | None:
-    return day.isoformat() if day else None
 
 
 def _requirement(
@@ -165,25 +161,22 @@ def _requirement(
     else:
         coverage_until = gap_start = renewal_basis = None
     renewal_start_by = renewal_basis - timedelta(days=lead_days) if renewal_basis else None
-    if renewal_start_by is None:
-        renewal_state = "no_evidence"
-    elif renewal_start_by < as_of:
-        renewal_state = "start_overdue"
-    elif renewal_start_by <= audit:
-        renewal_state = "start_by_audit"
-    else:
-        renewal_state = "start_after_audit"
+    renewal_state = verdict_of(
+        (renewal_start_by is None, "no_evidence"),
+        (renewal_start_by is not None and renewal_start_by < as_of, "start_overdue"),
+        (renewal_start_by is not None and renewal_start_by <= audit, "start_by_audit"),
+        default="start_after_audit")
     return {
         "requirement": name,
         "evidence": len(evidence),
-        "valid_at_as_of": sum(1 for item in evidence if item.covers(as_of)),
-        "valid_at_audit": sum(1 for item in evidence if item.covers(audit)),
+        "valid_at_as_of": count_where(evidence, lambda item: item.covers(as_of)),
+        "valid_at_audit": count_where(evidence, lambda item: item.covers(audit)),
         "covered_at_audit": containing is not None,
-        "coverage_until": _iso(coverage_until),
-        "coverage_until_from_as_of": _iso(today[1] if today else None),
-        "gap_start": _iso(gap_start),
-        "coverage_resumes": _iso(after[0][0] if after else None),
-        "renewal_start_by": _iso(renewal_start_by),
+        "coverage_until": date_text(coverage_until),
+        "coverage_until_from_as_of": date_text(today[1] if today else None),
+        "gap_start": date_text(gap_start),
+        "coverage_resumes": date_text(after[0][0] if after else None),
+        "renewal_start_by": date_text(renewal_start_by),
         "renewal_state": renewal_state,
         "days_from_audit_to_coverage_end": (coverage_until - audit).days
         if coverage_until
@@ -193,22 +186,22 @@ def _requirement(
 
 def _partition(evidence: list[_Evidence], *, as_of: date, horizon_end: date) -> dict[str, int]:
     """Split evidence into already-expired, in-horizon, beyond, invalid."""
-    counts = {
-        "already_expired": 0,
-        "expiring_in_horizon": 0,
-        "beyond_horizon": 0,
-        "invalid_windows": 0,
-    }
-    for item in evidence:
-        if not item.valid_window:
-            counts["invalid_windows"] += 1
-        elif not item.live or item.expiry < as_of:
-            counts["already_expired"] += 1
-        elif item.expiry <= horizon_end:
-            counts["expiring_in_horizon"] += 1
-        else:
-            counts["beyond_horizon"] += 1
-    return counts
+    # Categories in precedence order: an invalid window is never
+    # also expired, and a dead or past certificate never expiring.
+    categories = (
+        ("already_expired", lambda item: item.valid_window
+         and (not item.live or item.expiry < as_of)),
+        ("expiring_in_horizon", lambda item: item.valid_window and item.live
+         and as_of <= item.expiry <= horizon_end),
+        ("beyond_horizon", lambda item: item.valid_window and item.live
+         and item.expiry > horizon_end),
+        ("invalid_windows", lambda item: not item.valid_window),
+    )
+    return {name: count_where(evidence, check) for name, check in categories}
+
+
+def _due_dates(rows: list[dict[str, object]]) -> list[date]:
+    return [v.parse_date(row["due_date"], "due_date") for row in rows]
 
 
 def _due(session: Session, audit: date) -> tuple[list[date], list[date], Payload]:
@@ -222,33 +215,36 @@ def _due(session: Session, audit: date) -> tuple[list[date], list[date], Payload
         " WHERE c.status NOT IN ('done', 'verified') AND f.status != 'closed'"
         " ORDER BY c.due_date, c.id"
     )
-    finding_due = [v.parse_date(row["due_date"], "due_date") for row in findings]
-    capa_due = [v.parse_date(row["due_date"], "due_date") for row in capa]
+    finding_due, capa_due = _due_dates(findings), _due_dates(capa)
     summary: Payload = {
         "open_findings": len(findings),
-        "critical_open": sum(1 for row in findings if row["severity"] == "critical"),
-        "critical_due_by_audit": sum(
-            1
-            for row, due in zip(findings, finding_due, strict=True)
-            if row["severity"] == "critical" and due <= audit
-        ),
-        "findings_due_by_audit": sum(1 for due in finding_due if due <= audit),
-        "findings_overdue_at_audit": sum(1 for due in finding_due if due < audit),
-        "earliest_finding_due": _iso(finding_due[0] if finding_due else None),
+        "critical_open": count_where(findings, lambda row: row["severity"] == "critical"),
+        "critical_due_by_audit": count_where(
+            zip(findings, finding_due, strict=True),
+            lambda pair: pair[0]["severity"] == "critical" and pair[1] <= audit),
+        "findings_due_by_audit": count_where(finding_due, lambda due: due <= audit),
+        "findings_overdue_at_audit": count_where(finding_due, lambda due: due < audit),
+        "earliest_finding_due": date_text(finding_due[0] if finding_due else None),
         "capa_open": len(capa),
-        "capa_due_by_audit": sum(1 for due in capa_due if due <= audit),
-        "capa_overdue_at_audit": sum(1 for due in capa_due if due < audit),
-        "earliest_capa_due": _iso(capa_due[0] if capa_due else None),
+        "capa_due_by_audit": count_where(capa_due, lambda due: due <= audit),
+        "capa_overdue_at_audit": count_where(capa_due, lambda due: due < audit),
+        "earliest_capa_due": date_text(capa_due[0] if capa_due else None),
     }
     return finding_due, capa_due, summary
 
 
 def _expiring(evidence: list[_Evidence], start: date, end: date) -> int:
-    return sum(1 for c in evidence if c.live and c.valid_window and start <= c.expiry <= end)
+    return count_where(evidence, lambda c: c.live and c.valid_window
+                       and start <= c.expiry <= end)
+
+
+def _due_between(due_dates: list[date], start: date, end: date) -> int:
+    return count_where(due_dates, lambda due: start <= due <= end)
 
 
 def _covered(groups: list[str], evidence: list[_Evidence], day: date) -> int:
-    return sum(1 for group in groups if any(c.group == group and c.covers(day) for c in evidence))
+    return count_where(groups, lambda group: any(
+        c.group == group and c.covers(day) for c in evidence))
 
 
 def compliance_forecast(
@@ -264,10 +260,9 @@ def compliance_forecast(
     required_skills: str = "",
 ) -> Payload:
     """Expiry timeline and audit readiness at an exact audit date."""
-    warn = v.int_range(warn_days, "warn_days", 1, 730)
-    horizon = v.int_range(horizon_days, "horizon_days", 1, 730)
-    bucket = v.int_range(bucket_days, "bucket_days", 1, 365)
-    lead = v.int_range(renewal_lead_days, "renewal_lead_days", 0, 365)
+    warn, horizon, bucket, lead = v.int_ranges(
+        warn_days=(warn_days, 1, 730), horizon_days=(horizon_days, 1, 730),
+        bucket_days=(bucket_days, 1, 365), renewal_lead_days=(renewal_lead_days, 0, 365))
     horizon_end = as_of + timedelta(days=horizon)
     audit = v.parse_date(audit_date, "audit_date") if audit_date.strip() else horizon_end
     if audit < as_of or audit > horizon_end:
@@ -283,26 +278,12 @@ def compliance_forecast(
     skills = (
         skills_stated if skills_stated is not None else sorted({c.group for c in operator_certs})
     )
-    kind_rows = [
-        _requirement(
-            kind,
-            [c for c in certificates if c.group == kind],
-            as_of=as_of,
-            audit=audit,
-            lead_days=lead,
-        )
-        for kind in kinds
-    ]
-    skill_rows = [
-        _requirement(
-            skill,
-            [c for c in operator_certs if c.group == skill],
-            as_of=as_of,
-            audit=audit,
-            lead_days=lead,
-        )
-        for skill in skills
-    ]
+    certs_by_kind = grouped(certificates, key=lambda c: c.group)
+    certs_by_skill = grouped(operator_certs, key=lambda c: c.group)
+    kind_rows = [_requirement(kind, certs_by_kind.get(kind, []), as_of=as_of,
+                              audit=audit, lead_days=lead) for kind in kinds]
+    skill_rows = [_requirement(skill, certs_by_skill.get(skill, []), as_of=as_of,
+                               audit=audit, lead_days=lead) for skill in skills]
     finding_due, capa_due, due = _due(session, audit)
 
     bucket_rows: list[Payload] = []
@@ -326,8 +307,8 @@ def compliance_forecast(
                 "operator_certifications_expiring": ops_expiring,
                 "cumulative_certificates_expiring": cumulative_certs,
                 "cumulative_operator_certifications_expiring": cumulative_ops,
-                "findings_due": sum(1 for d in finding_due if start <= d <= end),
-                "capa_due": sum(1 for d in capa_due if start <= d <= end),
+                "findings_due": _due_between(finding_due, start, end),
+                "capa_due": _due_between(capa_due, start, end),
                 "required_kinds_covered_at_end": kinds_covered,
                 "required_skills_covered_at_end": skills_covered,
                 "covered_at_end": bool(kinds or skills)
@@ -364,14 +345,9 @@ def compliance_forecast(
     )
     if noncritical_due:
         watch.append(f"finding_due_by_audit:{noncritical_due}")
-    if not kinds and not skills:
-        verdict = "compliance_no_evidence"
-    elif blockers:
-        verdict = "compliance_not_ready"
-    elif watch:
-        verdict = "compliance_watch"
-    else:
-        verdict = "compliance_ready"
+    verdict = verdict_of((not kinds and not skills, "compliance_no_evidence"),
+                         (bool(blockers), "compliance_not_ready"),
+                         (bool(watch), "compliance_watch"), default="compliance_ready")
 
     # First lapse among requirements covered today, and its binder.
     lapse_candidates = [
@@ -422,14 +398,15 @@ def compliance_forecast(
         operator_certification_counts=_partition(
             operator_certs, as_of=as_of, horizon_end=horizon_end
         ),
-        certificates_valid_at_audit=sum(1 for c in certificates if c.covers(audit)),
-        operator_certifications_valid_at_audit=sum(1 for c in operator_certs if c.covers(audit)),
-        next_certificate_expiry=_iso(next_cert),
-        next_operator_certification_expiry=_iso(next_op),
-        readiness_until=_iso(
+        certificates_valid_at_audit=count_where(certificates, lambda c: c.covers(audit)),
+        operator_certifications_valid_at_audit=count_where(
+            operator_certs, lambda c: c.covers(audit)),
+        next_certificate_expiry=date_text(next_cert),
+        next_operator_certification_expiry=date_text(next_op),
+        readiness_until=date_text(
             earliest_lapse[0] - timedelta(days=1) if all_covered_today and earliest_lapse else None
         ),
-        earliest_lapse_date=_iso(earliest_lapse[0] if earliest_lapse else None),
+        earliest_lapse_date=date_text(earliest_lapse[0] if earliest_lapse else None),
         binding_requirement=earliest_lapse[1] if earliest_lapse else None,
         next_renewal_start_by=renewal_queue[0][0] if renewal_queue else None,
         next_renewal_requirement=renewal_queue[0][1] if renewal_queue else None,

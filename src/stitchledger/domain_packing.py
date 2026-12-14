@@ -18,11 +18,19 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.calc_packing import pack_sizes, ratio_contents, stowage_fields
+from stitchledger.domain_analysis_common import (
+    count_where,
+    decimal_fields,
+    q2,
+    q3,
+    total,
+    verdict_of,
+)
 from stitchledger.domain_grading import parse_ratio_spec
 from stitchledger.domain_packing_stowage import StowCaps, StowCarton, bin_weight, stowage_plan
 from stitchledger.errors import refuse
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, Payload
+from stitchledger.render import BoardResult, Payload, picked
 from stitchledger.store import Session, row_decimal, row_int
 
 
@@ -69,15 +77,10 @@ def mixed_carton_plan(
         solid_only += plan.solid_only_cartons
         total_pieces += plan.pieces
         part_cartons += plan.part_cartons
-        mixed_carton_rows.append(
-            {
-                "colour": colour,
-                "sizes": sizes,
-                "ratio": ratio,
-                "ratio_carton_contents": ratio_contents(ratio, per_carton),
-                **plan.payload(),
-            }
-        )
+        mixed_carton_rows.append({
+            "colour": colour, "sizes": sizes, "ratio": ratio,
+            "ratio_carton_contents": ratio_contents(ratio, per_carton), **plan.payload(),
+        })
     fill = (
         Decimal(total_pieces * 100) / Decimal(total_cartons * per_carton)
         if total_cartons
@@ -93,7 +96,7 @@ def mixed_carton_plan(
         "solid_only_cartons": solid_only,
         "cartons_saved": solid_only - total_cartons,
         "part_cartons": part_cartons,
-        "fill_pct": str(v.quantize(fill)),
+        "fill_pct": q2(fill),
         "rows": mixed_carton_rows,
     }
 
@@ -104,12 +107,11 @@ def carton_weight_plan(session: Session, po_id: int, *,
     max_carton_kg: str = "25",
     variance_tolerance_pct: str = "5") -> BoardResult:
     """Declared carton weights audited against garment-weight estimates."""
-    garment = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.001", "10")
-    tare = v.decimal_range(carton_tare_kg, "carton_tare_kg", "0", "10", allow_zero=True)
-    carton_weight_limit = v.decimal_range(max_carton_kg, "max_carton_kg", "0.1", "1000")
-    tolerance = v.decimal_range(
-        variance_tolerance_pct, "variance_tolerance_pct", "0", "100", allow_zero=True
-    )
+    garment, tare, carton_weight_limit, tolerance = v.decimal_ranges(
+        garment_weight_kg=(garment_weight_kg, "0.001", "10"),
+        carton_tare_kg=(carton_tare_kg, "0", "10", True),
+        max_carton_kg=(max_carton_kg, "0.1", "1000"),
+        variance_tolerance_pct=(variance_tolerance_pct, "0", "100", True))
     carton_weight_order = fetch_record(session, "purchase-order", po_id)
     carton_weight_cartons = session.fetchall(
         "SELECT code, colour, quantity, gross_weight_kg, status FROM cartons"
@@ -139,39 +141,31 @@ def carton_weight_plan(session: Session, po_id: int, *,
         else:
             declared_kg = row_decimal(carton, "gross_weight_kg")
             total_declared += declared_kg
-            declared_text = str(v.quantize(declared_kg, "0.001"))
-            variance_pct = str(v.quantize(abs(declared_kg - estimate) * 100 / estimate))
-            if declared_kg > carton_weight_limit:
+            declared_text = q3(declared_kg)
+            variance_pct = q2(abs(declared_kg - estimate) * 100 / estimate)
+            carton_weight_state = verdict_of(
+                (declared_kg > carton_weight_limit, "overweight"),
+                (abs(declared_kg - estimate) * 100 / estimate > tolerance, "variance"),
+                default="ok")
+            if carton_weight_state == "overweight":
                 overweight.append(str(carton["code"]))
-                carton_weight_state = "overweight"
-            elif abs(declared_kg - estimate) * 100 / estimate > tolerance:
+            elif carton_weight_state == "variance":
                 variance_flags.append(str(carton["code"]))
-                carton_weight_state = "variance"
-            else:
-                carton_weight_state = "ok"
-        carton_weight_rows.append(
-            {
-                "carton": carton["code"],
-                "colour": carton["colour"],
-                "pieces": carton_weight_pieces,
-                "estimated_kg": str(v.quantize(estimate, "0.001")),
-                "declared_kg": declared_text,
-                "variance_pct": variance_pct,
-                "state": carton_weight_state,
-            }
-        )
-    if overweight:
-        carton_weight_verdict = "overweight_present"
-    elif variance_flags or undeclared:
-        carton_weight_verdict = "variance_present"
-    else:
-        carton_weight_verdict = "weights_ok"
+        carton_weight_rows.append({
+            **picked(carton, carton="code", colour="colour"),
+            "pieces": carton_weight_pieces, "estimated_kg": q3(estimate),
+            "declared_kg": declared_text, "variance_pct": variance_pct,
+            "state": carton_weight_state,
+        })
+    carton_weight_verdict = verdict_of(
+        (bool(overweight), "overweight_present"),
+        (bool(variance_flags or undeclared), "variance_present"), default="weights_ok")
     return carton_weight_verdict, {
         "po": carton_weight_order["code"],
         "cartons": len(carton_weight_cartons),
         "pieces": total_pieces,
-        "max_carton_kg": str(v.quantize(carton_weight_limit, "0.001")),
-        "total_declared_kg": str(v.quantize(total_declared, "0.001")),
+        **decimal_fields("0.001", max_carton_kg=carton_weight_limit,
+                         total_declared_kg=total_declared),
         "overweight_cartons": overweight,
         "variance_cartons": variance_flags,
         "undeclared_cartons": undeclared,
@@ -196,9 +190,9 @@ def container_load_plan(session: Session, po_id: int, *,
     containers. It writes nothing; unplaced and unweighed cartons
     are named rather than silently dropped or assumed weighed.
     """
-    carton_volume = v.decimal_range(carton_cbm, "carton_cbm", "0.001", "10")
-    container_volume = v.decimal_range(container_cbm, "container_cbm", "1", "200")
-    payload = v.decimal_range(max_payload_kg, "max_payload_kg", "10", "100000")
+    carton_volume, container_volume, payload = v.decimal_ranges(
+        carton_cbm=(carton_cbm, "0.001", "10"), container_cbm=(container_cbm, "1", "200"),
+        max_payload_kg=(max_payload_kg, "10", "100000"))
     container_cap = v.nonnegative_int(max_containers, "max_containers", high=100000)
     slot_cap = v.nonnegative_int(
         max_cartons_per_container, "max_cartons_per_container", high=100000
@@ -213,16 +207,14 @@ def container_load_plan(session: Session, po_id: int, *,
         refuse("no_cartons", f"purchase order {container_load_order['code']} has no packed cartons")
     cartons = []
     for row in carton_rows:
-        declared = row["gross_weight_kg"]
-        weighed = declared is not None and row_decimal(row, "gross_weight_kg") != 0
+        weighed = row["gross_weight_kg"] is not None and row_decimal(
+            row, "gross_weight_kg") != 0
         cartons.append(StowCarton(
-            code=str(row["code"]),
-            pieces=row_int(row, "quantity"),
+            code=str(row["code"]), pieces=row_int(row, "quantity"),
             weight_kg=row_decimal(row, "gross_weight_kg") if weighed else Decimal(0),
-            weighed=weighed,
-        ))
+            weighed=weighed))
     gross_kg = bin_weight(cartons)
-    unweighed = sum(1 for item in cartons if not item.weighed)
+    unweighed = count_where(cartons, lambda item: not item.weighed)
     by_volume = int(container_volume / carton_volume)
     average_kg = gross_kg / len(cartons) if gross_kg else Decimal(0)
     by_weight = int(payload / average_kg) if average_kg else by_volume
@@ -235,19 +227,14 @@ def container_load_plan(session: Session, po_id: int, *,
         StowCaps(carton_volume, container_volume, payload, slot_cap),
         container_cap,
     )
-    if plan["unplaced_cartons"]:
-        verdict = "unplaced_present"
-    elif unweighed:
-        verdict = "unweighed_present"
-    else:
-        verdict = "planned"
+    verdict = verdict_of((bool(plan["unplaced_cartons"]), "unplaced_present"),
+                         (bool(unweighed), "unweighed_present"), default="planned")
     return verdict, {
         "po": container_load_order["code"],
         "cartons": len(cartons),
-        "pieces": sum(item.pieces for item in cartons),
-        "gross_kg": str(v.quantize(gross_kg, "0.001")),
+        "pieces": total(cartons, "pieces"), "gross_kg": q3(gross_kg),
         "unweighed_cartons": unweighed,
         **fields,
-        "total_cbm": str(v.quantize(Decimal(len(cartons)) * carton_volume, "0.001")),
+        "total_cbm": q3(Decimal(len(cartons)) * carton_volume),
         "stowage": plan,
     }

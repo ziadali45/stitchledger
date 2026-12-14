@@ -10,7 +10,8 @@ places, and an absent leg renders as ``None``, never as zero.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, localcontext
@@ -22,6 +23,7 @@ from stitchledger.errors import fail, refuse
 
 T = TypeVar("T")
 R = TypeVar("R")
+K = TypeVar("K")
 
 
 def maybe(value: T | None, render: Callable[[T], R]) -> R | None:
@@ -82,6 +84,10 @@ def fx_cents(amount_cents: int, rate: Decimal) -> int:
     return cents(Decimal(amount_cents) * rate)
 
 
+def _field(item: object, field: str) -> object:
+    return item[field] if isinstance(item, Mapping) else getattr(item, field)
+
+
 def total(items: Iterable[object], field: str) -> int:
     """Sum one integer leg over shaped rows or accumulators.
 
@@ -90,7 +96,7 @@ def total(items: Iterable[object], field: str) -> int:
     """
     result = 0
     for item in items:
-        value = item[field] if isinstance(item, Mapping) else getattr(item, field)
+        value = _field(item, field)
         assert isinstance(value, int) and not isinstance(value, bool)
         result += value
     return result
@@ -102,8 +108,48 @@ def count_where(items: Iterable[T], predicate: Callable[[T], bool]) -> int:
 
 def pluck(items: Iterable[object], field: str) -> list[object]:
     """One field from every row or accumulator, in order."""
-    return [item[field] if isinstance(item, Mapping) else getattr(item, field)
-            for item in items]
+    return [_field(item, field) for item in items]
+
+
+def field_totals(items: Sequence[object], *fields: str,
+                 prefix: str = "total_") -> dict[str, int]:
+    """Declared integer totals over shaped rows, in stated order.
+
+    Boards foot several legs the same way; naming the legs once
+    keeps each total the sum of the rows above it, under the
+    ``total_<leg>`` key the payload has always used (or the bare
+    leg name when ``prefix`` is empty).
+    """
+    return {f"{prefix}{field}": total(items, field) for field in fields}
+
+
+def decimal_total(items: Iterable[object], field: str) -> Decimal:
+    """Sum one exact leg stated as Decimal or display text.
+
+    Shaped rows carry some legs as rendered text; totalling the
+    rendered legs (not the unrounded sources) is what makes the
+    stated total foot from the rows a reader can see.
+    """
+    return sum((Decimal(str(_field(item, field))) for item in items), Decimal(0))
+
+
+def has_value(items: Iterable[object], field: str, value: object) -> bool:
+    """Whether any shaped row states ``value`` for ``field``."""
+    return any(_field(item, field) == value for item in items)
+
+
+def names_where(items: Iterable[object], field: str, value: object,
+                name_field: str) -> list[object]:
+    """Names of the rows stating ``value`` for ``field``, in order."""
+    return [_field(item, name_field) for item in items if _field(item, field) == value]
+
+
+def grouped(items: Iterable[T], key: Callable[[T], K]) -> dict[K, list[T]]:
+    """Rows grouped by a stated key, first-seen key order kept."""
+    groups: dict[K, list[T]] = {}
+    for item in items:
+        groups.setdefault(key(item), []).append(item)
+    return groups
 
 
 def band_of(value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]],
@@ -111,6 +157,20 @@ def band_of(value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]
     """First band whose floor the value reaches, else the default."""
     for floor, band in thresholds:
         if value >= floor:
+            return band
+    return default
+
+
+def band_at_most(value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]],
+                 default: str) -> str:
+    """First band whose ceiling the value stays within, else default.
+
+    Ageing buckets are ceilings (at most 30 days, at most 60),
+    where score bands are floors; stating the table either way
+    keeps the boundary comparisons in one home.
+    """
+    for ceiling, band in thresholds:
+        if value <= ceiling:
             return band
     return default
 
@@ -123,15 +183,53 @@ def verdict_of(*checks: tuple[bool, str], default: str) -> str:
     return default
 
 
-
 def q2(value: Decimal) -> str:
     """Exact Decimal as display text at two places, half-up."""
     return str(v.quantize(value))
 
 
+def q3(value: Decimal) -> str:
+    """Exact Decimal as display text at three places, half-up."""
+    return str(v.quantize(value, "0.001"))
+
+
 def q4(value: Decimal) -> str:
     """Exact Decimal as display text at four places, half-up."""
     return str(v.quantize(value, "0.0001"))
+
+
+def number_text(value: float | Decimal | None, places: str = "0.01") -> str | None:
+    """A fitted float or exact Decimal as display text, half-up.
+
+    Floats enter through their shortest repr, so a fit's stated
+    figure carries no binary tail; an absent leg stays ``None``.
+    """
+    if value is None:
+        return None
+    exact = value if isinstance(value, Decimal) else Decimal(str(value))
+    return str(v.quantize(exact, places))
+
+
+def decimal_fields(places: str = "0.01",
+                   **values: float | Decimal | None) -> dict[str, str | None]:
+    """Declared display legs at one precision, in stated order.
+
+    A row stating several quantities at the same places names
+    each leg once; absence stays ``None`` per leg, never zero.
+    """
+    return {name: number_text(value, places) for name, value in values.items()}
+
+
+@contextmanager
+def precise(precision: int = 50) -> Iterator[None]:
+    """Exact Decimal arithmetic at a stated precision.
+
+    Fits and logarithms state fifty digits so display rounding,
+    never the working precision, decides the last stated place.
+    """
+    with localcontext() as context:
+        context.prec = precision
+        yield
 
 
 # Normal-approximation multiplier for the prediction interval. It is
@@ -178,8 +276,7 @@ def least_squares(xs: list[int], ys: list[Decimal], future_xs: list[int]) -> Fit
     n) is the plainer typical miss reported beside it.
     """
     n = len(xs)
-    with localcontext() as ctx:
-        ctx.prec = 50
+    with precise():
         x_mean = Decimal(sum(xs)) / n
         y_mean = sum(ys, Decimal(0)) / n
         sxx = sum(((Decimal(x) - x_mean) ** 2 for x in xs), Decimal(0))

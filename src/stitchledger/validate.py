@@ -96,6 +96,18 @@ def int_range(value: object, field: str, low: int, high: int) -> int:
     return require_range(parse_int(value, field), field, low, high)
 
 
+def int_ranges(**specs: tuple[object, int, int]) -> tuple[int, ...]:
+    """Several integer parameters range-checked as one declared table.
+
+    Each entry names its field once -- ``horizon_days=(value, 1, 52)``
+    -- and entries validate in stated order, so the first refusal
+    is the one the sequential checks would have raised, with the
+    same code, message and field.
+    """
+    return tuple(int_range(value, field, low, high)
+                 for field, (value, low, high) in specs.items())
+
+
 def positive_int(value: object, field: str, *, high: int = 10_000_000) -> int:
     return require_range(parse_int(value, field), field, 1, high)
 
@@ -140,6 +152,24 @@ def decimal_range(
         bound = "positive" if low_d == 0 and not allow_zero else f"between {low} and {high}"
         raise out_of_range(f"{field} must be {bound}, got {result}", field=field)
     return result
+
+
+def decimal_ranges(
+    **specs: tuple[object, str, str] | tuple[object, str, str, bool],
+) -> tuple[Decimal, ...]:
+    """Several decimal parameters range-checked as one declared table.
+
+    Each entry is ``field=(value, low, high)``, with a fourth
+    ``True`` where zero is a stated quantity rather than an absent
+    one. Entries validate in stated order, so refusals keep the
+    code, message and field of the sequential checks.
+    """
+    checked: list[Decimal] = []
+    for field, spec in specs.items():
+        value, low, high = spec[0], spec[1], spec[2]
+        checked.append(decimal_range(value, field, low, high,
+                                     allow_zero=len(spec) > 3 and bool(spec[3])))
+    return tuple(checked)
 
 
 def parse_money_cents(value: object, field: str) -> int:

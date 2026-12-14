@@ -41,11 +41,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal, localcontext
+from decimal import Decimal
 from fractions import Fraction
 
 from stitchledger import validate as v
-from stitchledger.domain_analysis_common import mode_result, verdict_of
+from stitchledger.domain_analysis_common import (
+    count_where,
+    decimal_text,
+    decimal_total,
+    mode_result,
+    precise,
+    quotient_text,
+    total,
+    verdict_of,
+)
 from stitchledger.domain_analysis_common import q2 as _q2
 from stitchledger.domain_analysis_common import q4 as _q4
 from stitchledger.domain_trend_boards import line_efficiency_trend
@@ -72,8 +81,7 @@ _FORECAST_DEFAULTS: dict[str, object] = {"horizon_days": 14, "target_efficiency_
 
 def _fraction_text(value: Fraction, places: str = "0.01") -> str:
     """Exact rational as display text, half-up at stated places."""
-    with localcontext() as context:
-        context.prec = 50
+    with precise():
         return str(v.quantize(Decimal(value.numerator) / value.denominator, places))
 
 
@@ -109,8 +117,7 @@ class _Fit:
 
 def _fit(points: list[tuple[int, Fraction]]) -> _Fit:
     """Least squares of ln(efficiency) on ln(cumulative pieces)."""
-    with localcontext() as context:
-        context.prec = 50
+    with precise():
         xs = [Decimal(cumulative).ln() for cumulative, _ in points]
         ys = [(Decimal(eff.numerator) / eff.denominator).ln() for _, eff in points]
         count = Decimal(len(points))
@@ -139,8 +146,7 @@ def _efficiency_at(fit: _Fit, cumulative: Decimal) -> Decimal:
     curve from overflowing Decimal instead of being named
     implausible. The bound itself is never reported as a forecast.
     """
-    with localcontext() as context:
-        context.prec = 50
+    with precise():
         log_efficiency = fit.intercept + fit.exponent * cumulative.ln()
         return Decimal(1000) if log_efficiency > Decimal(1000).ln() else log_efficiency.exp()
 
@@ -163,17 +169,13 @@ def _confidence(usable_days: int, r_squared: Decimal) -> str:
 
 def _load_lines(session: Session, as_of: date, window: int) -> list[_Line]:
     window_start = as_of - timedelta(days=window - 1)
-    lines: dict[str, _Line] = {}
-    for row in session.fetchall(
-        "SELECT code, status, operators, shift_minutes FROM sewing_lines ORDER BY code", ()
-    ):
-        line = _Line(
-            code=str(row["code"]),
-            status=str(row["status"]),
-            operators=row_int(row, "operators"),
-            shift_minutes=row_int(row, "shift_minutes"),
-        )
-        lines[line.code] = line
+    lines = {
+        str(row["code"]): _Line(code=str(row["code"]), status=str(row["status"]),
+                                operators=row_int(row, "operators"),
+                                shift_minutes=row_int(row, "shift_minutes"))
+        for row in session.fetchall(
+            "SELECT code, status, operators, shift_minutes FROM sewing_lines ORDER BY code", ())
+    }
     for row in session.fetchall(
         "SELECT sl.code AS line, COALESCE(SUM(pe.produced), 0) AS produced"
         " FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id"
@@ -216,11 +218,11 @@ def _forecast_line(
 ) -> tuple[Payload, Decimal | None]:
     usable = [day for day in line.days if day.usable]
     excluded = [day for day in line.days if not day.usable and day.produced > 0]
-    window_produced = sum(day.produced for day in usable)
-    window_defects = sum(day.defects for day in usable)
-    earned = sum((day.earned for day in usable), Decimal(0))
+    window_produced = total(usable, "produced")
+    window_defects = total(usable, "defects")
+    earned = decimal_total(usable, "earned")
     attended = sum(day.operators * line.shift_minutes for day in usable)
-    cumulative = line.prior_produced + sum(day.produced for day in line.days)
+    cumulative = line.prior_produced + total(line.days, "produced")
     row: Payload = {
         "line": line.code,
         "status": line.status,
@@ -229,15 +231,12 @@ def _forecast_line(
         "days_observed": len(line.days),
         "usable_days": len(usable),
         "excluded_days": len(excluded),
-        "excluded_produced": sum(day.produced for day in excluded),
+        "excluded_produced": total(excluded, "produced"),
         "window_produced": window_produced,
         "window_defects": window_defects,
-        "window_dhu": (
-            _q2(Decimal(window_defects * 100) / window_produced) if window_produced else None
-        ),
-        "earned_minutes": _q2(earned),
-        "attended_minutes": attended,
-        "window_efficiency_pct": (_q2(earned * 100 / attended) if attended else None),
+        "window_dhu": quotient_text(window_defects * 100, window_produced),
+        "earned_minutes": _q2(earned), "attended_minutes": attended,
+        "window_efficiency_pct": quotient_text(earned * 100, attended),
         "cumulative_produced": cumulative,
         "target_efficiency_pct": _q2(target_pct),
     }
@@ -282,8 +281,7 @@ def _forecast_line(
     forecast_operators = latest.operators
     capacity = Decimal(forecast_operators * line.shift_minutes) / blended_smv
 
-    with localcontext() as context:
-        context.prec = 50
+    with precise():
         # A steeper exponent than this has no displayable gain; the
         # exponent itself is still stated and the walk still stops
         # at the plausibility ceiling.
@@ -326,14 +324,8 @@ def _forecast_line(
             if step >= horizon and days_to_target is not None:
                 break
 
-    if implausible:
-        state = "implausible"
-    elif fit.exponent < -PLATEAU_BAND:
-        state = "declining"
-    elif fit.exponent > PLATEAU_BAND:
-        state = "learning"
-    else:
-        state = "plateau"
+    state = verdict_of((implausible, "implausible"), (fit.exponent < -PLATEAU_BAND, "declining"),
+                       (fit.exponent > PLATEAU_BAND, "learning"), default="plateau")
     forecast_defects = (
         forecast_produced * window_defects / window_produced if window_produced else Decimal(0)
     )
@@ -343,20 +335,17 @@ def _forecast_line(
         latest_efficiency_pct=_fraction_text(latest_efficiency * 100),
         slope_pct_per_day=_fraction_text(_slope_pct_per_day(slope_days), "0.0001"),
         learning_exponent=_q4(fit.exponent),
-        gain_per_doubling_pct=_q2(gain_per_doubling) if gain_per_doubling is not None else None,
+        gain_per_doubling_pct=decimal_text(gain_per_doubling),
         fit_r_squared=_q4(fit.r_squared),
         blended_smv_minutes=_q4(blended_smv),
         forecast_operators=forecast_operators,
         forecast_days=forecast_days,
         forecast_produced=_q2(forecast_produced),
         forecast_good_pieces=_q2(forecast_produced - forecast_defects),
-        forecast_avg_daily=(_q2(forecast_produced / forecast_days) if forecast_days else None),
-        forecast_efficiency_pct=(
-            _q2(forecast_produced * 100 / (capacity * forecast_days)) if forecast_days else None
-        ),
-        forecast_end_efficiency_pct=(
-            _q2(end_efficiency * 100) if end_efficiency is not None else None
-        ),
+        forecast_avg_daily=quotient_text(forecast_produced, forecast_days),
+        forecast_efficiency_pct=quotient_text(forecast_produced * 100, capacity * forecast_days),
+        forecast_end_efficiency_pct=decimal_text(
+            end_efficiency * 100 if end_efficiency is not None else None),
         meets_target=(end_efficiency is not None and end_efficiency * 100 >= target_pct),
         days_to_target=days_to_target,
         target_date=(
@@ -364,7 +353,7 @@ def _forecast_line(
             if days_to_target is not None
             else None
         ),
-        extra_pieces_to_target=_q2(extra_pieces) if extra_pieces is not None else None,
+        extra_pieces_to_target=decimal_text(extra_pieces),
     )
     return row, forecast_produced
 
@@ -378,8 +367,9 @@ def line_efficiency_forecast(
     target_efficiency_pct: str = "85",
 ) -> Payload:
     """Learning-curve forecast per sewing line; writes nothing."""
-    window = v.int_range(window_days, "window_days", MIN_WINDOW_DAYS, MAX_WINDOW_DAYS)
-    horizon = v.int_range(horizon_days, "horizon_days", 1, MAX_HORIZON_DAYS)
+    window, horizon = v.int_ranges(
+        window_days=(window_days, MIN_WINDOW_DAYS, MAX_WINDOW_DAYS),
+        horizon_days=(horizon_days, 1, MAX_HORIZON_DAYS))
     target_pct = v.decimal_range(target_efficiency_pct, "target_efficiency_pct", "0", "200")
     window_start = as_of - timedelta(days=window - 1)
     forecast = [
@@ -390,21 +380,14 @@ def line_efficiency_forecast(
     ]
     rows = [row for row, _ in forecast]
     states = [str(row["state"]) for row in rows]
-    below_target = sum(
-        1
-        for row in rows
-        if row["state"] not in ("insufficient_data", "implausible") and not row["meets_target"]
-    )
-    if "declining" in states:
-        verdict = "efficiency_declining"
-    elif "implausible" in states:
-        verdict = "forecast_implausible"
-    elif below_target:
-        verdict = "efficiency_below_target"
-    elif "insufficient_data" in states or not rows:
-        verdict = "forecast_insufficient_data"
-    else:
-        verdict = "efficiency_forecast_ok"
+    below_target = count_where(rows, lambda row: row["state"] not in
+                               ("insufficient_data", "implausible") and not row["meets_target"])
+    verdict = verdict_of(
+        ("declining" in states, "efficiency_declining"),
+        ("implausible" in states, "forecast_implausible"),
+        (bool(below_target), "efficiency_below_target"),
+        ("insufficient_data" in states or not rows, "forecast_insufficient_data"),
+        default="efficiency_forecast_ok")
     forecast_total = sum((total for _, total in forecast if total is not None), Decimal(0))
     return board_payload(
         as_of,
@@ -415,11 +398,8 @@ def line_efficiency_forecast(
         horizon_days=horizon,
         target_efficiency_pct=_q2(target_pct),
         lines=len(rows),
-        learning=states.count("learning"),
-        plateau=states.count("plateau"),
-        declining=states.count("declining"),
-        implausible=states.count("implausible"),
-        insufficient_data=states.count("insufficient_data"),
+        **{state: states.count(state) for state in
+           ("learning", "plateau", "declining", "implausible", "insufficient_data")},
         below_target=below_target,
         forecast_produced=_q2(forecast_total),
     )

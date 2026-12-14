@@ -21,8 +21,15 @@ from decimal import Decimal
 from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
+from stitchledger.domain_analysis_common import (
+    count_where,
+    has_value,
+    q2,
+    quotient_text,
+    verdict_of,
+)
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, dated_payload
+from stitchledger.render import BoardResult, dated_payload, field_values, picked
 from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
@@ -51,12 +58,8 @@ def severity_exposure(severity: str, days_overdue: int) -> Decimal:
 def _capa_ageing_board_derived(session: Session, *, as_of: date) -> dict[str, object]:
     """Derive CAPA owner exposure for the ageing board."""
     owners = [
-        {
-            "owner": row["owner"],
-            "open_actions": row_int(row, "open_actions"),
-            "overdue": row_int(row, "overdue"),
-            "exposure": str(v.quantize(Decimal(str(row["exposure"])))),
-        }
+        {**picked(row, "owner"), **field_values(row, row_int, "open_actions", "overdue"),
+         "exposure": q2(Decimal(str(row["exposure"])))}
         for row in session.fetchall( "SELECT COALESCE(NULLIF(c.owner, ''), 'unassigned') AS owner,"
             " COUNT(*) AS open_actions,"
             " SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END) AS overdue,"
@@ -168,7 +171,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         " JOIN audit_findings f ON f.id = c.finding_id WHERE f.buyer_id = ?",
         (buyer_id,),
     )
-    verified = sum(1 for row in actions if row["status"] == "verified")
+    verified = count_where(actions, lambda row: row["status"] == "verified")
     open_actions = [row for row in actions if row["status"] not in ("done", "verified")]
     overdue_actions = [
         row for row in open_actions if v.parse_date(row["due_date"], "due_date") < as_of
@@ -183,7 +186,7 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         Decimal(0),
     )
     total_findings = open_findings + closed_findings
-    closure_rate = str(v.quantize(Decimal(verified) * 100 / len(actions))) if actions else "0.00"
+    closure_rate = quotient_text(verified * 100, len(actions)) or "0.00"
     # Declared deduction score: open criticals hurt most, verified
     # closure earns back, overdue actions compound. Floored at zero.
     buyer_audit_score = Decimal(100)
@@ -191,14 +194,10 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
     buyer_audit_score -= Decimal(len(overdue_actions) * 4)
     buyer_audit_score += Decimal(verified * 2)
     buyer_audit_score = max(min(buyer_audit_score, Decimal(100)), Decimal(0))
-    if any(row["severity"] == "critical" for row in overdue_actions):
-        buyer_audit_verdict = "critical_overdue"
-    elif overdue_actions:
-        buyer_audit_verdict = "overdue_present"
-    elif open_findings:
-        buyer_audit_verdict = "open_findings"
-    else:
-        buyer_audit_verdict = "clear"
+    buyer_audit_verdict = verdict_of(
+        (has_value(overdue_actions, "severity", "critical"), "critical_overdue"),
+        (bool(overdue_actions), "overdue_present"), (bool(open_findings), "open_findings"),
+        default="clear")
     return buyer_audit_verdict, dated_payload( as_of, buyer=audit_buyer["code"],
         findings=total_findings,
         open_findings=open_findings,
@@ -208,7 +207,5 @@ def buyer_audit_profile(session: Session, buyer_id: int, *, as_of: date) -> Boar
         verified_actions=verified,
         open_actions=len(open_actions),
         overdue_actions=len(overdue_actions),
-        closure_rate_pct=closure_rate,
-        exposure=str(v.quantize(exposure)),
-        audit_score=str(v.quantize(buyer_audit_score)),
+        closure_rate_pct=closure_rate, exposure=q2(exposure), audit_score=q2(buyer_audit_score),
     )

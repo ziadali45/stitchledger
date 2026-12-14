@@ -29,8 +29,9 @@ from decimal import Decimal
 from stitchledger import report_types as rt
 from stitchledger import validate as v
 from stitchledger.boards import board_row
+from stitchledger.domain_analysis_common import band_at_most, q2, quotient_text, verdict_of
 from stitchledger.records import fetch_record
-from stitchledger.render import BoardResult, dated_payload
+from stitchledger.render import BoardResult, dated_payload, field_tuple, field_values
 from stitchledger.sql_fragments import declared_sql
 from stitchledger.store import Session, row_int
 
@@ -94,15 +95,8 @@ buyer_risk_board = board_row(
 
 
 def _bucket(days_overdue: int) -> str:
-    if days_overdue <= 0:
-        return "current"
-    if days_overdue <= 30:
-        return "1_30"
-    if days_overdue <= 60:
-        return "31_60"
-    if days_overdue <= 90:
-        return "61_90"
-    return "over_90"
+    return band_at_most(days_overdue, ((0, "current"), (30, "1_30"), (60, "31_60"),
+                                       (90, "61_90")), "over_90")
 
 
 def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
@@ -153,16 +147,11 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         "   AS penalty_waived_cents"),
         {"buyer_id": buyer_id},
     )
-    issued_notes = row_int(notes, "issued_cents")
-    recovered = row_int(notes, "recovered_cents")
-    if ageing["over_90"]:
-        buyer_payment_verdict = "severe_overdue"
-    elif outstanding > ageing["current"]:
-        buyer_payment_verdict = "overdue_present"
-    elif outstanding:
-        buyer_payment_verdict = "current"
-    else:
-        buyer_payment_verdict = "settled"
+    issued_notes, recovered = field_tuple(notes, row_int, "issued_cents", "recovered_cents")
+    buyer_payment_verdict = verdict_of(
+        (bool(ageing["over_90"]), "severe_overdue"),
+        (outstanding > ageing["current"], "overdue_present"), (bool(outstanding), "current"),
+        default="settled")
     return buyer_payment_verdict, dated_payload( as_of, buyer=payment_buyer["code"],
         currency=payment_buyer["currency"],
         payment_terms_days=payment_buyer["payment_terms_days"],
@@ -170,20 +159,13 @@ def buyer_payment_profile(session: Session, buyer_id: int, *, as_of: date) -> Bo
         invoiced_cents=invoiced,
         paid_cents=paid,
         outstanding_cents=outstanding,
-        paid_ratio_pct=str(v.quantize(Decimal(paid * 100) / invoiced)) if invoiced else None,
-        ageing_cents=ageing,
-        weighted_days_overdue=str(v.quantize(weighted_days / outstanding, "0.1"))
-        if outstanding
-        else "0.0",
-        oldest_overdue_invoice=oldest_overdue,
-        debit_notes_issued_cents=issued_notes,
+        paid_ratio_pct=quotient_text(paid * 100, invoiced), ageing_cents=ageing,
+        weighted_days_overdue=quotient_text(weighted_days, outstanding, "0.1") or "0.0",
+        oldest_overdue_invoice=oldest_overdue, debit_notes_issued_cents=issued_notes,
         debit_notes_recovered_cents=recovered,
-        debit_notes_open_cents=row_int(notes, "open_cents"),
-        debit_recovery_pct=str(v.quantize(Decimal(recovered * 100) / issued_notes))
-        if issued_notes
-        else None,
-        penalty_open_cents=row_int(notes, "penalty_open_cents"),
-        penalty_waived_cents=row_int(notes, "penalty_waived_cents"),
+        **field_values(notes, row_int, debit_notes_open_cents="open_cents"),
+        debit_recovery_pct=quotient_text(recovered * 100, issued_notes),
+        **field_values(notes, row_int, "penalty_open_cents", "penalty_waived_cents"),
     )
 
 
@@ -212,20 +194,14 @@ def credit_headroom(session: Session,
         "   AS debit_open_cents"),
         {"buyer_id": buyer_id},
     )
-    open_orders = row_int(row, "open_orders_cents")
-    outstanding = row_int(row, "outstanding_cents")
-    debit_open = row_int(row, "debit_open_cents")
+    open_orders, outstanding, debit_open = field_tuple(
+        row, row_int, "open_orders_cents", "outstanding_cents", "debit_open_cents")
     exposure = open_orders + outstanding + debit_open
     utilisation = Decimal(exposure * 100) / Decimal(credit_headroom_limit)
     headroom = credit_headroom_limit - exposure
-    if exposure > credit_headroom_limit:
-        credit_headroom_verdict = "over_limit"
-    elif proposed > headroom:
-        credit_headroom_verdict = "proposed_exceeds"
-    elif utilisation >= 80:
-        credit_headroom_verdict = "tight"
-    else:
-        credit_headroom_verdict = "comfortable"
+    credit_headroom_verdict = verdict_of(
+        (exposure > credit_headroom_limit, "over_limit"), (proposed > headroom, "proposed_exceeds"),
+        (utilisation >= 80, "tight"), default="comfortable")
     return credit_headroom_verdict, dated_payload( as_of, buyer=headroom_buyer["code"],
         currency=headroom_buyer["currency"],
         credit_limit_cents=credit_headroom_limit,
@@ -234,7 +210,7 @@ def credit_headroom(session: Session,
         open_debit_notes_cents=debit_open,
         exposure_cents=exposure,
         exposure_amount=v.format_money(exposure),
-        utilisation_pct=str(v.quantize(utilisation)),
+        utilisation_pct=q2(utilisation),
         headroom_cents=headroom,
         proposed_order_cents=proposed,
         proposed_fits=proposed <= headroom,

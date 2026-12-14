@@ -29,8 +29,9 @@ from decimal import Decimal
 
 from stitchledger import validate as v
 from stitchledger.dates import business_days_between
+from stitchledger.domain_analysis_common import decimal_fields, decimal_total, verdict_of
 from stitchledger.domain_dispatch import daily_capacity, open_work
-from stitchledger.render import Payload, board_payload
+from stitchledger.render import Payload, board_payload, picked
 from stitchledger.store import Session
 
 
@@ -56,9 +57,8 @@ def _load(required: Decimal, capacity: Decimal) -> Decimal | None:
 
 
 def _state(load: Decimal | None) -> str:
-    if load is None or load > 100:
-        return "infeasible"
-    return "tight" if load > 90 else "feasible"
+    return verdict_of((load is None or load > 100, "infeasible"),
+                      (load is not None and load > 90, "tight"), default="feasible")
 
 
 def _bottleneck(months: list[dict[str, object]], loads: list[Decimal | None]) -> str | None:
@@ -112,20 +112,12 @@ def capacity_forecast(
     for offset in range(horizon):
         start = _add_months(first, offset)
         end = _add_months(first, offset + 1) - timedelta(days=1)
-        window_start = max(start, as_of)
-        days = business_days_between(window_start - timedelta(days=1), end)
-        months.append(
-            {
-                "month": f"{start.year:04d}-{start.month:02d}",
-                "month_start": start.isoformat(),
-                "month_end": end.isoformat(),
-                "business_days": days,
-                "_booked": Decimal(0),
-                "_pieces": 0,
-                "_orders": [],
-                "_capacity": capacity * days,
-            }
-        )
+        days = business_days_between(max(start, as_of) - timedelta(days=1), end)
+        months.append({
+            "month": f"{start.year:04d}-{start.month:02d}", "month_start": start.isoformat(),
+            "month_end": end.isoformat(), "business_days": days, "_booked": Decimal(0),
+            "_pieces": 0, "_orders": [], "_capacity": capacity * days,
+        })
 
     overdue: list[str] = []
     beyond: list[str] = []
@@ -188,64 +180,44 @@ def capacity_forecast(
             any_tight = True
         orders = month["_orders"]
         assert isinstance(orders, list)
-        rows.append(
-            {
-                "month": month["month"],
-                "month_start": month["month_start"],
-                "month_end": month["month_end"],
-                "business_days": month_days,
-                "orders": orders,
-                "order_count": len(orders),
-                "booked_pieces": month["_pieces"],
-                "booked_minutes": str(v.quantize(booked)),
-                "forecast_minutes": str(v.quantize(forecast_minutes)),
-                "required_minutes": str(v.quantize(required)),
-                "capacity_minutes": str(v.quantize(month_capacity)),
-                "slack_minutes": str(v.quantize(month_capacity - required)),
-                "load_pct": str(v.quantize(load)) if load is not None else None,
-                "cumulative_required_minutes": str(v.quantize(cumulative_required)),
-                "cumulative_capacity_minutes": str(v.quantize(cumulative_capacity)),
-                "cumulative_slack_minutes": str(v.quantize(cumulative_slack)),
-                "cumulative_load_pct": (
-                    str(v.quantize(cumulative_load)) if cumulative_load is not None else None
-                ),
-                "state": _state(load),
-                "cumulative_state": _state(cumulative_load),
-            }
-        )
+        rows.append({
+            **picked(month, "month", "month_start", "month_end"),
+            "business_days": month_days, "orders": orders, "order_count": len(orders),
+            "booked_pieces": month["_pieces"],
+            **decimal_fields(booked_minutes=booked, forecast_minutes=forecast_minutes,
+                             required_minutes=required, capacity_minutes=month_capacity,
+                             slack_minutes=month_capacity - required, load_pct=load,
+                             cumulative_required_minutes=cumulative_required,
+                             cumulative_capacity_minutes=cumulative_capacity,
+                             cumulative_slack_minutes=cumulative_slack,
+                             cumulative_load_pct=cumulative_load),
+            "state": _state(load), "cumulative_state": _state(cumulative_load),
+        })
 
-    total_booked = sum(
-        (month["_booked"] for month in months if isinstance(month["_booked"], Decimal)), Decimal(0)
-    )
-    if first_infeasible is not None:
-        verdict = "infeasible_present"
-    elif any_tight:
-        verdict = "tight_present"
-    elif cumulative_required:
-        verdict = "feasible_forecast"
-    else:
-        verdict = "clear"
+    total_booked = decimal_total(months, "_booked")
+    verdict = verdict_of((first_infeasible is not None, "infeasible_present"),
+                         (any_tight, "tight_present"),
+                         (bool(cumulative_required), "feasible_forecast"), default="clear")
     return board_payload(
         as_of,
         rows,
         verdict,
         active_lines=line_count,
-        daily_capacity_minutes=str(v.quantize(capacity)),
+        **decimal_fields(daily_capacity_minutes=capacity),
         efficiency_bp=v.parse_int(efficiency_bp, "efficiency_bp"),
         horizon_months=horizon,
-        forecast_minutes_per_month=str(v.quantize(forecast_minutes)),
+        **decimal_fields(forecast_minutes_per_month=forecast_minutes),
         simulated=bool(forecast_minutes),
         bottleneck_month=_bottleneck(months, loads),
         baseline_bottleneck_month=_bottleneck(
             [{**month, "_required": month["_booked"]} for month in months], baseline_loads
         ),
         first_infeasible_month=first_infeasible,
-        max_shortfall_minutes=str(v.quantize(max_shortfall)),
-        extra_daily_minutes=str(v.quantize(extra_daily)),
-        total_booked_minutes=str(v.quantize(total_booked)),
-        total_forecast_minutes=str(v.quantize(forecast_minutes * horizon)),
-        total_required_minutes=str(v.quantize(cumulative_required)),
-        total_capacity_minutes=str(v.quantize(cumulative_capacity)),
+        **decimal_fields(max_shortfall_minutes=max_shortfall,
+                         extra_daily_minutes=extra_daily, total_booked_minutes=total_booked,
+                         total_forecast_minutes=forecast_minutes * horizon,
+                         total_required_minutes=cumulative_required,
+                         total_capacity_minutes=cumulative_capacity),
         overdue_orders=overdue,
         beyond_horizon_orders=beyond,
         finished_orders=finished,
