@@ -64,15 +64,18 @@ def contract_schema() -> dict[str, object]:
     return {"schema": CONTRACT_SCHEMA, "format": BUNDLE_FORMAT, "version": BUNDLE_VERSION}
 
 
+def _head(format_: object, version: object, stamp: object) -> dict[str, object]:
+    """The contract head every bundle payload states: format, version, stamp."""
+    return {"format": format_, "version": version, "stamp": stamp}
+
+
 def build_bundle(session: Session) -> dict[str, object]:
-    tables: dict[str, object] = {}
-    for table in EXPORT_TABLES:
-        tables[table] = session.fetchall(table_sql("SELECT * FROM {table} ORDER BY id", table))
-    return {"format": BUNDLE_FORMAT, "version": BUNDLE_VERSION,
-        "exported_at": now_iso(),
-        "tables": tables,
-        "stamp": _stamp(tables),
+    tables: dict[str, object] = {
+        table: session.fetchall(table_sql("SELECT * FROM {table} ORDER BY id", table))
+        for table in EXPORT_TABLES
     }
+    return {**_head(BUNDLE_FORMAT, BUNDLE_VERSION, _stamp(tables)),
+        "exported_at": now_iso(), "tables": tables}
 
 
 
@@ -99,13 +102,8 @@ def export_bundle(session: Session, path: Path, *, actor: str) -> dict[str, obje
     counts = _table_counts(tables)
     with session.transaction():
         session.audit(actor, "bundle.export", "bundle", 0, str(path))
-    return {"path": str(path),
-        "format": BUNDLE_FORMAT,
-        "version": BUNDLE_VERSION,
-        "stamp": bundle["stamp"],
-        "rows": sum(counts.values()),
-        "tables": counts,
-    }
+    return {"path": str(path), **_head(BUNDLE_FORMAT, BUNDLE_VERSION, bundle["stamp"]),
+        "rows": sum(counts.values()), "tables": counts}
 
 
 def load_bundle(path: Path) -> dict[str, object]:
@@ -153,11 +151,14 @@ def _created_at(entity: Entity, raw_row: dict[str, object]) -> str:
         refuse("bundle_bad_created_at",
             f"{entity.name} created_at {value!r} {reason}", field="created_at")
 
-    if not isinstance(value, str) or "T" not in value:
-        bad("is not an ISO datetime")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = (
+            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if isinstance(value, str) and "T" in value else None
+        )
     except ValueError:
+        parsed = None
+    if parsed is None:
         bad("is not an ISO datetime")
     if parsed.tzinfo is None:
         bad("carries no UTC offset")
@@ -199,6 +200,12 @@ def _row_fields(entity: Entity, raw_row: dict[str, object]) -> dict[str, object]
     return fields
 
 
+def _outcome(table: str, index: int | None, code: str) -> dict[str, object]:
+    """One refused row's outcome entry, index stated when it has one."""
+    at = {} if index is None else {"index": index}
+    return {"table": table, **at, "outcome": "refused", "code": code}
+
+
 def _apply_bundle(
     session: Session, tables: dict[str, object]
 ) -> tuple[int, list[dict[str, object]], list[dict[str, object]]]:
@@ -216,20 +223,20 @@ def _apply_bundle(
     refusals: list[dict[str, object]] = []
     outcomes: list[dict[str, object]] = []
 
-    def refused_row(table: str, index: int, code: str, **extra: object) -> None:
-        """One refused row: refusal entry and outcome state it once."""
-        refusals.append({"table": table, "index": index, "code": code, **extra})
-        outcomes.append(
-            {"table": table, "index": index, "outcome": "refused", "code": code}
-        )
+    def refused_row(table: str, index: int | None, code: str, **extra: object) -> None:
+        """One refusal: refusal entry and outcome state it once.
+
+        A whole-table refusal carries no row index on either side;
+        a row refusal states it on both.
+        """
+        at = {} if index is None else {"index": index}
+        refusals.append({"table": table, **at, "code": code, **extra})
+        outcomes.append(_outcome(table, index, code))
 
     for entity in ENTITIES:
         rows = tables.get(entity.table, [])
         if not isinstance(rows, list):
-            refusals.append({"table": entity.table, "code": "bundle_bad_table"})
-            outcomes.append(
-                {"table": entity.table, "outcome": "refused", "code": "bundle_bad_table"}
-            )
+            refused_row(entity.table, None, "bundle_bad_table")
             continue
         for index, raw_row in enumerate(rows):
             if not isinstance(raw_row, dict):
@@ -264,10 +271,7 @@ def _apply_bundle(
             continue
         count = len(raw_rows) if isinstance(raw_rows, list) else 0
         refusals.append({"table": table, "code": code, "rows": count})
-        outcomes.extend(
-            {"table": table, "index": index, "outcome": "refused", "code": code}
-            for index in range(count)
-        )
+        outcomes.extend(_outcome(table, index, code) for index in range(count))
     return applied, refusals, outcomes
 
 
@@ -285,13 +289,8 @@ def _refusal_totals(applied: int, refusals: list[dict[str, object]]) -> tuple[in
     )
     total_rows = applied + refused_rows
     refusal_rate_bp = (
-        int(
-            (Decimal(refused_rows * 10000) / total_rows).quantize(
-                Decimal(1), rounding=ROUND_HALF_UP
-            )
-        )
-        if total_rows
-        else 0
+        int((Decimal(refused_rows * 10000) / total_rows).quantize(
+            Decimal(1), rounding=ROUND_HALF_UP)) if total_rows else 0
     )
     return refused_rows, refusal_rate_bp
 
@@ -343,9 +342,7 @@ def check_bundle(session: Session, data: dict[str, object]) -> dict[str, object]
     applied, refusals, outcomes, before, after = staged
     refused_rows, refusal_rate_bp = _refusal_totals(applied, refusals)
     return {
-        "format": data["format"],
-        "version": data["version"],
-        "stamp": data["stamp"],
+        **_head(data["format"], data["version"], data["stamp"]),
         "tables": _table_counts(tables),
         "simulated": True,
         "predicted_applied": applied,
@@ -360,13 +357,9 @@ def check_bundle(session: Session, data: dict[str, object]) -> dict[str, object]
             "after": sum(after.values()),
             "delta": sum(after.values()) - sum(before.values()),
             "by_kind": {
-                kind: {
-                    "before": before[kind],
-                    "after": after[kind],
-                    "delta": after[kind] - before[kind],
-                }
-                for kind in before
-                if after[kind] != before[kind]
+                kind: {"before": before[kind], "after": after[kind],
+                       "delta": after[kind] - before[kind]}
+                for kind in before if after[kind] != before[kind]
             },
         },
         "valid": not refusals,
@@ -401,13 +394,8 @@ def import_bundle(session: Session, path: Path, *, actor: str) -> tuple[dict[str
             actor, "bundle.import", "bundle", 0, f"applied={applied} refused={refused_rows}"
         )
     payload: dict[str, object] = {
-        "path": str(path),
-        "import_id": import_id,
-        "applied": applied,
-        "refused": refused_rows,
-        "refusal_rate_bp": refusal_rate_bp,
-        "refusals": refusals,
-        "stamp": data["stamp"],
-        "partial": bool(refusals),
+        "path": str(path), "import_id": import_id, "applied": applied,
+        "refused": refused_rows, "refusal_rate_bp": refusal_rate_bp,
+        "refusals": refusals, "stamp": data["stamp"], "partial": bool(refusals),
     }
     return payload, 1 if refusals else 0

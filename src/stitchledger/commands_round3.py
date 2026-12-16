@@ -52,43 +52,24 @@ from stitchledger.domain_washing_schedule import wash_schedule
 
 
 def scheduling_commands() -> list[Command]:
-    return command_table( ( "write",
-            "shipment-booking advance",
-            advance_booking,
-            {
-            "args": (KEY, Arg("to_status", required=True, choices=("loaded", "sailed", "arrived")),)
-            },
-        ),
+    return command_table( ("write", "shipment-booking advance", advance_booking,
+        {"args": (KEY, Arg("to_status", required=True, choices=("loaded", "sailed", "arrived")))}),
         ("write", "shipment-booking reschedule", reschedule_booking),
         ("query", "schedule board", schedule_board, {"unless": "clear"}),
-        (
-            "finance_read",
-            "freight-quote compare",
-            quote_comparison,
-            {"table": "purchase_orders", "unless": "quoted"},
-        ),
+        ("finance_read", "freight-quote compare", quote_comparison,
+            {"table": "purchase_orders", "unless": "quoted"}),
         query_rows( ("schedule consolidation", consolidation_plan, {"unless": "planned"}),
             ("schedule tna-slippage", tna_slippage_board, ("blocked_present", "overdue_present")),
             ("schedule amendment-queue", amendment_queue_board, ("stale_amendments",)),
-            (
-                "schedule capacity-profile",
-                schedule_capacity_profile,
-                ("infeasible_present", "tight_present"),
-            ),
-            (
-                "schedule capacity-forecast",
-                capacity_forecast,
-                ("infeasible_present", "tight_present"),
-            ),
+            ("schedule capacity-profile", schedule_capacity_profile,
+                ("infeasible_present", "tight_present")),
+            ("schedule capacity-forecast", capacity_forecast,
+                ("infeasible_present", "tight_present")),
             (
                 "schedule booking-cutoffs",
                 booking_cutoff_delay_risk,
-                (
-                    "cutoff_missed_present",
-                    "etd_after_ship_present",
-                    "cutoff_imminent_present",
-                    "delay_risk",
-                ),
+                ("cutoff_missed_present", "etd_after_ship_present", "cutoff_imminent_present",
+                    "delay_risk"),
             ),
         ),
     )
@@ -135,44 +116,22 @@ def people_commands() -> list[Command]:
 
 def maintenance_commands() -> list[Command]:
     return command_table( ("production", "maintenance-job complete", complete_job),
-        (
-            "production_read",
-            "machine board",
-            machine_board_mode,
-            ("maintenance_due", "critical_present", "at_risk_present", "watch_present"),
-        ),
+        ("production_read", "machine board", machine_board_mode,
+            ("maintenance_due", "critical_present", "at_risk_present", "watch_present")),
         ("query", "machine history", machine_history, {"unless": "recorded"}),
-        (
-            "production_read",
-            "machine downtime-pareto",
-            downtime_pareto_board,
-            ("concentrated_downtime",),
-        ),
-        (
-            "production_read",
-            "maintenance backlog",
-            maintenance_backlog_board,
-            ("backlog_stale", "overdue_present"),
-        ),
-        (
-            "production_read",
-            "machine replacement-candidates",
-            replacement_candidates,
-            ("replacement_due", "watch_present"),
-        ),
+        ("production_read", "machine downtime-pareto", downtime_pareto_board,
+            ("concentrated_downtime",)),
+        ("production_read", "maintenance backlog", maintenance_backlog_board,
+            ("backlog_stale", "overdue_present")),
+        ("production_read", "machine replacement-candidates", replacement_candidates,
+            ("replacement_due", "watch_present")),
         (
             "production_read",
             "machine reliability-forecast",
             reliability_forecast_board,
-            (
-                "degenerate_failure_history",
-                "weibull_fit_unbounded",
-                "insufficient_failure_history",
-                "downtime_exceeds_horizon",
-                "low_confidence_forecast",
-                "wear_out_pattern",
-                "early_failure_pattern",
-            ),
+            ("degenerate_failure_history", "weibull_fit_unbounded", "insufficient_failure_history",
+                "downtime_exceeds_horizon", "low_confidence_forecast", "wear_out_pattern",
+                "early_failure_pattern"),
         ),
     )
 
@@ -183,12 +142,8 @@ def energy_commands() -> list[Command]:
         ("production_read", "energy peak-demand", peak_demand_board, ("peak_spike_present",)),
         ("production_read", "energy load-shift", load_shift_plan,
          {"unless": "shift_saving_available"}),
-        (
-            "production_read",
-            "energy meter-freshness",
-            meter_freshness_board,
-            ("stale_meter_present",),
-        ),
+        ("production_read", "energy meter-freshness", meter_freshness_board,
+            ("stale_meter_present",)),
     )
 
 

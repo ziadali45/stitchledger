@@ -84,6 +84,9 @@ OWNER_OR_UNASSIGNED = "CASE WHEN owner = '' THEN 'unassigned' ELSE owner END AS 
 STYLE_JOIN = "JOIN styles s ON s.id = po.style_id "
 SEWING_LINE_JOIN = "JOIN sewing_lines sl ON sl.id = pe.line_id "
 WASH_GARMENT_KG_SUM = "dec_round(dec_sum(wb.garment_weight_kg), 1) AS garment_kg, "
+CARTON_COLOUR_PIECES = "colour, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
+CARTON_COLOUR_GROUP = "FROM cartons GROUP BY colour ORDER BY pieces DESC, colour"
+METER_CODE_KIND_READINGS = "um.code AS meter, um.kind, COUNT(mr.id) AS readings, "
 
 # Shared board/domain SQL fragments: one home for the joins,
 # filters and subqueries board and domain queries repeat, so a
@@ -111,6 +114,21 @@ SUBCONTRACT_FROM = " FROM subcontract_orders WHERE status != 'cancelled'"
 ORDER_BUYER_FROM_SQL = " FROM purchase_orders po JOIN buyers b ON b.id = po.buyer_id"
 MAINTENANCE_MACHINE_FROM = " FROM maintenance_jobs j JOIN machines m ON m.id = j.machine_id"
 WASH_RECIPE_FROM = " FROM wash_batches b JOIN wash_recipes r ON r.id = b.recipe_id"
+
+
+def case_count(condition: str) -> str:
+    """Exact conditional count fragment: rows matching ``condition``."""
+    return f"SUM(CASE WHEN {condition} THEN 1 ELSE 0 END)"
+
+
+def case_sum(condition: str, alias: str, *, comma: bool = True) -> str:
+    """Conditional count as a named column, comma-stated by default.
+
+    The one spelling for the ``SUM(CASE WHEN ... THEN 1 ELSE 0
+    END) AS name`` idiom report rows repeat; ``comma=False`` states
+    the last column before FROM, with its trailing space.
+    """
+    return f"{case_count(condition)} AS {alias}{', ' if comma else ' '}"
 
 
 def pct(numerator: str, denominator: str, alias: str, *, zero: bool = False) -> str:

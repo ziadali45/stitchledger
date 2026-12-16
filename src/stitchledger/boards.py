@@ -25,6 +25,7 @@ from stitchledger.board_helpers import (
     _column_totals,
     _entry_helpers,
     _helpers,
+    _is_int,
     _row_helpers,
     _shape_entries,
     _validate_board_row,
@@ -67,26 +68,17 @@ def _bound_value(value: object) -> Value:
     """One SQL placeholder value: text, integer or null, never float."""
     if value is None or isinstance(value, str):
         return value
-    if isinstance(value, int) and not isinstance(value, bool):
+    if _is_int(value):
         return value
     fail("bad_board_row", f"board parameter {value!r} cannot bind exactly")
 
 
-def _board_env(
-    helpers: dict[str, object],
-    extra: dict[str, object] | None,
-    entries: list[Payload],
-    intermediates: list[Payload],
-    **named: object,
-) -> dict[str, object]:
+def _board_env(helpers: dict[str, object], extra: dict[str, object] | None,
+               entries: list[Payload], intermediates: list[Payload],
+               **named: object) -> dict[str, object]:
     """Expression environment verdict and count rules share."""
-    return {
-        **helpers,
-        **(extra or {}),
-        **_entry_helpers(entries),
-        "intermediates": intermediates,
-        **named,
-    }
+    return {**helpers, **(extra or {}), **_entry_helpers(entries),
+            "intermediates": intermediates, **named}
 
 
 def _verdict_and_counts(
@@ -98,16 +90,50 @@ def _verdict_and_counts(
     }
 
 
-def declared_board(session: Session, as_of: date,
-    sql: str,
-    params: tuple[Value, ...],
-    fields: str,
-    verdict: str,
-    counts: str = "", *,
-    sort_by: str = "",
-    keep: str = "",
-    extra: dict[str, object] | None = None,
-    limit: int | None = None) -> Payload:
+def _run_board(session: Session, sql: str, params: tuple[Value, ...], fields: str,
+               verdict: str, counts: str, *, shape_helpers: dict[str, object],
+               expr_helpers: dict[str, object], extra: dict[str, object] | None,
+               limit: int | None, sort_by: str = "", keep: str = "",
+               named: dict[str, object] | None = None
+               ) -> tuple[str, list[Payload], dict[str, object], Payload]:
+    """The fetch/shape/verdict/count/cap loop both board kinds share.
+
+    ``shape_helpers`` shape each row (dated boards add ``as_of``);
+    ``expr_helpers`` serve sort, keep, verdict and count expressions.
+    Returns verdict, emitted page, count values and cap values; the
+    caller states them in its own payload shape. The page is cut
+    last: verdict and counts see the whole book, so capping emitted
+    rows cannot change them.
+    """
+    _validate_board_row(fields, verdict, counts, sort_by, keep)
+    field_specs = model_assignments(fields)
+    rows = _exact_rows(session, sql, params)
+    totals = _column_totals(rows)
+
+    def shape(shape_rows: list[dict[str, object]]) -> tuple[list[Payload], list[Payload]]:
+        return _shape_entries(shape_rows, field_specs, shape_helpers, extra, totals)
+
+    entries, intermediates = shape(rows)
+    if sort_by:
+        # Field expressions are pure, so shaping again in sorted
+        # order keeps `prior` cumulative over the emitted order.
+        paired = sorted(zip(rows, entries, intermediates, strict=True),
+            key=lambda triple: cast(_SortKey, model_expr(sort_by,
+                {**expr_helpers, **(extra or {}), **triple[1], **triple[2]})))
+        entries, intermediates = shape([row for row, _, _ in paired])
+    board_env = _board_env(expr_helpers, extra, entries, intermediates, **(named or {}))
+    verdict_value, count_values = _verdict_and_counts(verdict, counts, board_env)
+    shown = ([entry for entry in entries
+              if model_expr(keep, {**expr_helpers, **(extra or {}), **entry})]
+             if keep else entries)
+    page, cap_values = _cap_rows(shown, limit)
+    return verdict_value, page, count_values, cap_values
+
+
+def declared_board(session: Session, as_of: date, sql: str, params: tuple[Value, ...],
+                   fields: str, verdict: str, counts: str = "", *, sort_by: str = "",
+                   keep: str = "", extra: dict[str, object] | None = None,
+                   limit: int | None = None) -> Payload:
     """Run one declared board: query, shape entries, verdict, counts.
 
     ``fields`` and ``counts`` are ``name=expr;...`` assignments (a
@@ -130,54 +156,18 @@ def declared_board(session: Session, as_of: date,
     the whole book, and verdict and counts are computed over it
     before the page is cut.
     """
-    _validate_board_row(fields, verdict, counts, sort_by, keep)
-    field_specs = model_assignments(fields)
-    rows = _exact_rows(session, sql, params)
-    totals = _column_totals(rows)
-
-    def shape(shape_rows: list[dict[str, object]]) -> tuple[list[Payload], list[Payload]]:
-        return _shape_entries(
-            shape_rows, field_specs, {**_helpers(as_of), "as_of": as_of}, extra, totals
-        )
-
-    entries, intermediates = shape(rows)
-    if sort_by:
-        # Field expressions are pure, so shaping again in sorted
-        # order keeps `prior` cumulative over the emitted order.
-        paired = sorted(
-            zip(rows, entries, intermediates, strict=True),
-            key=lambda triple: cast(
-                _SortKey,
-                model_expr(
-                    sort_by, {**_helpers(as_of), **(extra or {}), **triple[1], **triple[2]}
-                ),
-            ),
-        )
-        entries, intermediates = shape([row for row, _, _ in paired])
-    board_env = _board_env(_helpers(as_of), extra, entries, intermediates, as_of=as_of)
-    verdict_value, count_values = _verdict_and_counts(verdict, counts, board_env)
-    shown = (
-        [
-            entry
-            for entry in entries
-            if model_expr(keep, {**_helpers(as_of), **(extra or {}), **entry})
-        ]
-        if keep
-        else entries
-    )
-    # Cut the page last: verdict and counts above already saw the
-    # whole book, so capping emitted rows cannot change them.
-    page, cap_values = _cap_rows(shown, limit)
+    helpers = _helpers(as_of)
+    verdict_value, page, count_values, cap_values = _run_board(
+        session, sql, params, fields, verdict, counts,
+        shape_helpers={**helpers, "as_of": as_of}, expr_helpers=helpers,
+        extra=extra, limit=limit, sort_by=sort_by, keep=keep, named={"as_of": as_of})
     return board_payload(as_of, page, verdict_value, **count_values, **cap_values)
 
 
-def declared_rows(session: Session, sql: str,
-    bound: tuple[Value, ...],
-    fields: str,
-    verdict: str,
-    counts: str = "", *,
-    extra: dict[str, object] | None = None,
-    limit: int | None = None) -> BoardResult:
+def declared_rows(session: Session, sql: str, bound: tuple[Value, ...], fields: str,
+                  verdict: str, counts: str = "", *,
+                  extra: dict[str, object] | None = None,
+                  limit: int | None = None) -> BoardResult:
     """Run one undated declared board: query, shape entries, verdict.
 
     The tuple-board counterpart of :func:`declared_board` for domain
@@ -193,14 +183,10 @@ def declared_rows(session: Session, sql: str,
     whole-book, and the cap bounds emitted output, not fetch
     memory.
     """
-    _validate_board_row(fields, verdict, counts, "", "")
-    rows = _exact_rows(session, sql, bound)
-    entries, intermediates = _shape_entries(
-        rows, model_assignments(fields), _row_helpers(), extra, _column_totals(rows)
-    )
-    board_env = _board_env(_row_helpers(), extra, entries, intermediates)
-    verdict_value, count_values = _verdict_and_counts(verdict, counts, board_env)
-    page, cap_values = _cap_rows(entries, limit)
+    helpers = _row_helpers()
+    verdict_value, page, count_values, cap_values = _run_board(
+        session, sql, bound, fields, verdict, counts, shape_helpers=helpers,
+        expr_helpers=helpers, extra=extra, limit=limit)
     return verdict_value, {"rows": page, **count_values, **cap_values}
 
 

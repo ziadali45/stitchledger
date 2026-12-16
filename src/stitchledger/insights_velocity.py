@@ -21,14 +21,12 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY sl.code, week ORDER BY week DESC, defects DESC",
     "inspection-velocity-by-kind-month | Inspections by kind and month | SELECT "
     "kind, substr(inspected_date, 1, 7) AS month, COUNT(*) AS inspections, "
-    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted, " + rt.DEFECT_SUM_FROM +
+    + rt.case_sum("result = 'accept'", "accepted") + rt.DEFECT_SUM_FROM +
     "WHERE inspected_date != '' GROUP BY kind, month "
     "ORDER BY month DESC, inspections DESC",
     "carton-value-density-by-colour | Carton pieces and weight density by colour | SELECT "
-    "colour, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg, "
-    "dec_avg(quantity) AS avg_pieces_per_carton "
-    "FROM cartons GROUP BY colour ORDER BY pieces DESC, colour",
+    + rt.CARTON_COLOUR_PIECES + "dec_round(dec_sum(gross_weight_kg), 1) AS gross_kg, "
+    "dec_avg(quantity) AS avg_pieces_per_carton " + rt.CARTON_COLOUR_GROUP,
     "invoice-velocity-by-month | Invoices billed and paid by issue month | SELECT b.currency, "
     "substr(i.issued_date, 1, 7) AS issue_month, COUNT(*) AS invoices, "
     "SUM(i.amount_cents) AS billed_cents, SUM(i.paid_cents) AS paid_cents "
@@ -92,8 +90,8 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "value_cents DESC, style",
     "roll-supplier-concentration | Fabric stock concentrated by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
-    "SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) AS available_rolls "
-    "FROM fabric_rolls GROUP BY supplier ORDER BY length_m COLLATE DEC DESC, supplier",
+    + rt.case_sum("status = 'available'", "available_rolls", comma=False)
+    + "FROM fabric_rolls GROUP BY supplier ORDER BY length_m COLLATE DEC DESC, supplier",
     "trim-value-concentration | Trim stock value concentrated by item | SELECT "
     "code, item_code, unit, quantity, unit_cost_cents, "
     "quantity * unit_cost_cents AS stock_value_cents, status " + rt.TRIM_STOCK_FROM +
@@ -102,8 +100,8 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "kind, status, COUNT(*) AS samples, dec_avg(round_no) AS avg_round "
     "FROM samples GROUP BY kind, status ORDER BY kind, samples DESC",
     "certificate-kind-concentration | "
-    "Certificates concentrated by kind | SELECT " + rt.CERT_KIND_COUNT +
-    "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, " + rt.CERT_NEXT_EXPIRY +
+    "Certificates concentrated by kind | SELECT " + rt.CERT_KIND_COUNT
+    + rt.case_sum("expiry_date < :as_of", "expired") + rt.CERT_NEXT_EXPIRY +
     "GROUP BY kind ORDER BY expired DESC, certificates DESC, kind",
     "machine-kind-concentration | Machines concentrated by kind and status | SELECT "
     "kind, status, COUNT(*) AS machines FROM machines "
@@ -167,8 +165,7 @@ VELOCITY_REPORTS: tuple[Report, ...] = reports(
     "dec_avg(mj.cost_cents) AS avg_cost_cents " + rt.MACHINE_JOB_FROM +
     "GROUP BY m.kind ORDER BY avg_downtime_minutes DESC, m.kind",
     "average-meter-cost-by-kind | Average meter reading cost by kind | SELECT "
-    "um.kind, COUNT(mr.id) AS readings, "
-    "dec_avg(mr.cost_cents) AS avg_cost_cents, "
+    "um.kind, COUNT(mr.id) AS readings, dec_avg(mr.cost_cents) AS avg_cost_cents, "
     "MAX(mr.cost_cents) AS max_cost_cents " + rt.METER_READING_FROM +
     "GROUP BY um.kind ORDER BY avg_cost_cents DESC, um.kind",
 )

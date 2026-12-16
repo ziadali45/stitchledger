@@ -18,17 +18,16 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "inspection-defect-rate-by-kind | Defects per sampled piece by inspection kind | SELECT "
     "kind, COUNT(*) AS inspections, SUM(sample_size) AS sampled, "
     "SUM(defects_found) AS defects, "
-    "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected "
-    "FROM inspections GROUP BY kind ORDER BY defects DESC, kind",
+    + rt.case_sum("result = 'reject'", "rejected", comma=False)
+    + "FROM inspections GROUP BY kind ORDER BY defects DESC, kind",
     "rework-repeat-bundles-by-defect | Bundles reworked more than once by defect | SELECT "
     "defect_code, COUNT(*) AS rework_orders, COUNT(DISTINCT bundle_id) AS bundles, "
     "SUM(quantity) AS pieces FROM rework_orders "
     "GROUP BY defect_code HAVING COUNT(*) > COUNT(DISTINCT bundle_id) "
     "ORDER BY rework_orders DESC, defect_code",
     "carton-density-by-colour | Carton pieces and gross weight by colour | SELECT "
-    "colour, COUNT(*) AS cartons, SUM(quantity) AS pieces, "
-    "dec_round(dec_sum(gross_weight_kg), 2) AS gross_kg "
-    "FROM cartons GROUP BY colour ORDER BY pieces DESC, colour",
+    + rt.CARTON_COLOUR_PIECES + "dec_round(dec_sum(gross_weight_kg), 2) AS gross_kg "
+    + rt.CARTON_COLOUR_GROUP,
     "shipment-quantity-by-method-status | Shipment quantity by method and status | SELECT "
     "method, status, COUNT(*) AS shipments, SUM(quantity) AS pieces "
     "FROM shipments GROUP BY method, status ORDER BY pieces DESC, method",
@@ -83,8 +82,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "SUM(downtime_minutes) AS downtime_minutes, SUM(cost_cents) AS cost_cents "
     "FROM maintenance_jobs GROUP BY kind ORDER BY downtime_minutes DESC, kind",
     "meter-reading-span-by-meter | Meter readings span and consumption by meter | SELECT "
-    "um.code AS meter, um.kind, COUNT(mr.id) AS readings, "
-    "MIN(mr.reading_date) AS first_reading, MAX(mr.reading_date) AS last_reading, "
+    + rt.METER_CODE_KIND_READINGS
+    + "MIN(mr.reading_date) AS first_reading, MAX(mr.reading_date) AS last_reading, "
     "dec_round(dec_sum(mr.consumption), 2) AS consumption, SUM(mr.cost_cents) AS cost_cents "
     + rt.METER_READING_LEFT_FROM + "GROUP BY um.code, um.kind ORDER BY cost_cents DESC, meter",
     "wash-batch-weight-by-recipe | Wash batches and garment weight by recipe | SELECT "
@@ -118,10 +117,10 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY worst_overdue_days DESC, buyer",
     "capa-closure-rate-by-owner | CAPA actions closed share by owner | SELECT "
     "owner, COUNT(*) AS actions, "
-    "SUM(CASE WHEN status IN ('done', 'verified') THEN 1 ELSE 0 END) AS closed, "
-    "SUM(CASE WHEN status NOT IN ('done', 'verified') AND due_date < :as_of "
-    "THEN 1 ELSE 0 END) AS overdue "
-    "FROM capa_actions GROUP BY owner ORDER BY overdue DESC, owner",
+    + rt.case_sum("status IN ('done', 'verified')", "closed")
+    + rt.case_sum("status NOT IN ('done', 'verified') AND due_date < :as_of",
+        "overdue", comma=False)
+    + "FROM capa_actions GROUP BY owner ORDER BY overdue DESC, owner",
     "fit-comment-backlog-by-round | Open fit comments by sample round and area | SELECT "
     "s.round_no, fc.area, COUNT(*) AS comments, "
     "SUM(CASE WHEN fc.status = 'open' THEN 1 ELSE 0 END) AS open_comments "
@@ -141,8 +140,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "inspections-by-weekday | Inspections and defects by weekday | SELECT "
     "strftime('%w', inspected_date) AS weekday, COUNT(*) AS inspections, "
     "SUM(defects_found) AS defects, "
-    "SUM(CASE WHEN result = 'accept' THEN 1 ELSE 0 END) AS accepted "
-    "FROM inspections WHERE inspected_date != '' "
+    + rt.case_sum("result = 'accept'", "accepted", comma=False)
+    + "FROM inspections WHERE inspected_date != '' "
     "GROUP BY weekday ORDER BY weekday",
     "cartons-by-creation-month | Cartons packed by creation month | SELECT "
     "substr(created_at, 1, 7) AS created_month, COUNT(*) AS cartons, "
