@@ -10,6 +10,15 @@ source module is under 500 lines except the frozen migration DDL.
 Duplication extra remains above the 800 ceiling and is stated
 plainly; the baseline was never raised.
 
+Calculator depth: eighty declared-row calculators appended to the
+automation, laundry, embellishment, cut-order, supply, traceability,
+upkeep and energy families (pick-to-light and portal throughput,
+ozone and tunnel washing, rhinestone and foil embellishment, marker
+plotting and recut allowance, trim booking cover, origin evidence
+and recall drills, greasing and calibration upkeep, solar, demand
+and heat-recovery energy), each with unique fields and summary;
+the registry now states 1,548 calculators.
+
 
 All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
