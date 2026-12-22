@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1
+
+Conversion: shared analysis, mode, validation and envelope helpers;
+declared command, report, comparison and shorthand calculator rows;
+seed and assert tables in tests. Duplication extra fell from 7,558
+to 6,481 and repeated blocks from 39 to 24; the 800 extra ceiling
+remains red and the baseline was never raised. Depth: reservation
+expiry, rework repeat and TNA owner-load modes, eighty calculators
+and boundary outcome tests, taking the tree past 100,000 lines.
+
 ## 1.0.0
 
 Final depth: risk, forecast, ageing, lifetime, health, profit,
