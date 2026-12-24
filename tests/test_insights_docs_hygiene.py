@@ -181,9 +181,9 @@ def test_command_reference_is_pinned_to_live_table() -> None:
     assert (ROOT / "docs" / "commands.md").read_text(encoding="utf-8") == rendered
     assert "Leaf commands: 510" in rendered
     assert len(all_commands()) == 510
-    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1468, 664)
+    assert (len(ENTITIES), len(registry()), len(REPORTS)) == (52, 1548, 664)
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "52 entities, 1,468 calculators and 664 insight reports" in readme
+    assert "52 entities, 1,548 calculators and 664 insight reports" in readme
     # Data-quality counts pin dynamically so docs cannot go stale
     # the way the runbook count once did.
     assert f"{len(DQ_KINDS)} data-quality assertions" in readme
@@ -263,9 +263,9 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
 def test_version_single_source_and_changelog() -> None:
     import stitchledger
 
-    assert stitchledger.__version__ == "0.8.0"
+    assert stitchledger.__version__ == "1.0.1"
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert "## 0.8.0" in changelog
+    assert "## 1.0.1" in changelog
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert 'dynamic = ["version"]' in pyproject
 

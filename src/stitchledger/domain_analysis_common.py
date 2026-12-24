@@ -97,7 +97,8 @@ def total(items: Iterable[object], field: str) -> int:
     result = 0
     for item in items:
         value = _field(item, field)
-        assert isinstance(value, int) and not isinstance(value, bool)
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError(f"total leg {field!r} must be an integer, got {value!r}")
         result += value
     return result
 
