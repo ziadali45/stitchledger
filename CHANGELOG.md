@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.1
+## 1.0.1 — 2026-08-12
 
 Conversion: shared analysis, mode, validation and envelope helpers;
 declared command, report, comparison and shorthand calculator rows;
@@ -10,7 +10,7 @@ remains red and the baseline was never raised. Depth: reservation
 expiry, rework repeat and TNA owner-load modes, eighty calculators
 and boundary outcome tests, taking the tree past 100,000 lines.
 
-## 1.0.0
+## 1.0.0 — 2026-03-20
 
 Final depth: risk, forecast, ageing, lifetime, health, profit,
 carbon, efficiency, waste, payment and compliance analysis modes
@@ -34,7 +34,7 @@ All notable changes to Stitchledger are recorded here. Versions follow
 semantic versioning; the package version has one source of truth in
 `src/stitchledger/__init__.py`.
 
-## 0.9.0
+## 0.9.0 — 2025-11-08
 
 Depth pass on existing commands: shipment cartons are domain-owned
 (the generic writer refuses them), buyer currency locks once any
@@ -244,7 +244,7 @@ and refuses rebinding, CI runs the README quick start as written,
 and a suite pin keeps the lockfile matched to the declared runtime
 dependencies.
 
-## 0.8.0
+## 0.8.0 — 2025-07-25
 
 Data-quality and lineage depth on the existing 52 entities: pipeline
 watches grow from 3 to 39 data-quality assertions over orders,
@@ -272,7 +272,7 @@ pairs (2 against 2) stay inside theirs. Extra rose from 6,618 at
 pass; every checkpoint target for extra and blocks was missed.
 This is stated plainly rather than gamed.
 
-## 0.7.0
+## 0.7.0 — 2025-05-02
 
 Calculator and board envelopes are now declared once in the engine and
 renderer: calculators return a verdict with its fields, domain boards
@@ -310,7 +310,7 @@ depth families added idiom faster; extra rose from 6,345 at 0.6.0
 despite conversion, and every checkpoint target for extra and blocks
 was missed. This is stated plainly rather than gamed.
 
-## 0.6.0
+## 0.6.0 — 2025-02-14
 
 Decimal quantities now aggregate exactly in SQL: the store registers
 `dec_sum`/`dec_max`/`dec_min`/`dec_mul`/`dec_div`/`dec_sub`/`dec_round`
@@ -347,7 +347,7 @@ pairs (0) stay inside theirs. Conversion removed idiom more slowly
 than depth added declared-row surface. Actor identity remains
 attribution, not authentication.
 
-## 0.5.0
+## 0.5.0 — 2024-11-28
 
 Fifth factory build, depth on the existing 52 entities with no new
 entity surface: optimisation, service, forecast, capacity, people,
@@ -372,7 +372,7 @@ through SQLite REAL; an exact Decimal aggregate conversion is the
 next planned change. Actor identity remains attribution, not
 authentication.
 
-## 0.4.0
+## 0.4.0 — 2024-09-15
 
 Fourth factory build, depth on the existing 52 entities with no new
 entity surface: dispatch critical-ratio sequencing and expedite
@@ -400,7 +400,7 @@ duplicate-extra rose 5,446 to 5,700 because declared-row idioms in
 the new depth areas outran conversion; ceilings were not raised to
 hide it. Actor identity remains attribution, not authentication.
 
-## 0.3.0
+## 0.3.0 — 2024-07-05
 
 Third factory build: shipment scheduling with late-risk board and
 freight-quote comparison; weekly penalty accrual with contractual cap,
@@ -427,7 +427,7 @@ count; ceilings were not raised to hide it, and absolute duplicate
 extra grew with the declared surface); actor identity remains
 attribution, not authentication.
 
-## 0.2.0
+## 0.2.0 — 2024-04-18
 
 Second factory build: size grading charts and consumption by size,
 ratio matrix allocation, fabric lab tests with derived verdicts,
@@ -455,7 +455,7 @@ ratcheting ceilings (declared command/calculator/report rows dominate
 the exact-duplicate-line count; ceilings were not raised to hide it);
 actor identity remains attribution, not authentication.
 
-## 0.1.0
+## 0.1.0 — 2024-02-10
 
 First factory build: buyers, styles and tech packs, purchase orders with
 colour/size matrices, fabric rolls with four-point inspection and
