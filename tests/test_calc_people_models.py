@@ -40,7 +40,8 @@ def test_wage_per_earned_minute_efficiency_tax() -> None:
 
 
 def test_operator_churn_cost_cash_and_lost_pieces() -> None:
-    operator_churn_params = { "operators": "200",
+    operator_churn_params = {
+        "operators": "200",
         "leavers_per_year": "60",
         "replacement_cost_cents": "15000",
         "training_days": "20",
@@ -96,7 +97,8 @@ def test_trainee_ramp_output_shortfall() -> None:
 
 
 def test_absence_day_cost_expected_values() -> None:
-    absence_day_params = { "operators": "200",
+    absence_day_params = {
+        "operators": "200",
         "absence_bp": "600",
         "daily_output_per_operator": "60",
         "cover_cost_cents_per_day": "2500",
@@ -466,5 +468,3 @@ UNIFORM_CASES = calc_rows(
 @calc_cases(UNIFORM_CASES, group="production")
 def test_uniform_exact_outcomes() -> None:
     """Uniform case table above carries the exact assertions."""
-
-

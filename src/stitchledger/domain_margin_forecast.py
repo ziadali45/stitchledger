@@ -90,14 +90,11 @@ def _scenarios(fx_rate: str, fx_scenarios: str, currency: str) -> list[tuple[str
     """Stated scenarios in stated order; empty means no rate was stated."""
     if fx_scenarios.strip():
         if fx_rate.strip():
-            raise out_of_range(
-                "state --fx-rate or --fx-scenarios, not both", field="fx_scenarios"
-            )
+            raise out_of_range("state --fx-rate or --fx-scenarios, not both", field="fx_scenarios")
         parts = [part.strip() for part in spec_entries(fx_scenarios)]
         if len(parts) > _MAX_SCENARIOS or not all(parts):
             raise out_of_range(
-                f"fx_scenarios states 1..{_MAX_SCENARIOS} name=rate pairs",
-                field="fx_scenarios",
+                f"fx_scenarios states 1..{_MAX_SCENARIOS} name=rate pairs", field="fx_scenarios"
             )
         scenarios: list[tuple[str, Decimal]] = []
         seen: set[str] = set()
@@ -106,16 +103,13 @@ def _scenarios(fx_rate: str, fx_scenarios: str, currency: str) -> list[tuple[str
             name = name.strip()
             if not sep or not _SCENARIO_RE.match(name):
                 raise out_of_range(
-                    f"fx_scenarios entry {part!r} must be name=rate with a "
-                    "lowercase name", field="fx_scenarios",
+                    f"fx_scenarios entry {part!r} must be name=rate with a lowercase name",
+                    field="fx_scenarios",
                 )
             if name in seen:
-                raise out_of_range(
-                    f"fx_scenarios repeats scenario {name!r}", field="fx_scenarios"
-                )
+                raise out_of_range(f"fx_scenarios repeats scenario {name!r}", field="fx_scenarios")
             seen.add(name)
-            scenarios.append(
-                (name, v.decimal_range(rate.strip(), "fx_scenarios", "0", "1000000")))
+            scenarios.append((name, v.decimal_range(rate.strip(), "fx_scenarios", "0", "1000000")))
         return scenarios
     if fx_rate.strip():
         return [("base", v.decimal_range(fx_rate, "fx_rate", "0", "1000000"))]
@@ -141,11 +135,23 @@ def _open_orders(session: Session, buyer_id: int) -> list[dict[str, object]]:
 
 def _blank_month(index: int) -> dict[str, object]:
     return {
-        "month": _month_text(index), **dict.fromkeys(("orders", "quantity"), 0),
+        "month": _month_text(index),
+        **dict.fromkeys(("orders", "quantity"), 0),
         "order_codes": [],
-        **dict.fromkeys(("revenue_cents", "penalty_open_cents", "actual_usd_cents",
-                         "estimated_usd_cents", "cost_usd_cents", "orders_actual",
-                         "orders_estimated", "uncosted_orders", "uncosted_revenue_cents"), 0),
+        **dict.fromkeys(
+            (
+                "revenue_cents",
+                "penalty_open_cents",
+                "actual_usd_cents",
+                "estimated_usd_cents",
+                "cost_usd_cents",
+                "orders_actual",
+                "orders_estimated",
+                "uncosted_orders",
+                "uncosted_revenue_cents",
+            ),
+            0,
+        ),
     }
 
 
@@ -162,13 +168,20 @@ def _add_order(month: dict[str, object], order: dict[str, object]) -> None:
     actual_leg = min(actual, forecast_cost)
     month["order_codes"].append(str(order["code"]))  # type: ignore[attr-defined]
     increments = {
-        "orders": 1, "quantity": quantity, "revenue_cents": revenue,
+        "orders": 1,
+        "quantity": quantity,
+        "revenue_cents": revenue,
         "penalty_open_cents": _num(order, "penalty_open_cents"),
-        "actual_usd_cents": actual_leg, "estimated_usd_cents": forecast_cost - actual_leg,
+        "actual_usd_cents": actual_leg,
+        "estimated_usd_cents": forecast_cost - actual_leg,
         "cost_usd_cents": forecast_cost,
-        **({"uncosted_orders": 1, "uncosted_revenue_cents": revenue}
-           if forecast_cost == 0 else
-           {"orders_actual": 1} if actual >= target else {"orders_estimated": 1}),
+        **(
+            {"uncosted_orders": 1, "uncosted_revenue_cents": revenue}
+            if forecast_cost == 0
+            else {"orders_actual": 1}
+            if actual >= target
+            else {"orders_estimated": 1}
+        ),
     }
     for field, amount in increments.items():
         month[field] = _num(month, field) + amount
@@ -180,9 +193,15 @@ def _break_even(revenue: int, penalty: int, cost_usd: int) -> Decimal | None:
     return Decimal(revenue - penalty) / Decimal(cost_usd)
 
 
-def _scenario_fields(name: str, rate: Decimal, cost: int, margin: int | None,
-                     revenue: int, break_even: Decimal | None,
-                     extra: dict[str, object]) -> dict[str, object]:
+def _scenario_fields(
+    name: str,
+    rate: Decimal,
+    cost: int,
+    margin: int | None,
+    revenue: int,
+    break_even: Decimal | None,
+    extra: dict[str, object],
+) -> dict[str, object]:
     """Scenario legs shared by a month and the horizon total.
 
     ``extra`` carries the leg that differs (cumulative margin for
@@ -190,32 +209,50 @@ def _scenario_fields(name: str, rate: Decimal, cost: int, margin: int | None,
     before the break-even legs both shapes end with.
     """
     return {
-        "scenario": name, "fx_rate": str(rate), "cost_cents": cost,
-        "cost_amount": money_text(cost), "margin_cents": margin,
-        "margin_amount": money_text(margin), "margin_pct": percent_text(margin, revenue),
+        "scenario": name,
+        "fx_rate": str(rate),
+        "cost_cents": cost,
+        "cost_amount": money_text(cost),
+        "margin_cents": margin,
+        "margin_amount": money_text(margin),
+        "margin_pct": percent_text(margin, revenue),
         **extra,
         "break_even_fx_rate": decimal_text(break_even, "0.000001"),
-        "fx_headroom_bp": (None if break_even is None
-                           else q2((break_even / rate - 1) * 10_000)),
+        "fx_headroom_bp": (None if break_even is None else q2((break_even / rate - 1) * 10_000)),
     }
 
 
 def _scenario_leg(
-    revenue: int, penalty: int, cost_usd: int, uncosted: int,
-    name: str, rate: Decimal, cumulative: int | None,
+    revenue: int,
+    penalty: int,
+    cost_usd: int,
+    uncosted: int,
+    name: str,
+    rate: Decimal,
+    cumulative: int | None,
 ) -> dict[str, object]:
     """One scenario over one month (or the horizon, summed legs aside)."""
     cost = fx_cents(cost_usd, rate)
     margin = None if uncosted else revenue - cost - penalty
     running = None if margin is None or cumulative is None else cumulative + margin
-    return _scenario_fields(name, rate, cost, margin, revenue,
-                            _break_even(revenue, penalty, cost_usd),
-                            {"cumulative_margin_cents": running})
+    return _scenario_fields(
+        name,
+        rate,
+        cost,
+        margin,
+        revenue,
+        _break_even(revenue, penalty, cost_usd),
+        {"cumulative_margin_cents": running},
+    )
 
 
 def _forecast(
-    session: Session, buyer_id: int, months: int, forecast_from: str,
-    fx_rate: str, fx_scenarios: str,
+    session: Session,
+    buyer_id: int,
+    months: int,
+    forecast_from: str,
+    fx_rate: str,
+    fx_scenarios: str,
 ) -> BoardResult:
     buyer = fetch_record(session, "buyer", buyer_id)
     currency = str(buyer["currency"])
@@ -230,8 +267,7 @@ def _forecast(
     else:
         start = None
     horizon = (
-        [_blank_month(start + offset) for offset in range(months)]
-        if start is not None else []
+        [_blank_month(start + offset) for offset in range(months)] if start is not None else []
     )
     outside = {"orders": 0, "revenue_cents": 0, "before": 0, "after": 0}
     for order in open_orders:
@@ -240,9 +276,7 @@ def _forecast(
             _add_order(horizon[index - start], order)
         else:
             outside["orders"] += 1
-            outside["revenue_cents"] += (
-                _num(order, "quantity") * _num(order, "unit_price_cents")
-            )
+            outside["revenue_cents"] += _num(order, "quantity") * _num(order, "unit_price_cents")
             outside["before" if start is not None and index < start else "after"] += 1
 
     # Scenario legs per month, cumulative in horizon order.
@@ -251,51 +285,89 @@ def _forecast(
         legs = []
         for name, rate in scenarios:
             leg = _scenario_leg(
-                _num(month, "revenue_cents"), _num(month, "penalty_open_cents"),
-                _num(month, "cost_usd_cents"), _num(month, "uncosted_orders"),
-                name, rate, running[name],
+                _num(month, "revenue_cents"),
+                _num(month, "penalty_open_cents"),
+                _num(month, "cost_usd_cents"),
+                _num(month, "uncosted_orders"),
+                name,
+                rate,
+                running[name],
             )
             running[name] = leg["cumulative_margin_cents"]  # type: ignore[assignment]
             legs.append(leg)
         month["scenarios"] = legs
         month["revenue_amount"] = v.format_money(_num(month, "revenue_cents"))
 
-    totals = field_totals(horizon, "orders", "quantity", "revenue_cents", "penalty_open_cents",
-                          "actual_usd_cents", "estimated_usd_cents", "cost_usd_cents",
-                          "orders_actual", "orders_estimated", "uncosted_orders",
-                          "uncosted_revenue_cents", prefix="")
+    totals = field_totals(
+        horizon,
+        "orders",
+        "quantity",
+        "revenue_cents",
+        "penalty_open_cents",
+        "actual_usd_cents",
+        "estimated_usd_cents",
+        "cost_usd_cents",
+        "orders_actual",
+        "orders_estimated",
+        "uncosted_orders",
+        "uncosted_revenue_cents",
+        prefix="",
+    )
     scenario_totals = []
     for position, (name, rate) in enumerate(scenarios):
         legs = [month["scenarios"][position] for month in horizon]  # type: ignore[index]
         cost = total(legs, "cost_cents")
-        margin = (None if totals["uncosted_orders"]
-                  else totals["revenue_cents"] - cost - totals["penalty_open_cents"])
+        margin = (
+            None
+            if totals["uncosted_orders"]
+            else totals["revenue_cents"] - cost - totals["penalty_open_cents"]
+        )
         break_even = _break_even(
             totals["revenue_cents"], totals["penalty_open_cents"], totals["cost_usd_cents"]
         )
         loss_months = [
-            str(month["month"]) for month, leg in zip(horizon, legs, strict=True)
+            str(month["month"])
+            for month, leg in zip(horizon, legs, strict=True)
             if leg["margin_cents"] is not None and int(leg["margin_cents"]) < 0
         ]
         worst = min(
-            (leg for month, leg in zip(horizon, legs, strict=True)
-             if month["orders"] and leg["margin_cents"] is not None),
-            key=lambda leg: int(leg["margin_cents"]), default=None,
+            (
+                leg
+                for month, leg in zip(horizon, legs, strict=True)
+                if month["orders"] and leg["margin_cents"] is not None
+            ),
+            key=lambda leg: int(leg["margin_cents"]),
+            default=None,
         )
-        scenario_totals.append(_scenario_fields(
-            name, rate, cost, margin, totals["revenue_cents"], break_even,
-            {"loss_months": loss_months,
-             "worst_month_margin_cents": None if worst is None else int(worst["margin_cents"])}))
+        scenario_totals.append(
+            _scenario_fields(
+                name,
+                rate,
+                cost,
+                margin,
+                totals["revenue_cents"],
+                break_even,
+                {
+                    "loss_months": loss_months,
+                    "worst_month_margin_cents": None
+                    if worst is None
+                    else int(worst["margin_cents"]),
+                },
+            )
+        )
 
     # The first scenario's margin judges only when every earlier
     # verdict is ruled out; elsewhere it may not even be stated.
     stated_margin = scenario_totals[0]["margin_cents"] if scenario_totals else None
     margin = int(stated_margin) if isinstance(stated_margin, int) else 0
     verdict = verdict_of(
-        (not totals["orders"], "no_open_orders"), (not scenarios, "mixed_currency"),
-        (bool(totals["uncosted_orders"]), "incomplete_costs"), (margin < 0, "loss"),
+        (not totals["orders"], "no_open_orders"),
+        (not scenarios, "mixed_currency"),
+        (bool(totals["uncosted_orders"]), "incomplete_costs"),
+        (margin < 0, "loss"),
         (margin * 10_000 < totals["revenue_cents"] * HEALTHY_MARGIN_BP, "thin"),
-        default="healthy")
+        default="healthy",
+    )
     return verdict, {
         "mode": "margin_forecast",
         "buyer_code": buyer["code"],
@@ -314,8 +386,13 @@ def _forecast(
 
 
 def buyer_profitability(
-    session: Session, buyer_id: int, *, fx_rate: str = "",
-    forecast_months: int = 0, forecast_from: str = "", fx_scenarios: str = "",
+    session: Session,
+    buyer_id: int,
+    *,
+    fx_rate: str = "",
+    forecast_months: int = 0,
+    forecast_from: str = "",
+    fx_scenarios: str = "",
 ) -> BoardResult:
     """Margin across every order for a buyer, with revenue concentration.
 
@@ -328,8 +405,7 @@ def buyer_profitability(
     if not months:
         if forecast_from.strip() or fx_scenarios.strip():
             raise out_of_range(
-                "--forecast-from/--fx-scenarios need --forecast-months",
-                field="forecast_months",
+                "--forecast-from/--fx-scenarios need --forecast-months", field="forecast_months"
             )
         return _profitability(session, buyer_id, fx_rate=fx_rate)
     return _forecast(session, buyer_id, months, forecast_from, fx_rate, fx_scenarios)

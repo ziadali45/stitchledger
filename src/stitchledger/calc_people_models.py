@@ -28,7 +28,8 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     coverage = values.int_list("operators_per_operation")
     operations = values.positive_int("operations")
     if len(coverage) != operations:
-        fail("length_mismatch",
+        fail(
+            "length_mismatch",
             f"operators_per_operation has {len(coverage)} entries for {operations} operations",
         )
     if any(count < 0 for count in coverage):
@@ -48,7 +49,8 @@ def multi_skill_flexibility(values: Values) -> CalcResult:
     )
 
 
-@C( "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
+@C(
+    "base_pieces_per_hour overtime_hours fatigue_bp_per_hour:bp=400 "
     "premium_bp:bp=5000 wage_cents_per_hour:i"
 )
 def overtime_output_curve(values: Values) -> CalcResult:
@@ -89,7 +91,8 @@ def overtime_output_curve(values: Values) -> CalcResult:
     )
 
 
-_PEOPLE_ROWS_1 = model_rows("production",
+_PEOPLE_ROWS_1 = model_rows(
+    "production",
     "absence-day-cost|operators:i absence_bp:bp daily_output_per_operator:i "
     "cover_cost_cents_per_day:i|absence_day_operators:positive_int,absence:bp_frac,"
     "output_each:positive,cover_cost:positive_int+dec|!2:out_of_range:absence_bp must "

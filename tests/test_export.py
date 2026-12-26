@@ -22,7 +22,12 @@ def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
     assert report_export_result["report"] == "orders-by-status"
     assert report_export_result["rows"] == 1
     assert report_export_result["columns"] == [
-        "currency", "status", "orders", "pieces", "value_cents"]
+        "currency",
+        "status",
+        "orders",
+        "pieces",
+        "value_cents",
+    ]
     assert target.read_bytes() == (
         b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
     )
@@ -33,7 +38,8 @@ def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
 
 
 def test_report_export_unknown_report_refused(factory: Cli, tmp_path: Path) -> None:
-    report_export_refused = factory.refused( "report export",
+    report_export_refused = factory.refused(
+        "report export",
         name="no-such-report",
         path=str(tmp_path / "x.csv"),
         as_of="2026-03-20",
@@ -72,7 +78,8 @@ def test_audit_export_quotes_commas_and_quotes(factory: Cli, tmp_path: Path) -> 
 
 
 def test_export_limits_validated(factory: Cli, tmp_path: Path) -> None:
-    report = factory.refused( "report export",
+    report = factory.refused(
+        "report export",
         name="orders-by-status",
         path=str(tmp_path / "x.csv"),
         as_of="2026-03-20",
@@ -108,13 +115,12 @@ def test_csv_cells_escape_spreadsheet_formulas() -> None:
 
 def test_audit_export_requires_admin(factory: Cli, tmp_path: Path) -> None:
     factory.create("actor", "merch", name="Merch", role="merchandiser")
-    denied = factory.refused(
-        "audit export", path=str(tmp_path / "a.csv"), actor="merch", expect=1
-    )
+    denied = factory.refused("audit export", path=str(tmp_path / "a.csv"), actor="merch", expect=1)
     assert denied["error"] == "permission_denied"
     assert not (tmp_path / "a.csv").exists()
     # Report export stays a write-permission command for merchandisers.
-    result = factory.ok( "report export",
+    result = factory.ok(
+        "report export",
         name="orders-by-status",
         path=str(tmp_path / "r.csv"),
         as_of="2026-03-20",

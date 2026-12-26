@@ -27,7 +27,8 @@ _OPEN = ("confirmed", "in_production")
 def _open_order(session: Session, po_id: object) -> Row:
     order = fetch_record(session, "purchase-order", po_id)
     if order["status"] not in _OPEN:
-        refuse("order_not_open",
+        refuse(
+            "order_not_open",
             f"order {order['code']} is {order['status']}; amendments need an open order",
             po_code=order["code"],
             status=order["status"],
@@ -48,7 +49,8 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
         refuse("amendment_kind", f"unknown amendment kind {kind!r}", kind=kind)
     supplied = [name for name in _KIND_FIELD.values() if raw.get(name) is not None]
     if supplied != [field]:
-        refuse("amendment_field_mismatch",
+        refuse(
+            "amendment_field_mismatch",
             f"a {kind} amendment sets exactly {field}",
             kind=kind,
             supplied=supplied,
@@ -63,7 +65,8 @@ def propose_amendment(session: Session, raw: dict[str, object], *, actor: str) -
         else:
             proposed = v.parse_date(raw[field], field).isoformat()
         if str(proposed) == str(current):
-            refuse("amendment_no_change",
+            refuse(
+                "amendment_no_change",
                 f"{kind} is already {current} on {order['code']}",
                 po_code=order["code"],
                 current=current,
@@ -78,7 +81,8 @@ def approve_amendment(session: Session, amendment_id: int, *, actor: str) -> Pay
     """Approve a proposed amendment (approver only)."""
     amendment = fetch_record(session, "order-amendment", amendment_id)
     if amendment["status"] != "proposed":
-        refuse("amendment_not_proposed",
+        refuse(
+            "amendment_not_proposed",
             f"amendment {amendment['code']} is {amendment['status']}, not proposed",
             status=amendment["status"],
         )
@@ -110,7 +114,8 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
     with session.transaction():
         amendment = fetch_record(session, "order-amendment", amendment_id)
         if amendment["status"] != "approved":
-            refuse("amendment_not_approved",
+            refuse(
+                "amendment_not_approved",
                 f"amendment {amendment['code']} is {amendment['status']}, not approved",
                 status=amendment["status"],
             )
@@ -119,13 +124,15 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
         field = _KIND_FIELD[kind]
         proposed = amendment[field]
         if proposed is None:
-            refuse("amendment_field_mismatch", f"a {kind} amendment sets exactly {field}", kind=kind
+            refuse(
+                "amendment_field_mismatch", f"a {kind} amendment sets exactly {field}", kind=kind
             )
         current = order[_KIND_CURRENT[kind]]
         if kind == "quantity":
             floor = _produced_floor(session, row_int(order, "id"))
             if int(str(proposed)) < floor:
-                refuse("quantity_below_produced",
+                refuse(
+                    "quantity_below_produced",
                     f"cannot amend {order['code']} to {proposed}: {floor} pieces"
                     " already produced or packed",
                     floor=floor,
@@ -137,13 +144,15 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
                 (row_int(order, "id"),),
             )
             if row_int(billed, "invoices"):
-                refuse("price_locked_by_invoice",
+                refuse(
+                    "price_locked_by_invoice",
                     f"{order['code']} already has invoices; price is billed",
                     invoices=row_int(billed, "invoices"),
                 )
         else:
             if v.parse_date(proposed, "new_ship_date") < as_of_date:
-                refuse("ship_date_in_past",
+                refuse(
+                    "ship_date_in_past",
                     f"new ship date {proposed} is before {as_of_date.isoformat()}",
                     new_ship_date=proposed,
                 )
@@ -155,7 +164,8 @@ def apply_amendment(session: Session, amendment_id: int, *, as_of: str, actor: s
         )
     value_before = row_int(order, "quantity") * row_int(order, "unit_price_cents")
     value_after = row_int(updated, "quantity") * row_int(updated, "unit_price_cents")
-    return verdict_payload( "applied",
+    return verdict_payload(
+        "applied",
         **moved,
         po_code=order["code"],
         previous_value=current,
@@ -176,7 +186,8 @@ def amendment_impact(session: Session, po_id: int) -> BoardResult:
     amendment_impact_rows = session.fetchall(
         "SELECT code, kind, new_quantity, new_price_cents, new_ship_date, status"
         " FROM order_amendments WHERE po_id = ?"
-        " AND status IN ('proposed','approved') ORDER BY id", (po_id,),
+        " AND status IN ('proposed','approved') ORDER BY id",
+        (po_id,),
     )
     amendment_impact_quantity = row_int(order, "quantity")
     price = row_int(order, "unit_price_cents")
@@ -197,7 +208,8 @@ def amendment_impact(session: Session, po_id: int) -> BoardResult:
             detail = {"ship_shift_days": (moved - ship).days}
         total_delta += delta
         impact.append({"code": row["code"], "kind": kind, "status": row["status"], **detail})
-    return ("amendments_open" if impact else "no_open_amendments"), { "po_code": order["code"],
+    return ("amendments_open" if impact else "no_open_amendments"), {
+        "po_code": order["code"],
         "quantity": amendment_impact_quantity,
         "unit_price_cents": price,
         "ship_date": order["ship_date"],

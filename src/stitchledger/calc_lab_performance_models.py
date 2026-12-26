@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-GARMENT_PERFORMANCE_CALCS = model_rows("quality",
+GARMENT_PERFORMANCE_CALCS = model_rows(
+    "quality",
     "antimicrobial-log-reduction|control_cfu:i treated_cfu:i required_log|"
     "control:positive_int,treated:positive_int,required:positive|"
     "!2:out_of_range:treated_cfu cannot exceed control_cfu:treated_cfu:treated > "
@@ -93,7 +94,8 @@ GARMENT_PERFORMANCE_CALCS = model_rows("quality",
     "whether fusing temperature or interlining choice is the corrective action.",
 )
 
-COMPLIANCE_OPERATION_CALCS = model_rows("quality",
+COMPLIANCE_OPERATION_CALCS = model_rows(
+    "quality",
     "audit-evidence-coverage|clauses:i evidenced:i critical_clauses:i "
     "critical_evidenced:i|clause_count:positive_int,evidenced_count:nonnegative_int,"
     "critical_count:positive_int,critical_done:nonnegative_int|"

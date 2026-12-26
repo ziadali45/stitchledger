@@ -188,6 +188,4 @@ def test_line_balance_queueing_refusals(factory: Cli) -> None:
         # One operator leaves Join shoulders unmanned: no forecast fiction.
         ({"operators": 1, "wip_pieces": 10}, 1, "unmanned_operation"),
     ):
-        factory.refused(
-            "style line-balance", key="ST-100", expect=expect, error=error, **fields
-        )
+        factory.refused("style line-balance", key="ST-100", expect=expect, error=error, **fields)

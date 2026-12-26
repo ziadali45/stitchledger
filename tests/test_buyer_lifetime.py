@@ -14,11 +14,15 @@ from tests.conftest import Cli, assert_fields, buyer_profit, column, eur_buyer_o
 def test_lifetime_projection_legs_and_value_at_risk(factory: Cli) -> None:
     # PO-0 (2025) and seeded PO-1 (2026-01-05): each 1000 x 625 =
     # 625000 revenue, target cost 1000 x 450 = 450000, margin 175000.
-    factory.purchase_order("PO-0", quantity=1000, order_date="2025-01-05",
-                           ship_date="2025-04-01")
+    factory.purchase_order("PO-0", quantity=1000, order_date="2025-01-05", ship_date="2025-04-01")
     ship_order(factory, "PO-0")
-    result = buyer_profit(factory, lifetime_as_of="2026-02-04", lifetime_horizon_months=30,
-                          annual_retention_bp=8000, annual_discount_bp=1000)
+    result = buyer_profit(
+        factory,
+        lifetime_as_of="2026-02-04",
+        lifetime_horizon_months=30,
+        annual_retention_bp=8000,
+        annual_discount_bp=1000,
+    )
     assert_fields(result, mode="buyer_lifetime", verdict="healthy")
     assert (result["currency"], result["fx_rate"]) == ("USD", "1")
     assert (result["retention_bp"], result["retention_source"]) == (8000, "stated")
@@ -34,17 +38,24 @@ def test_lifetime_projection_legs_and_value_at_risk(factory: Cli) -> None:
     assert history["recency_ratio"] == "0.08"
     assert (history["open_orders"], history["open_revenue_cents"]) == (1, 625000)
     windows = result["windows"]
-    assert windows["trailing_365"] == {
-        "orders": 1, "revenue_cents": 625000, "margin_cents": 175000}
+    assert windows["trailing_365"] == {"orders": 1, "revenue_cents": 625000, "margin_cents": 175000}
     assert windows["prior_365"] == windows["trailing_365"]
     assert windows["revenue_change_pct"] == "0.00"
     assert windows["annualisation"] == {
-        "basis": "trailing_365", "denominator_days": 365,
-        "base_annual_revenue_cents": 625000, "base_annual_margin_cents": 175000}
+        "basis": "trailing_365",
+        "denominator_days": 365,
+        "base_annual_revenue_cents": 625000,
+        "base_annual_margin_cents": 175000,
+    }
     # Only activity scores: one trailing order over a year's tenure.
     assert_fields(result["churn"], score=7, band="low")
     assert {s["signal"]: s["points"] for s in result["churn"]["signals"]} == {
-        "recency": 0, "trend": 0, "payment": 0, "activity": 7, "margin": 0}
+        "recency": 0,
+        "trend": 0,
+        "payment": 0,
+        "activity": 7,
+        "margin": 0,
+    }
     legs = result["projection"]["legs"]
     # Year 1 certain; year 2 x 0.8/1.1; remainder 6mo x 0.64/1.21/2.
     assert column(legs, "factor") == ["1.000000", "0.727273", "0.528926"]
@@ -63,14 +74,22 @@ def test_lifetime_projection_legs_and_value_at_risk(factory: Cli) -> None:
 
 def test_dormant_buyer_churn_critical_and_derived_retention(factory: Cli) -> None:
     factory.buyer("B-OLD", name="Dormant Buyer")
-    factory.purchase_order("PO-A", buyer_id="B-OLD", quantity=1000,
-                           order_date="2023-01-10", ship_date="2023-04-01")
-    factory.purchase_order("PO-B", buyer_id="B-OLD", quantity=500,
-                           order_date="2023-07-10", ship_date="2023-10-01")
+    factory.purchase_order(
+        "PO-A", buyer_id="B-OLD", quantity=1000, order_date="2023-01-10", ship_date="2023-04-01"
+    )
+    factory.purchase_order(
+        "PO-B", buyer_id="B-OLD", quantity=500, order_date="2023-07-10", ship_date="2023-10-01"
+    )
     ship_order(factory, "PO-A")
     ship_order(factory, "PO-B")
-    factory.invoice("INV-OLD", buyer_id="B-OLD", po_id="PO-A", amount_cents="6250.00",
-                    issued_date="2023-04-05", due_date="2023-05-20")
+    factory.invoice(
+        "INV-OLD",
+        buyer_id="B-OLD",
+        po_id="PO-A",
+        amount_cents="6250.00",
+        issued_date="2023-04-05",
+        due_date="2023-05-20",
+    )
     result = buyer_profit(factory, "B-OLD", outcome="negative", lifetime_as_of="2026-01-10")
     assert result["verdict"] == "churn_critical"
     history = result["history"]
@@ -86,7 +105,12 @@ def test_dormant_buyer_churn_critical_and_derived_retention(factory: Cli) -> Non
     assert collections["collection_rate_pct"] == "0.00"
     # Recency 30 + dormant trend 25 + payment 20 + activity 15.
     assert {s["signal"]: s["points"] for s in result["churn"]["signals"]} == {
-        "recency": 30, "trend": 25, "payment": 20, "activity": 15, "margin": 0}
+        "recency": 30,
+        "trend": 25,
+        "payment": 20,
+        "activity": 15,
+        "margin": 0,
+    }
     assert result["churn"]["score"] == 90
     # Derived retention 9500 - 70*90 = 3200; trailing base is zero.
     assert (result["retention_bp"], result["retention_source"]) == (3200, "derived")
@@ -99,16 +123,26 @@ def test_eur_mixed_currency_then_exact_cents_at_rate(factory: Cli) -> None:
     mixed = buyer_profit(factory, "B-EUR", outcome="negative", lifetime_as_of="2026-02-04")
     assert_fields(mixed, verdict="mixed_currency", currency="EUR", fx_rate=None)
     # Revenue 10 x 625 EUR cents; USD cost actual 10001 governs target.
-    assert_fields(mixed["history"], revenue_cents=6250, cost_usd_cents=10001,
-                  cost_cents=None, margin_cents=None)
+    assert_fields(
+        mixed["history"],
+        revenue_cents=6250,
+        cost_usd_cents=10001,
+        cost_cents=None,
+        margin_cents=None,
+    )
     # Tenure 30 days annualises over the 90-day floor: 6250*365/90.
     assert_fields(mixed["windows"]["annualisation"], basis="tenure", denominator_days=90)
-    assert_fields(mixed["projection"], projected_revenue_cents=25347,
-                  projected_margin_cents=None, lifetime_revenue_cents=6250 + 25347,
-                  lifetime_value_cents=None)
+    assert_fields(
+        mixed["projection"],
+        projected_revenue_cents=25347,
+        projected_margin_cents=None,
+        lifetime_revenue_cents=6250 + 25347,
+        lifetime_value_cents=None,
+    )
     assert mixed["churn"]["score"] == 0
-    rated = buyer_profit(factory, "B-EUR", outcome="negative",
-                         lifetime_as_of="2026-02-04", fx_rate="0.925")
+    rated = buyer_profit(
+        factory, "B-EUR", outcome="negative", lifetime_as_of="2026-02-04", fx_rate="0.925"
+    )
     assert rated["verdict"] == "loss_making"
     # Half-up once on the order leg: 10001 x 0.925 = 9250.925 -> 9251.
     assert rated["history"]["cost_cents"] == 9251
@@ -121,16 +155,14 @@ def test_eur_mixed_currency_then_exact_cents_at_rate(factory: Cli) -> None:
 
 
 def test_point_in_time_exclusions(factory: Cli) -> None:
-    factory.purchase_order("PO-C", quantity=100, order_date="2025-06-01",
-                           ship_date="2025-09-01")
+    factory.purchase_order("PO-C", quantity=100, order_date="2025-06-01", ship_date="2025-09-01")
     factory.ok("purchase-order transition", key="PO-C", to="cancelled")
-    factory.purchase_order("PO-F", quantity=100, order_date="2027-01-01",
-                           ship_date="2027-04-01")
+    factory.purchase_order("PO-F", quantity=100, order_date="2027-01-01", ship_date="2027-04-01")
     # Actual and invoice both land after the as-of date: excluded.
-    factory.create("cost-actual", po_id="PO-1", amount_cents="9999.00",
-                   recorded_date="2026-03-01")
-    factory.invoice("INV-LATE", amount_cents="100.00", issued_date="2026-03-01",
-                    due_date="2026-04-01")
+    factory.create("cost-actual", po_id="PO-1", amount_cents="9999.00", recorded_date="2026-03-01")
+    factory.invoice(
+        "INV-LATE", amount_cents="100.00", issued_date="2026-03-01", due_date="2026-04-01"
+    )
     result = buyer_profit(factory, lifetime_as_of="2026-02-04")
     assert result["verdict"] == "healthy" and result["churn"]["score"] == 0
     history = result["history"]
@@ -140,8 +172,9 @@ def test_point_in_time_exclusions(factory: Cli) -> None:
     assert (history["cost_usd_cents"], history["margin_cents"]) == (450000, 175000)
     assert result["collections"]["invoices"] == 0
     # Tenure annualisation over 90 days: 625000*365/90, 175000*365/90.
-    assert_fields(result["projection"], projected_revenue_cents=2534722,
-                  projected_margin_cents=709722)
+    assert_fields(
+        result["projection"], projected_revenue_cents=2534722, projected_margin_cents=709722
+    )
     assert result["projection"]["lifetime_value_cents"] == 175000 + 709722
     assert (result["retention_bp"], result["retention_source"]) == (9500, "derived")
 
@@ -154,26 +187,44 @@ def test_no_history_uncosted_closed_and_on_hold(factory: Cli) -> None:
     assert_fields(empty["history"], orders=0, avg_order_revenue_cents=None)
     assert empty["projection"]["lifetime_value_cents"] == 0
 
-    factory.style("ST-FREE", name="Uncosted", category="dress",
-                  smv_minutes="10", target_cost_cents="0")
+    factory.style(
+        "ST-FREE", name="Uncosted", category="dress", smv_minutes="10", target_cost_cents="0"
+    )
     factory.buyer("B-FREE", name="Uncosted Buyer")
-    factory.purchase_order("PO-FREE", buyer_id="B-FREE", style_id="ST-FREE", quantity=100,
-                           order_date="2026-01-05", ship_date="2026-04-01")
-    uncosted = buyer_profit(factory, "B-FREE", outcome="negative",
-                            lifetime_as_of="2026-02-04")
+    factory.purchase_order(
+        "PO-FREE",
+        buyer_id="B-FREE",
+        style_id="ST-FREE",
+        quantity=100,
+        order_date="2026-01-05",
+        ship_date="2026-04-01",
+    )
+    uncosted = buyer_profit(factory, "B-FREE", outcome="negative", lifetime_as_of="2026-02-04")
     assert uncosted["verdict"] == "incomplete_costs"
     assert uncosted["history"]["uncosted_orders"] == 1
     assert uncosted["history"]["margin_cents"] == 62500
 
     for code, status, verdict in (
-            ("B-CLOSED", "closed", "closed"), ("B-HOLD", "on_hold", "churn_watch")):
+        ("B-CLOSED", "closed", "closed"),
+        ("B-HOLD", "on_hold", "churn_watch"),
+    ):
         factory.buyer(code, name=f"{status} buyer")
-        factory.purchase_order(f"PO-{status}", buyer_id=code, quantity=1000,
-                               order_date="2026-01-05", ship_date="2026-04-01")
+        factory.purchase_order(
+            f"PO-{status}",
+            buyer_id=code,
+            quantity=1000,
+            order_date="2026-01-05",
+            ship_date="2026-04-01",
+        )
         ship_order(factory, f"PO-{status}")
         factory.ok("buyer transition", key=code, to=status)
-        result = buyer_profit(factory, code, outcome="negative",
-                              lifetime_as_of="2026-02-04", lifetime_horizon_months=24)
+        result = buyer_profit(
+            factory,
+            code,
+            outcome="negative",
+            lifetime_as_of="2026-02-04",
+            lifetime_horizon_months=24,
+        )
         assert_fields(result, verdict=verdict, buyer_status=status)
         assert result["churn"]["score"] == 0
         if status == "closed":
@@ -184,26 +235,28 @@ def test_no_history_uncosted_closed_and_on_hold(factory: Cli) -> None:
             assert result["projection"]["lifetime_value_cents"] == 175000 + 709722
 
 
-@pytest.mark.parametrize("fields", [
-    {"lifetime_horizon_months": 12},
-    {"annual_retention_bp": 8000},
-    {"annual_discount_bp": 500},
-    {"lifetime_as_of": "2026-02-04", "forecast_months": 1},
-    {"lifetime_as_of": "2026-02-04", "rank_styles": True},
-    {"lifetime_as_of": "2026-02-04", "lifetime_horizon_months": 61},
-    {"lifetime_as_of": "2026-02-04", "annual_retention_bp": 10001},
-    {"lifetime_as_of": "2026-02-04", "annual_retention_bp": -2},
-    {"lifetime_as_of": "2026-02-04", "annual_discount_bp": 10001},
-    {"lifetime_as_of": "2026-02-04", "fx_rate": "0"},
-])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"lifetime_horizon_months": 12},
+        {"annual_retention_bp": 8000},
+        {"annual_discount_bp": 500},
+        {"lifetime_as_of": "2026-02-04", "forecast_months": 1},
+        {"lifetime_as_of": "2026-02-04", "rank_styles": True},
+        {"lifetime_as_of": "2026-02-04", "lifetime_horizon_months": 61},
+        {"lifetime_as_of": "2026-02-04", "annual_retention_bp": 10001},
+        {"lifetime_as_of": "2026-02-04", "annual_retention_bp": -2},
+        {"lifetime_as_of": "2026-02-04", "annual_discount_bp": 10001},
+        {"lifetime_as_of": "2026-02-04", "fx_rate": "0"},
+    ],
+)
 def test_lifetime_refusals(factory: Cli, fields: dict[str, object]) -> None:
     payload = factory.unusable("buyer profitability", key="B-01", **fields)
     assert isinstance(payload, dict) and payload["error"] == "out_of_range"
 
 
 def test_lifetime_bad_date_and_delegated_modes_unchanged(factory: Cli) -> None:
-    payload = factory.unusable(
-        "buyer profitability", key="B-01", lifetime_as_of="2026-13-01")
+    payload = factory.unusable("buyer profitability", key="B-01", lifetime_as_of="2026-13-01")
     assert isinstance(payload, dict) and payload["error"] == "bad_date"
     plain = buyer_profit(factory)
     assert "mode" not in plain and plain["revenue_cents"] == 625000

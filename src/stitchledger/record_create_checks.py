@@ -27,8 +27,13 @@ Param = tuple[str, str]
 
 
 def _guard(entity: Entity, field_name: str, message: str, floor: object) -> NoReturn:
-    refuse("create_guard", f"{entity.name} {field_name} {message}",
-        entity=entity.name, field=field_name, floor=str(floor))
+    refuse(
+        "create_guard",
+        f"{entity.name} {field_name} {message}",
+        entity=entity.name,
+        field=field_name,
+        floor=str(floor),
+    )
 
 
 def _value(values: Values, name: str) -> int:
@@ -38,8 +43,7 @@ def _value(values: Values, name: str) -> int:
 def _params(values: Values, params: tuple[Param, ...]) -> tuple[Value, ...]:
     """Bound probe parameters from coerced values, kind per field."""
     return tuple(
-        _value(values, name) if kind == "int" else str(values[name])
-        for kind, name in params
+        _value(values, name) if kind == "int" else str(values[name]) for kind, name in params
     )
 
 
@@ -48,15 +52,23 @@ def _row(session: Session, sql: str, values: Values, *fields: str) -> Row | None
     return session.fetchone(sql, tuple(_value(values, name) for name in fields))
 
 
-def _unique(session: Session, entity: Entity, sql: str, params: tuple[Value, ...],
-            field_name: str, message: str, floor: object) -> None:
+def _unique(
+    session: Session,
+    entity: Entity,
+    sql: str,
+    params: tuple[Value, ...],
+    field_name: str,
+    message: str,
+    floor: object,
+) -> None:
     """Refuse when a COUNT probe finds the row this create would duplicate."""
     if session.scalar_int(sql, params):
         _guard(entity, field_name, message, floor)
 
 
-def _unique_validator(sql: str, params: tuple[Param, ...], field_name: str,
-                      message: str, floor_field: str) -> CreateValidator:
+def _unique_validator(
+    sql: str, params: tuple[Param, ...], field_name: str, message: str, floor_field: str
+) -> CreateValidator:
     """A uniqueness validator declared as one row: probe, bound fields,
     refused field, message (``{field}`` placeholders read the values)
     and the field stated as the floor. Pure-probe validators state
@@ -64,14 +76,29 @@ def _unique_validator(sql: str, params: tuple[Param, ...], field_name: str,
     """
 
     def validate(session: Session, entity: Entity, values: Values) -> None:
-        _unique(session, entity, sql, _params(values, params), field_name,
-                message.format_map(values), values[floor_field])
+        _unique(
+            session,
+            entity,
+            sql,
+            _params(values, params),
+            field_name,
+            message.format_map(values),
+            values[floor_field],
+        )
 
     return validate
 
 
-def _cumulative_cap(session: Session, entity: Entity, field_name: str, sql: str,
-                    params: tuple[Value, ...], adding: int, cap: int, label: str) -> None:
+def _cumulative_cap(
+    session: Session,
+    entity: Entity,
+    field_name: str,
+    sql: str,
+    params: tuple[Value, ...],
+    adding: int,
+    cap: int,
+    label: str,
+) -> None:
     """Refuse when existing rows plus the new row exceed a cap."""
     existing = session.scalar_int(sql, params)
     if existing + adding > cap:
@@ -79,8 +106,7 @@ def _cumulative_cap(session: Session, entity: Entity, field_name: str, sql: str,
 
 
 def _invoice_buyer_match(session: Session, entity: Entity, values: Values) -> None:
-    order = _row(session, "SELECT buyer_id FROM purchase_orders WHERE id = ?",
-                 values, "po_id")
+    order = _row(session, "SELECT buyer_id FROM purchase_orders WHERE id = ?", values, "po_id")
     if order is not None and row_int(order, "buyer_id") != _value(values, "buyer_id"):
         _guard(entity, "buyer_id", "does not match the order buyer", order["buyer_id"])
 
@@ -92,35 +118,51 @@ def _invoice_cumulative_cap(session: Session, entity: Entity, values: Values) ->
     # back to the order; every other state still claims it.
     if str(values.get("status", "issued")) == "void":
         return
-    order = _row(session,
+    order = _row(
+        session,
         "SELECT quantity, unit_price_cents FROM purchase_orders WHERE id = ?",
-        values, "po_id")
+        values,
+        "po_id",
+    )
     if order is None:
         return
-    _cumulative_cap(session, entity, "amount_cents",
+    _cumulative_cap(
+        session,
+        entity,
+        "amount_cents",
         "SELECT COALESCE(SUM(amount_cents), 0) AS n FROM invoices"
         " WHERE po_id = ? AND status != 'void'",
-        (_value(values, "po_id"),), _value(values, "amount_cents"),
+        (_value(values, "po_id"),),
+        _value(values, "amount_cents"),
         row_int(order, "quantity") * row_int(order, "unit_price_cents"),
-        "invoiced cents for this order")
+        "invoiced cents for this order",
+    )
 
 
 def _bundle_plan_cap(session: Session, entity: Entity, values: Values) -> None:
-    plan = _row(session, "SELECT planned_qty, status FROM cut_plans WHERE id = ?",
-                values, "cut_plan_id")
+    plan = _row(
+        session, "SELECT planned_qty, status FROM cut_plans WHERE id = ?", values, "cut_plan_id"
+    )
     if plan is None:
         return
     if row_text(plan, "status") in ("cut", "cancelled"):
-        _guard(entity, "cut_plan_id",
-               f"is {plan['status']}; bundles join a planned or cutting plan",
-               plan["status"])
+        _guard(
+            entity,
+            "cut_plan_id",
+            f"is {plan['status']}; bundles join a planned or cutting plan",
+            plan["status"],
+        )
     bundled = session.scalar_int(
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM bundles WHERE cut_plan_id = ?",
-        (_value(values, "cut_plan_id"),))
+        (_value(values, "cut_plan_id"),),
+    )
     if bundled + _value(values, "quantity") > row_int(plan, "planned_qty"):
-        _guard(entity, "quantity",
-               f"takes bundled pieces over planned {plan['planned_qty']}",
-               row_int(plan, "planned_qty") - bundled)
+        _guard(
+            entity,
+            "quantity",
+            f"takes bundled pieces over planned {plan['planned_qty']}",
+            row_int(plan, "planned_qty") - bundled,
+        )
 
 
 def _bundle_matrix(session: Session, entity: Entity, values: Values) -> None:
@@ -129,8 +171,7 @@ def _bundle_matrix(session: Session, entity: Entity, values: Values) -> None:
     # exactly, as po_line_unique states them; one aggregate query
     # tells a missing colour from a missing size within a colour
     # so the refusal names the field that is actually absent.
-    plan = _row(session, "SELECT po_id FROM cut_plans WHERE id = ?",
-                values, "cut_plan_id")
+    plan = _row(session, "SELECT po_id FROM cut_plans WHERE id = ?", values, "cut_plan_id")
     if plan is None:
         return
     colour, size = str(values["colour"]), str(values["size"])
@@ -138,28 +179,36 @@ def _bundle_matrix(session: Session, entity: Entity, values: Values) -> None:
         "SELECT COALESCE(SUM(colour = ? AND size = ?), 0) AS pair_n,"
         " COALESCE(SUM(colour = ?), 0) AS colour_n"
         " FROM po_lines WHERE po_id = ?",
-        (colour, size, colour, row_int(plan, "po_id")))
+        (colour, size, colour, row_int(plan, "po_id")),
+    )
     if matrix is None or row_int(matrix, "pair_n"):
         return
     if not row_int(matrix, "colour_n"):
         _guard(entity, "colour", "is not in the order colour-size matrix", colour)
-    _guard(entity, "size",
-           f"has no {colour} line in the order colour-size matrix", size)
+    _guard(entity, "size", f"has no {colour} line in the order colour-size matrix", size)
 
 
 def _production_entry_bounds(session: Session, entity: Entity, values: Values) -> None:
     if _value(values, "defects") > _value(values, "produced"):
         _guard(entity, "defects", "exceeds produced pieces", values["produced"])
-    line = _row(session, "SELECT operators FROM sewing_lines WHERE id = ?",
-                values, "line_id")
+    line = _row(session, "SELECT operators FROM sewing_lines WHERE id = ?", values, "line_id")
     if line is not None and _value(values, "operators_present") > row_int(line, "operators"):
         _guard(entity, "operators_present", "exceeds the line roster", line["operators"])
-    _unique(session, entity,
+    _unique(
+        session,
+        entity,
         "SELECT COUNT(*) AS n FROM production_entries WHERE line_id = ? AND po_id = ?"
         " AND entry_date = ? AND hour = ?",
-        (_value(values, "line_id"), _value(values, "po_id"),
-         str(values["entry_date"]), _value(values, "hour")),
-        "hour", "already has an entry for this line, order and date", values["hour"])
+        (
+            _value(values, "line_id"),
+            _value(values, "po_id"),
+            str(values["entry_date"]),
+            _value(values, "hour"),
+        ),
+        "hour",
+        "already has an entry for this line, order and date",
+        values["hour"],
+    )
 
 
 def _line_operator_unique(session: Session, entity: Entity, values: Values) -> None:
@@ -169,45 +218,56 @@ def _line_operator_unique(session: Session, entity: Entity, values: Values) -> N
     # Operator codes are stated codes, so they match exactly.
     if str(values.get("status", "active")) != "active":
         return
-    _unique(session, entity,
-        "SELECT COUNT(*) AS n FROM line_operators"
-        " WHERE operator_code = ? AND status = 'active'",
+    _unique(
+        session,
+        entity,
+        "SELECT COUNT(*) AS n FROM line_operators WHERE operator_code = ? AND status = 'active'",
         (str(values["operator_code"]),),
-        "operator_code", "already holds an active line-operator row",
-        values["operator_code"])
-    line = _row(session, "SELECT operators FROM sewing_lines WHERE id = ?",
-                values, "line_id")
+        "operator_code",
+        "already holds an active line-operator row",
+        values["operator_code"],
+    )
+    line = _row(session, "SELECT operators FROM sewing_lines WHERE id = ?", values, "line_id")
     if line is None:
         return
-    _cumulative_cap(session, entity, "line_id",
-        "SELECT COUNT(*) AS n FROM line_operators"
-        " WHERE line_id = ? AND status = 'active'",
-        (_value(values, "line_id"),), 1,
-        row_int(line, "operators"), "active roster")
+    _cumulative_cap(
+        session,
+        entity,
+        "line_id",
+        "SELECT COUNT(*) AS n FROM line_operators WHERE line_id = ? AND status = 'active'",
+        (_value(values, "line_id"),),
+        1,
+        row_int(line, "operators"),
+        "active roster",
+    )
 
 
 def _defect_record_cap(session: Session, entity: Entity, values: Values) -> None:
-    inspection = _row(session, "SELECT sample_size FROM inspections WHERE id = ?",
-                      values, "inspection_id")
+    inspection = _row(
+        session, "SELECT sample_size FROM inspections WHERE id = ?", values, "inspection_id"
+    )
     if inspection is None:
         return
-    _cumulative_cap(session, entity, "count",
-        "SELECT COALESCE(SUM(count), 0) AS n FROM defect_records"
-        " WHERE inspection_id = ?",
-        (_value(values, "inspection_id"),), _value(values, "count"),
-        row_int(inspection, "sample_size"), "recorded defects")
+    _cumulative_cap(
+        session,
+        entity,
+        "count",
+        "SELECT COALESCE(SUM(count), 0) AS n FROM defect_records WHERE inspection_id = ?",
+        (_value(values, "inspection_id"),),
+        _value(values, "count"),
+        row_int(inspection, "sample_size"),
+        "recorded defects",
+    )
 
 
 def _rework_bundle_cap(session: Session, entity: Entity, values: Values) -> None:
-    bundle = _row(session, "SELECT quantity FROM bundles WHERE id = ?",
-                  values, "bundle_id")
+    bundle = _row(session, "SELECT quantity FROM bundles WHERE id = ?", values, "bundle_id")
     if bundle is not None and _value(values, "quantity") > row_int(bundle, "quantity"):
         _guard(entity, "quantity", "exceeds the bundle quantity", bundle["quantity"])
 
 
 def _po_quantity(session: Session, values: Values) -> int | None:
-    order = _row(session, "SELECT quantity FROM purchase_orders WHERE id = ?",
-                 values, "po_id")
+    order = _row(session, "SELECT quantity FROM purchase_orders WHERE id = ?", values, "po_id")
     return None if order is None else row_int(order, "quantity")
 
 
@@ -215,25 +275,36 @@ def _finishing_process_cap(session: Session, entity: Entity, values: Values) -> 
     po_quantity = _po_quantity(session, values)
     if po_quantity is None:
         return
-    _cumulative_cap(session, entity, "quantity",
+    _cumulative_cap(
+        session,
+        entity,
+        "quantity",
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM finishing_entries"
         " WHERE po_id = ? AND process = ?",
         (_value(values, "po_id"), str(values["process"])),
-        _value(values, "quantity"), po_quantity,
-        f"{values['process']} finishing pieces")
+        _value(values, "quantity"),
+        po_quantity,
+        f"{values['process']} finishing pieces",
+    )
 
 
 def _lc_share_cap(session: Session, entity: Entity, values: Values) -> None:
-    _cumulative_cap(session, entity, "pct_bp",
+    _cumulative_cap(
+        session,
+        entity,
+        "pct_bp",
         "SELECT COALESCE(SUM(pct_bp), 0) AS n FROM lc_milestones WHERE po_id = ?",
-        (_value(values, "po_id"),), _value(values, "pct_bp"), 10000,
-        "LC shares in basis points")
+        (_value(values, "po_id"),),
+        _value(values, "pct_bp"),
+        10000,
+        "LC shares in basis points",
+    )
 
 
 def _cost_actual_order(session: Session, entity: Entity, values: Values) -> None:
-    order = _row(session,
-        "SELECT order_date, status FROM purchase_orders WHERE id = ?",
-        values, "po_id")
+    order = _row(
+        session, "SELECT order_date, status FROM purchase_orders WHERE id = ?", values, "po_id"
+    )
     if order is None:
         return
     if row_text(order, "status") == "cancelled":
@@ -246,11 +317,17 @@ def _subcontract_cap(session: Session, entity: Entity, values: Values) -> None:
     po_quantity = _po_quantity(session, values)
     if po_quantity is None:
         return
-    _cumulative_cap(session, entity, "quantity",
+    _cumulative_cap(
+        session,
+        entity,
+        "quantity",
         "SELECT COALESCE(SUM(quantity), 0) AS n FROM subcontract_orders"
         " WHERE po_id = ? AND status != 'cancelled'",
-        (_value(values, "po_id"),), _value(values, "quantity"),
-        po_quantity, "subcontracted pieces")
+        (_value(values, "po_id"),),
+        _value(values, "quantity"),
+        po_quantity,
+        "subcontracted pieces",
+    )
 
 
 def _freight_route(session: Session, entity: Entity, values: Values) -> None:
@@ -265,20 +342,23 @@ def _remnant_roll_cap(session: Session, entity: Entity, values: Values) -> None:
     other state still holds cloth that came off it. Decimal text
     sums through dec_sum so no float touches the comparison.
     """
-    roll = _row(session, "SELECT length_m FROM fabric_rolls WHERE id = ?",
-                values, "roll_id")
+    roll = _row(session, "SELECT length_m FROM fabric_rolls WHERE id = ?", values, "roll_id")
     if roll is None:
         return
     held = session.fetchone(
         "SELECT COALESCE(dec_sum(metres), '0') AS total FROM remnants"
         " WHERE roll_id = ? AND status != 'scrapped'",
-        (_value(values, "roll_id"),))
+        (_value(values, "roll_id"),),
+    )
     length = Decimal(str(roll["length_m"]))
     existing = Decimal(str(held["total"])) if held is not None else Decimal(0)
     if existing + Decimal(str(values["metres"])) > length:
-        _guard(entity, "metres",
-               f"takes remnant metres over the roll length {length}",
-               length - existing)
+        _guard(
+            entity,
+            "metres",
+            f"takes remnant metres over the roll length {length}",
+            length - existing,
+        )
 
 
 CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
@@ -286,14 +366,20 @@ CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
         "SELECT COUNT(*) AS n FROM bom_lines WHERE style_id = ?"
         " AND item_kind = ? AND item_code = ?",
         (("int", "style_id"), ("text", "item_kind"), ("text", "item_code")),
-        "item_code", "already has a {item_kind} line on this style", "item_code"),
+        "item_code",
+        "already has a {item_kind} line on this style",
+        "item_code",
+    ),
     "bundle_matrix": _bundle_matrix,
     "bundle_plan_cap": _bundle_plan_cap,
     "chemical_substance_unique": _unique_validator(
         "SELECT COUNT(*) AS n FROM chemical_restrictions"
         " WHERE status = 'active' AND lower(substance) = lower(?)",
         (("text", "substance"),),
-        "substance", "already has an active restriction", "substance"),
+        "substance",
+        "already has an active restriction",
+        "substance",
+    ),
     "cost_actual_order": _cost_actual_order,
     "defect_record_cap": _defect_record_cap,
     "finishing_process_cap": _finishing_process_cap,
@@ -305,11 +391,17 @@ CREATE_VALIDATOR_FNS: dict[str, CreateValidator] = {
     "operation_seq_unique": _unique_validator(
         "SELECT COUNT(*) AS n FROM operations WHERE style_id = ? AND seq = ?",
         (("int", "style_id"), ("int", "seq")),
-        "seq", "already names an operation on this style", "seq"),
+        "seq",
+        "already names an operation on this style",
+        "seq",
+    ),
     "po_line_unique": _unique_validator(
         "SELECT COUNT(*) AS n FROM po_lines WHERE po_id = ? AND colour = ? AND size = ?",
         (("int", "po_id"), ("text", "colour"), ("text", "size")),
-        "size", "already has a {colour} line on this order", "size"),
+        "size",
+        "already has a {colour} line on this order",
+        "size",
+    ),
     "production_entry_bounds": _production_entry_bounds,
     "remnant_roll_cap": _remnant_roll_cap,
     "rework_bundle_cap": _rework_bundle_cap,

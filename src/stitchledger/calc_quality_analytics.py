@@ -30,8 +30,6 @@ XBAR_R_CONSTANTS: dict[int, tuple[Decimal, Decimal, Decimal]] = {
 }
 
 
-
-
 @C("subgroup_size:i grand_mean mean_range")
 def xbar_r_limits(values: Values) -> CalcResult:
     """X-bar and R chart limits from declared subgroup constants."""
@@ -55,9 +53,8 @@ def xbar_r_limits(values: Values) -> CalcResult:
     }
 
 
-
-
-_QUALITY_ANALYTICS_ROWS_1 = model_rows("quality",
+_QUALITY_ANALYTICS_ROWS_1 = model_rows(
+    "quality",
     "ewma-control-limit|mean sigma lambda_bp:bp limit_width=3|"
     "mean:decimal:mean,sigma:positive:sigma,smoothing:bp_frac:lambda_bp,"
     "width:decimal:limit_width|!2:bad_lambda:lambda_bp must be above zero::smoothing == 0;"
@@ -120,7 +117,8 @@ _QUALITY_ANALYTICS_ROWS_1 = model_rows("quality",
 )
 
 
-@C( "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
+@C(
+    "prevention_cents:i appraisal_cents:i internal_failure_cents:i"
     " external_failure_cents:i revenue_cents:i"
 )
 def quality_cost_ratio(values: Values) -> CalcResult:

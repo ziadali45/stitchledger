@@ -16,12 +16,14 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "lab-failures-by-supplier-kind | Failed fabric tests by supplier and test kind | "
     "SELECT fr.supplier, ft.kind, COUNT(ft.id) AS failures, "
     "dec_avg(ft.result_value) AS avg_result, dec_max(ft.limit_value) AS highest_limit "
-    + rt.FABRIC_TEST_ROLL_FROM + "WHERE ft.verdict = 'fail' AND fr.supplier != '' "
+    + rt.FABRIC_TEST_ROLL_FROM
+    + "WHERE ft.verdict = 'fail' AND fr.supplier != '' "
     "GROUP BY fr.supplier, ft.kind ORDER BY failures DESC, fr.supplier, ft.kind",
     "lab-open-tests-by-supplier | Open fabric tests by supplier with oldest roll receipt | "
     "SELECT fr.supplier, COUNT(ft.id) AS open_tests, MIN(fr.received_date) AS oldest_roll, "
     "MAX(CAST(julianday(:as_of) - julianday(fr.received_date) AS INTEGER)) AS oldest_age_days "
-    + rt.FABRIC_TEST_ROLL_FROM + "WHERE ft.status = 'open' AND fr.supplier != '' "
+    + rt.FABRIC_TEST_ROLL_FROM
+    + "WHERE ft.status = 'open' AND fr.supplier != '' "
     "AND fr.received_date != '' "
     "GROUP BY fr.supplier ORDER BY oldest_age_days DESC, fr.supplier",
     "lab-result-margin-by-kind | Closed fabric test result margin over limit by kind | "
@@ -41,22 +43,25 @@ LAB_COMPLIANCE_REPORTS: tuple[Report, ...] = reports(
     "SELECT fr.code AS roll, ft.kind, COUNT(ft.id) AS tests, "
     "COUNT(DISTINCT ft.verdict) AS verdicts, "
     "SUM(CASE WHEN ft.verdict = 'fail' THEN 1 ELSE 0 END) AS failures "
-    + rt.FABRIC_TEST_ROLL_FROM + "GROUP BY fr.code, ft.kind HAVING COUNT(ft.id) > 1 "
+    + rt.FABRIC_TEST_ROLL_FROM
+    + "GROUP BY fr.code, ft.kind HAVING COUNT(ft.id) > 1 "
     "ORDER BY failures DESC, tests DESC, roll, ft.kind",
     declared_sql(
         "inspection-reject-share-by-kind-month | Inspection reject share by kind and month | "
-    "SELECT kind, strftime('%Y-%m', inspected_date) AS inspected_month, "
-    "COUNT(*) AS inspections, "
-    "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected, ",
-    rt.bp("SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_bp")
-    , ", "
-    "SUM(defects_found) AS defects FROM inspections "
-    "WHERE status = 'closed' AND inspected_date != '' "
-    "GROUP BY kind, inspected_month ORDER BY inspected_month DESC, reject_bp DESC, kind"),
+        "SELECT kind, strftime('%Y-%m', inspected_date) AS inspected_month, "
+        "COUNT(*) AS inspections, "
+        "SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END) AS rejected, ",
+        rt.bp("SUM(CASE WHEN result = 'reject' THEN 1 ELSE 0 END)", "COUNT(*)", "reject_bp"),
+        ", "
+        "SUM(defects_found) AS defects FROM inspections "
+        "WHERE status = 'closed' AND inspected_date != '' "
+        "GROUP BY kind, inspected_month ORDER BY inspected_month DESC, reject_bp DESC, kind",
+    ),
     "defect-critical-by-buyer-category | Critical defects by buyer and defect category | "
     "SELECT b.code AS buyer, dr.category, SUM(dr.count) AS critical_defects, "
     "COUNT(DISTINCT dr.inspection_id) AS inspections "
-    + rt.DEFECT_INSPECTION_FROM + "JOIN purchase_orders po ON po.id = i.po_id "
+    + rt.DEFECT_INSPECTION_FROM
+    + "JOIN purchase_orders po ON po.id = i.po_id "
     "JOIN buyers b ON b.id = po.buyer_id "
     "WHERE dr.severity = 'critical' "
     "GROUP BY b.code, dr.category ORDER BY critical_defects DESC, buyer, dr.category",
@@ -130,7 +135,8 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY fe.process, po.code ORDER BY pieces DESC, fe.process, po",
     "production-dhu-by-line-week | Defects per hundred by sewing line and week | "
     "SELECT sl.code AS line, strftime('%Y-%W', pe.entry_date) AS entry_week, "
-    + rt.PRODUCED_DEFECTS_SUM + rt.bp("SUM(pe.defects)", "SUM(pe.produced)", "dhu_bp")
+    + rt.PRODUCED_DEFECTS_SUM
+    + rt.bp("SUM(pe.defects)", "SUM(pe.produced)", "dhu_bp")
     + "FROM production_entries pe JOIN sewing_lines sl ON sl.id = pe.line_id "
     "WHERE pe.produced > 0 GROUP BY sl.code, entry_week "
     "ORDER BY entry_week DESC, dhu_bp DESC, line",
@@ -154,7 +160,8 @@ QUALITY_OPERATION_REPORTS: tuple[Report, ...] = reports(
     "reservation-held-by-shade-lot | Held fabric reservations by shade lot and colour | "
     "SELECT fr.shade_lot, fr.colour, COUNT(r.id) AS reservations, "
     "dec_sum(r.metres) AS held_metres, MIN(po.ship_date) AS earliest_ship "
-    + rt.RESERVATION_ROLL_FROM + "JOIN purchase_orders po ON po.id = r.po_id "
+    + rt.RESERVATION_ROLL_FROM
+    + "JOIN purchase_orders po ON po.id = r.po_id "
     "WHERE r.status = 'held' "
     "GROUP BY fr.shade_lot, fr.colour ORDER BY earliest_ship, fr.shade_lot, fr.colour",
     "trim-stock-by-unit-status | Trim stock quantity and value by unit and status | "

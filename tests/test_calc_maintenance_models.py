@@ -21,8 +21,7 @@ MAINTENANCE_CASES = calc_rows(
     "machine-availability|planned_minutes,unplanned_stop_minutes,planned_stop_minutes",
     "10080;720;480|loading_minutes=9600;operating_minutes=8880;availability_pct=92.50;"
     "unplanned_loss_pct=7.50;verdict=high_availability",
-    "compressed-air-leak-cost|"
-    "leak_litres_per_second,hours_per_day,days_per_year,cost_cents_per_m3",
+    "compressed-air-leak-cost|leak_litres_per_second,hours_per_day,days_per_year,cost_cents_per_m3",
     "5;16;300;2|annual_volume_m3=86400.0;daily_volume_m3=288.0;annual_cost_cents=172800;"
     "monthly_cost_cents=14400;verdict=material_leak",
     "sewing-machine-energy|machines,motor_kw,hours_per_day,days,tariff_cents_per_kwh",
@@ -73,8 +72,7 @@ def test_maintenance_calculator_exact_outcomes() -> None:
 
 MAINTENANCE_REFUSALS = refusal_rows(
     "preventive-maintenance-compliance|scheduled=10;completed=11;overdue=0",
-    "machine-availability|planned_minutes=1000;unplanned_stop_minutes=900;"
-    "planned_stop_minutes=200",
+    "machine-availability|planned_minutes=1000;unplanned_stop_minutes=900;planned_stop_minutes=200",
     "condensate-return-saving|steam_kg_per_hour=2000;return_bp=7000;operating_hours=100;"
     "feedwater_temp_c=80;condensate_temp_c=80;energy_cost_cents_per_kwh=10",
     "generator-load-factor|rated_kw=500;avg_load_kw=300;peak_load_kw=250;hours=10;"

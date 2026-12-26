@@ -38,7 +38,8 @@ CARE_SYMBOLS = frozenset(
 
 
 def chemical_check(
-    session: Session, *, substance: str, result: object, unit: str = "mg/kg") -> BoardResult:
+    session: Session, *, substance: str, result: object, unit: str = "mg/kg"
+) -> BoardResult:
     """Judge one lab result against the active restriction on file."""
     substance = v.require_text(substance, "substance", max_len=100)
     chemical_check_value = v.decimal_range(result, "result", "0", "1000000")
@@ -121,7 +122,8 @@ def composition_label(
     label = ", ".join(
         f"{composition_label_share}% {name}" for name, composition_label_share in fibres
     )
-    return ("printable" if not problems else "fix_label"), { "style": label_style["code"],
+    return ("printable" if not problems else "fix_label"), {
+        "style": label_style["code"],
         "label": label,
         "origin": origin,
         "care": care_symbols,
@@ -138,7 +140,8 @@ def capa_status(session: Session, finding_id: int, *, as_of: date) -> BoardResul
         " WHERE finding_id = ? ORDER BY due_date, id",
         (finding_id,),
     )
-    overdue = [ row["code"]
+    overdue = [
+        row["code"]
         for row in capa_status_rows
         if row["status"] not in {"done", "verified"}
         and v.parse_date(row["due_date"], "due_date") < as_of
@@ -164,8 +167,7 @@ capa_overdue = board_row(
     " WHERE c.status NOT IN ('done', 'verified') AND c.due_date < ?"
     " ORDER BY CASE f.severity WHEN 'critical' THEN 0"
     "   WHEN 'major' THEN 1 ELSE 2 END, c.due_date",
-    "code; action; owner; due_date; status; finding; severity;"
-    " days_overdue=days_since(due_date)",
+    "code; action; owner; due_date; status; finding; severity; days_overdue=days_since(due_date)",
     "'overdue' if entries else 'clear'",
     "overdue=len(entries)",
     doc="Every overdue CAPA action across findings, worst severity first.",
@@ -183,12 +185,17 @@ def close_finding(session: Session, key: object, *, actor: str) -> Payload:
         )
         if close_finding_rows and any(row["status"] != "verified" for row in close_finding_rows):
             open_actions = sum(1 for row in close_finding_rows if row["status"] != "verified")
-            refuse("capa_incomplete",
+            refuse(
+                "capa_incomplete",
                 f"{open_actions} CAPA action(s) are not verified; finding stays open",
                 open_actions=open_actions,
             )
-        session.transition("audit_findings", row_int(finding, "id"), "closed",
-            action="audit-finding.close", expect_status=str(finding["status"]),
+        session.transition(
+            "audit_findings",
+            row_int(finding, "id"),
+            "closed",
+            action="audit-finding.close",
+            expect_status=str(finding["status"]),
         )
         result = fetch_record(session, "audit-finding", row_int(finding, "id"))
         result["capa_actions"] = len(close_finding_rows)
@@ -200,15 +207,21 @@ def verify_capa(session: Session, key: object, *, actor: str) -> Payload:
     with session.transaction():
         action = fetch_record(session, "capa-action", key)
         if action["status"] != "done":
-            raise bad_transition(f"capa-action cannot move {action['status']} -> verified",
+            raise bad_transition(
+                f"capa-action cannot move {action['status']} -> verified",
                 **{"from": str(action["status"]), "to": "verified"},
             )
         if not str(action["evidence"] or "").strip():
-            refuse("evidence_required",
+            refuse(
+                "evidence_required",
                 "CAPA verification needs recorded evidence; update evidence first",
                 capa_action=str(action["code"]),
             )
-        session.transition("capa_actions", row_int(action, "id"), "verified",
-            action="capa-action.verify", expect_status="done",
+        session.transition(
+            "capa_actions",
+            row_int(action, "id"),
+            "verified",
+            action="capa-action.verify",
+            expect_status="done",
         )
         return fetch_record(session, "capa-action", row_int(action, "id"))

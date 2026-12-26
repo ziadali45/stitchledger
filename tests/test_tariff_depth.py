@@ -11,9 +11,15 @@ from stitchledger.errors import StitchError
 
 def route(code: str, mode: str, freight: int, transit: int, **over: object) -> dict[str, object]:
     base: dict[str, object] = {
-        "code": code, "mode": mode, "currency": "USD", "goods_cents": 1_000_000,
-        "freight_cents": freight, "insurance_cents": 10_000, "duty_bp": 1200,
-        "transit_days": transit, "late_probability_bp": 0,
+        "code": code,
+        "mode": mode,
+        "currency": "USD",
+        "goods_cents": 1_000_000,
+        "freight_cents": freight,
+        "insurance_cents": 10_000,
+        "duty_bp": 1200,
+        "transit_days": transit,
+        "late_probability_bp": 0,
         "late_penalty_cents_per_day": 20_000,
     }
     return {**base, **over}
@@ -95,23 +101,36 @@ def test_sensitivity_direction_flips_past_break_even() -> None:
 def test_fractional_cents_round_half_up_per_component() -> None:
     # Duty 33,333 x 333bp = 1,109.9889 -> 1,110; penalty 33.33% x 1 day
     # x 10,001 = 3,333.3333 -> 3,333; landed sums the rounded components.
-    only = [route("X", "sea", 0, 21, goods_cents=33_333, insurance_cents=0,
-                  duty_bp=333, late_probability_bp=3333,
-                  late_penalty_cents_per_day=10_001)]
+    only = [
+        route(
+            "X",
+            "sea",
+            0,
+            21,
+            goods_cents=33_333,
+            insurance_cents=0,
+            duty_bp=333,
+            late_probability_bp=3333,
+            late_penalty_cents_per_day=10_001,
+        )
+    ]
     row = usd(landed_cost_comparison(only, deadline_days=20))["routes"][0]
     assert (row["duty_cents"], row["expected_penalty_cents"]) == (1_110, 3_333)
     assert row["landed_cents"] == 37_776
 
 
-@pytest.mark.parametrize("routes,code", [
-    ([], "no_routes"),
-    ([route("A", "sea", 1, 1), route("A", "air", 2, 2)], "duplicate_route"),
-    ([route("A", "sea", 1, 1, currency="usd")], "bad_currency"),
-    ([route("A", "sea", -1, 1)], "out_of_range"),
-    ([route("A", "sea", 1, 1, late_probability_bp=10_001)], "out_of_range"),
-    ([route("A", "sea", 1, 1, duty_bp=20_001)], "out_of_range"),
-    ([route("A", "sea", 1, 0)], "out_of_range"),
-])
+@pytest.mark.parametrize(
+    "routes,code",
+    [
+        ([], "no_routes"),
+        ([route("A", "sea", 1, 1), route("A", "air", 2, 2)], "duplicate_route"),
+        ([route("A", "sea", 1, 1, currency="usd")], "bad_currency"),
+        ([route("A", "sea", -1, 1)], "out_of_range"),
+        ([route("A", "sea", 1, 1, late_probability_bp=10_001)], "out_of_range"),
+        ([route("A", "sea", 1, 1, duty_bp=20_001)], "out_of_range"),
+        ([route("A", "sea", 1, 0)], "out_of_range"),
+    ],
+)
 def test_refusals_are_typed(routes: list[dict[str, object]], code: str) -> None:
     with pytest.raises(StitchError) as caught:
         landed_cost_comparison(routes, deadline_days=20)
@@ -123,14 +142,11 @@ def test_landed_cost_board_through_cli(factory: Cli) -> None:
         "SEA:sea:USD:1000000:80000:5000:1000:35:5000:2000;"
         "AIR:air:USD:1000000:260000:5000:1000:7:0:0"
     )
-    payload = factory.negative(
-        "finance landed-cost", routes=routes, deadline_days=20
-    )
+    payload = factory.negative("finance landed-cost", routes=routes, deadline_days=20)
     assert payload["verdict"] == "trade_off"
     assert payload["currencies"]["USD"]["cheapest"] == "SEA"
     assert payload["currencies"]["USD"]["fastest"] == "AIR"
     refused = factory.refused(
-        "finance landed-cost", routes="SEA:sea:USD", deadline_days=20,
-        error="bad_route", expect=2,
+        "finance landed-cost", routes="SEA:sea:USD", deadline_days=20, error="bad_route", expect=2
     )
     assert refused["error"] == "bad_route"

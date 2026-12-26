@@ -7,8 +7,15 @@ from tests.conftest import Cli, assert_fields, outcome_run, second_order, trim_s
 
 
 def _stock(factory: Cli, code: str, item_code: str, quantity: int, unit: str = "piece") -> None:
-    factory.create("trim-stock", code, item_code=item_code, description=item_code,
-                   quantity=quantity, unit=unit, unit_cost_cents="0.10")
+    factory.create(
+        "trim-stock",
+        code,
+        item_code=item_code,
+        description=item_code,
+        quantity=quantity,
+        unit=unit,
+        unit_cost_cents="0.10",
+    )
 
 
 def _queue(factory: Cli, *, outcome: str = "refused", **terms: object) -> dict:
@@ -26,8 +33,13 @@ def short_queue(factory: Cli) -> Cli:
 
 def _bom_line(factory: Cli, item_code: str, item_kind: str, unit: str, **where: object) -> None:
     factory.create(
-        "bom-line", item_kind=item_kind, item_code=item_code, consumption="1",
-        unit=unit, unit_cost_cents="0.10", **where,
+        "bom-line",
+        item_kind=item_kind,
+        item_code=item_code,
+        consumption="1",
+        unit=unit,
+        unit_cost_cents="0.10",
+        **where,
     )
 
 
@@ -35,11 +47,20 @@ def test_shortage_named_per_item_with_fairness_note(short_queue: Cli) -> None:
     result = _queue(short_queue)
     assert result["priority_rule"] == "earliest ship_date first; ties by purchase_order code"
     assert result["shortage_by_item"] == [
-        {"item_code": "LBL-1", "item_kind": "trim", "unit": "piece", "stock": 600,
-         "total_required": 1500, "total_allocated": 600, "total_shortfall": 900,
-         "short_orders": [
-             {"purchase_order": "PO-1", "ship_date": "2026-04-01", "shortfall": 400},
-             {"purchase_order": "PO-2", "ship_date": "2026-04-15", "shortfall": 500}]}]
+        {
+            "item_code": "LBL-1",
+            "item_kind": "trim",
+            "unit": "piece",
+            "stock": 600,
+            "total_required": 1500,
+            "total_allocated": 600,
+            "total_shortfall": 900,
+            "short_orders": [
+                {"purchase_order": "PO-1", "ship_date": "2026-04-01", "shortfall": 400},
+                {"purchase_order": "PO-2", "ship_date": "2026-04-15", "shortfall": 500},
+            ],
+        }
+    ]
     fairness = result["fairness"]
     assert_fields(fairness, covered_orders=[])
     assert [
@@ -57,8 +78,17 @@ def test_order_position_states_shortage_per_item(short_queue: Cli) -> None:
     result = short_queue.refused("purchase-order trim-position", key="PO-2")
     assert result["blocked_by"] == ["LBL-1"]
     assert result["shortage_by_item"] == [
-        {"item_code": "LBL-1", "item_kind": "trim", "unit": "piece", "required": 500,
-         "allocated": 0, "shortfall": 500, "orders_ahead": 1, "state": "uncovered"}]
+        {
+            "item_code": "LBL-1",
+            "item_kind": "trim",
+            "unit": "piece",
+            "required": 500,
+            "allocated": 0,
+            "shortfall": 500,
+            "orders_ahead": 1,
+            "state": "uncovered",
+        }
+    ]
 
 
 def test_substitutions_ranked_by_surplus_net_of_own_demand(short_queue: Cli) -> None:
@@ -87,8 +117,7 @@ def test_substitutions_ranked_by_surplus_net_of_own_demand(short_queue: Cli) -> 
     ]
     best = result["substitutions"][0]
     assert_fields(
-        best, item_kind="trim", unit="piece", open_required=0,
-        usable_against_shortfall=900,
+        best, item_kind="trim", unit="piece", open_required=0, usable_against_shortfall=900
     )
     assert best["covers_shortfall"] is True
     assert best["shortfall_after_if_used"] == 0
@@ -117,8 +146,11 @@ def test_incoming_simulation_unblocks_without_writing(short_queue: Cli) -> None:
 
     full = _queue(factory, incoming=900)
     assert_fields(
-        full["simulation"], unblocked_orders=["PO-1", "PO-2"], still_short=[],
-        total_shortfall_after=0, simulated_verdict="covered",
+        full["simulation"],
+        unblocked_orders=["PO-1", "PO-2"],
+        still_short=[],
+        total_shortfall_after=0,
+        simulated_verdict="covered",
     )
 
     # Nothing was written: the plain queue is unchanged afterwards.

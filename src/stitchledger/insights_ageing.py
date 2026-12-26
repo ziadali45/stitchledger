@@ -19,14 +19,18 @@ from stitchledger.report_types import (
 AGEING_REPORTS: tuple[Report, ...] = reports(
     "order-ageing-by-buyer | Open order age and value by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, "
-    "SUM(po.quantity) AS pieces, " + rt.ORDER_VALUE_SUM_COMMA +
-    "MAX(CAST(julianday(:as_of) - julianday(po.order_date) AS INTEGER)) AS oldest_days "
-    + rt.BUYER_ORDER_FROM + OPEN_ORDER_FILTER +
-    "GROUP BY b.code ORDER BY oldest_days DESC, buyer",
+    "SUM(po.quantity) AS pieces, "
+    + rt.ORDER_VALUE_SUM_COMMA
+    + "MAX(CAST(julianday(:as_of) - julianday(po.order_date) AS INTEGER)) AS oldest_days "
+    + rt.BUYER_ORDER_FROM
+    + OPEN_ORDER_FILTER
+    + "GROUP BY b.code ORDER BY oldest_days DESC, buyer",
     "production-by-line-month | Produced and defects by line and month | SELECT "
     "sl.code AS line, substr(pe.entry_date, 1, 7) AS month, "
-    + rt.PRODUCED_DEFECTS_SUM + "COUNT(DISTINCT pe.entry_date) AS production_days "
-    + PRODUCTION_LINE_FROM + "GROUP BY sl.code, month ORDER BY month DESC, produced DESC",
+    + rt.PRODUCED_DEFECTS_SUM
+    + "COUNT(DISTINCT pe.entry_date) AS production_days "
+    + PRODUCTION_LINE_FROM
+    + "GROUP BY sl.code, month ORDER BY month DESC, produced DESC",
     "defect-share-by-severity-month | Defects by severity and inspection month | SELECT "
     "substr(i.inspected_date, 1, 7) AS month, d.severity, SUM(d.count) AS defects, "
     "COUNT(DISTINCT i.id) AS inspections "
@@ -34,8 +38,10 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "WHERE i.inspected_date != '' GROUP BY month, d.severity "
     "ORDER BY month DESC, defects DESC",
     "carton-status-ageing | Cartons and pieces by "
-    "status with oldest age | SELECT " + rt.CARTON_STATUS_PIECES
-    + rt.OLDEST_CREATED_DAYS + "FROM cartons GROUP BY status ORDER BY oldest_days DESC, status",
+    "status with oldest age | SELECT "
+    + rt.CARTON_STATUS_PIECES
+    + rt.OLDEST_CREATED_DAYS
+    + "FROM cartons GROUP BY status ORDER BY oldest_days DESC, status",
     "invoice-paid-share-by-buyer | Invoiced and paid share by buyer | SELECT "
     "b.code AS buyer, COUNT(i.id) AS invoices, SUM(i.amount_cents) AS billed_cents, "
     "SUM(i.paid_cents) AS paid_cents, "
@@ -45,17 +51,20 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY outstanding_cents DESC, buyer",
     "style-target-cost-gap | Styles by target cost against open order price | SELECT "
     "s.code AS style, s.category, s.target_cost_cents, COUNT(po.id) AS orders, "
-    "dec_avg(po.unit_price_cents) AS avg_price_cents " + rt.STYLE_ORDER_LEFT_FROM +
-    "GROUP BY s.code, s.category, s.target_cost_cents "
+    "dec_avg(po.unit_price_cents) AS avg_price_cents "
+    + rt.STYLE_ORDER_LEFT_FROM
+    + "GROUP BY s.code, s.category, s.target_cost_cents "
     "ORDER BY orders DESC, style",
     "roll-points-band-stock | Fabric rolls by four-point score band | SELECT "
     "CASE WHEN points < 20 THEN 'under_20' WHEN points < 40 THEN '20_to_40' "
     "WHEN points < 60 THEN '40_to_60' ELSE '60_plus' END AS points_band, "
-    + rt.ROLL_COUNT_LENGTH + rt.LIVE_ROLL_FROM +
-    "GROUP BY points_band ORDER BY length_m COLLATE DEC DESC",
+    + rt.ROLL_COUNT_LENGTH
+    + rt.LIVE_ROLL_FROM
+    + "GROUP BY points_band ORDER BY length_m COLLATE DEC DESC",
     "trim-cover-status-mix | Trim items and value by status and unit | SELECT "
-    "status, unit, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.STOCK_VALUE_SUM +
-    "FROM trim_stock GROUP BY status, unit ORDER BY stock_value_cents DESC",
+    "status, unit, COUNT(*) AS items, SUM(quantity) AS quantity, "
+    + rt.STOCK_VALUE_SUM
+    + "FROM trim_stock GROUP BY status, unit ORDER BY stock_value_cents DESC",
     "sample-ageing-by-kind-status | Samples by kind and status with oldest age | SELECT "
     "kind, status, COUNT(*) AS samples, "
     "MAX(CAST(julianday(:as_of) - julianday(sent_date) AS INTEGER)) AS oldest_days, "
@@ -66,29 +75,36 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "SUM(CASE WHEN expiry_date < :as_of THEN 1 ELSE 0 END) AS expired, "
     "SUM(CASE WHEN expiry_date >= :as_of "
     "AND expiry_date <= date(:as_of, '+180 days') THEN 1 ELSE 0 END) AS expiring_180d, "
-    + rt.CERT_NEXT_EXPIRY + "GROUP BY issuer ORDER BY expired DESC, expiring_180d DESC, issuer",
+    + rt.CERT_NEXT_EXPIRY
+    + "GROUP BY issuer ORDER BY expired DESC, expiring_180d DESC, issuer",
     "machine-age-band-downtime | Machines and downtime by age band | SELECT "
     "CASE WHEN CAST(julianday(:as_of) - julianday(m.installed_date) AS INTEGER) < 365 "
     "THEN 'under_1y' "
     "WHEN CAST(julianday(:as_of) - julianday(m.installed_date) AS INTEGER) < 1825 "
     "THEN '1_to_5y' ELSE 'over_5y' END AS age_band, "
     "COUNT(DISTINCT m.id) AS machines, "
-    "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes " +
-    rt.MACHINE_MAINTENANCE_LEFT_FROM + "GROUP BY age_band ORDER BY downtime_minutes DESC",
+    "COALESCE(SUM(mj.downtime_minutes), 0) AS downtime_minutes "
+    + rt.MACHINE_MAINTENANCE_LEFT_FROM
+    + "GROUP BY age_band ORDER BY downtime_minutes DESC",
     "meter-consumption-share-by-kind | Meter consumption and cost share by kind | SELECT "
     "um.kind, COUNT(DISTINCT um.id) AS meters, "
-    "dec_round(dec_sum(mr.consumption), 2) AS consumption, " + rt.METER_COST_SUM +
-    rt.METER_READING_LEFT_FROM + rt.METER_KIND_GROUP,
+    "dec_round(dec_sum(mr.consumption), 2) AS consumption, "
+    + rt.METER_COST_SUM
+    + rt.METER_READING_LEFT_FROM
+    + rt.METER_KIND_GROUP,
     "largest-open-orders | Largest open orders by value | SELECT "
     "po.code AS order_code, b.code AS buyer, s.code AS style, po.quantity, "
     "po.quantity * po.unit_price_cents AS value_cents, "
-    "po.ship_date, po.status " + ORDER_BUYER_FROM +
-    rt.STYLE_JOIN + OPEN_ORDER_FILTER +
-    "ORDER BY value_cents DESC, order_code",
+    "po.ship_date, po.status "
+    + ORDER_BUYER_FROM
+    + rt.STYLE_JOIN
+    + OPEN_ORDER_FILTER
+    + "ORDER BY value_cents DESC, order_code",
     "worst-defect-inspections | Inspections with most defects found | SELECT "
     "i.code AS inspection, i.kind, i.result, i.sample_size, i.defects_found, "
-    "i.inspected_date, po.code AS order_code " + rt.INSPECTION_ORDER_FROM +
-    "ORDER BY i.defects_found DESC, inspection",
+    "i.inspected_date, po.code AS order_code "
+    + rt.INSPECTION_ORDER_FROM
+    + "ORDER BY i.defects_found DESC, inspection",
     "slowest-sample-decisions | Samples with longest decision lag | SELECT "
     "code, kind, status, sent_date, decision_date, round_no, "
     "CAST(julianday(decision_date) - julianday(sent_date) AS INTEGER) AS lag_days "
@@ -100,12 +116,14 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "largest-outstanding-invoices | Largest outstanding invoices | SELECT "
     "i.code AS invoice, b.code AS buyer, i.amount_cents, i.paid_cents, "
     "i.amount_cents - i.paid_cents AS outstanding_cents, i.due_date, i.status "
-    + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') "
+    + rt.INVOICE_BUYER_FROM
+    + "WHERE i.status NOT IN ('paid', 'void') "
     "ORDER BY outstanding_cents DESC, invoice",
     "highest-value-styles | Styles by open order value | SELECT b.currency, "
-    "s.code AS style, s.category, COUNT(po.id) AS orders, " +
-    rt.ORDER_VALUE_SUM + STYLE_ORDER_FROM +
-    "JOIN buyers b ON b.id=po.buyer_id WHERE po.status NOT IN ('closed', 'cancelled') "
+    "s.code AS style, s.category, COUNT(po.id) AS orders, "
+    + rt.ORDER_VALUE_SUM
+    + STYLE_ORDER_FROM
+    + "JOIN buyers b ON b.id=po.buyer_id WHERE po.status NOT IN ('closed', 'cancelled') "
     "GROUP BY b.currency, s.code, s.category ORDER BY value_cents DESC, style",
     "longest-available-rolls | Longest available fabric rolls | SELECT "
     "code, fabric_code, colour, length_m, width_cm, gsm, points, status "
@@ -113,8 +131,9 @@ AGEING_REPORTS: tuple[Report, ...] = reports(
     "ORDER BY length_m COLLATE DEC DESC, code",
     "dearest-trim-stock | Trim stock by unit cost | SELECT "
     "code, item_code, unit, quantity, unit_cost_cents, "
-    "quantity * unit_cost_cents AS stock_value_cents " + rt.TRIM_STOCK_FROM +
-    "ORDER BY unit_cost_cents DESC, code",
+    "quantity * unit_cost_cents AS stock_value_cents "
+    + rt.TRIM_STOCK_FROM
+    + "ORDER BY unit_cost_cents DESC, code",
     "soonest-expiring-certificates | Certificates expiring soonest | SELECT "
     "code, kind, issuer, issued_date, expiry_date, "
     "CAST(julianday(expiry_date) - julianday(:as_of) AS INTEGER) AS days_left "

@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-WORKPLACE_MODEL_CALCS = model_rows("quality",
+WORKPLACE_MODEL_CALCS = model_rows(
+    "quality",
     "living-wage-gap|monthly_wage_cents:i living_wage_cents:i workers:i|"
     "wage:positive_int,benchmark:positive_int,workers:positive_int|gap=benchmark - "
     "wage|living_wage_met below_living_wage gap <= 0|gap_per_worker_cents=max(gap, 0);"
@@ -108,10 +109,11 @@ WORKPLACE_MODEL_CALCS = model_rows("quality",
     "rate and timeliness against target.~A grievance mechanism workers trust resolves "
     "most cases and resolves them inside the stated target. Open backlog and late "
     "share are named separately: closing everything late is a different failure from "
-    "closing nothing."
+    "closing nothing.",
 )
 
-HIVIS_MODELS_CALCS = model_rows("quality",
+HIVIS_MODELS_CALCS = model_rows(
+    "quality",
     "hivis-background-area|garment_area_m2 fluorescent_area_m2|garment:positive,"
     "fluorescent:positive|share=fluorescent / garment * 100|hivis_class_area "
     "hivis_below_area fluorescent >= Decimal('0.8')|background_share_pct~=share;"

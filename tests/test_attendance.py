@@ -6,7 +6,8 @@ from tests.conftest import Cli
 
 
 def operator(cli: Cli, code: str, grade: str, efficiency: int) -> None:
-    cli.create( "line-operator",
+    cli.create(
+        "line-operator",
         operator_code=code,
         name=f"Operator {code}",
         skill_grade=grade,
@@ -15,7 +16,8 @@ def operator(cli: Cli, code: str, grade: str, efficiency: int) -> None:
 
 
 def entry(cli: Cli, hour: int, produced: int, present: int) -> None:
-    cli.create( "production-entry",
+    cli.create(
+        "production-entry",
         entry_date="2026-03-20",
         hour=hour,
         produced=produced,

@@ -77,7 +77,8 @@ def _factors(spec: str) -> dict[str, Fraction]:
         if not sep or kind not in KINDS or kind in factors:
             analysis.refuse_bad_requirement(
                 f"factor entry {entry!r} must name one utility kind once, as kind:kg_per_unit",
-                entry=entry)
+                entry=entry,
+            )
         factor = v.decimal_range(value.strip(), f"factors[{kind}]", "0", "1000000", allow_zero=True)
         factors[kind] = Fraction(factor)
     return factors
@@ -101,7 +102,9 @@ def _options(spec: str) -> list[_Option]:
         if len(parts) not in (4, 5) or not _NAME_RE.match(parts[0]) or parts[1] not in KINDS:
             analysis.refuse_bad_requirement(
                 f"option entry {entry!r} must be"
-                " name:kind:reduction_pct:cost_cents[:annual_saving_cents]", entry=entry)
+                " name:kind:reduction_pct:cost_cents[:annual_saving_cents]",
+                entry=entry,
+            )
         name, kind = parts[0], parts[1]
         if name in seen:
             analysis.refuse_bad_requirement(f"option {name!r} is stated twice", entry=entry)
@@ -149,7 +152,8 @@ def carbon_plan(
     ):
         analysis.refuse_bad_requirement(
             "state target_kg or target_reduction_pct, not both",
-            parameters=["target_kg", "target_reduction_pct"])
+            parameters=["target_kg", "target_reduction_pct"],
+        )
     stated_kg = (
         Fraction(v.decimal_range(target_kg, "target_kg", "0", "1000000000", allow_zero=True))
         if target_kg.strip()
@@ -221,7 +225,10 @@ def carbon_plan(
         kind = str(entry["utility_kind"])
         entry["share_pct"] = analysis.fraction_text(
             annual_by_kind[kind] * 100 / total_annual
-            if kind in annual_by_kind and total_annual else None, "0.01")
+            if kind in annual_by_kind and total_annual
+            else None,
+            "0.01",
+        )
 
     target = stated_kg if stated_kg is not None else total_annual * target_pct / 100
 
@@ -270,7 +277,8 @@ def carbon_plan(
                 "net_cost_cents": net,
                 "cost_per_kg_cents": analysis.fraction_text(per_kg, "0.0001"),
                 "marginal_cost_per_kg_cents": analysis.fraction_text(
-                    Fraction(net) / (taken * lifetime) if taken else None, "0.0001"),
+                    Fraction(net) / (taken * lifetime) if taken else None, "0.0001"
+                ),
                 "status": status,
             }
         )
@@ -292,12 +300,14 @@ def carbon_plan(
         window_kg_co2e=analysis.fraction_text(total_window, "0.001"),
         annual_kg_co2e=analysis.fraction_text(total_annual, "0.001"),
         target_kg_co2e=analysis.fraction_text(target, "0.001"),
-        target_reduction_pct=(analysis.fraction_text(target_pct, "0.01")
-                              if stated_kg is None else None),
+        target_reduction_pct=(
+            analysis.fraction_text(target_pct, "0.01") if stated_kg is None else None
+        ),
         selected_annual_kg=analysis.fraction_text(selected_kg, "0.001"),
         shortfall_kg=analysis.fraction_text(max(target - selected_kg, Fraction(0)), "0.001"),
         achieved_reduction_pct=analysis.fraction_text(
-            selected_kg * 100 / total_annual if total_annual else None, "0.01"),
+            selected_kg * 100 / total_annual if total_annual else None, "0.01"
+        ),
         remaining_annual_kg=analysis.fraction_text(total_annual - selected_kg, "0.001"),
         budget_cents=budget,
         lifetime_years=lifetime,
@@ -305,7 +315,8 @@ def carbon_plan(
         lifetime_saving_cents=lifetime_saving,
         net_cost_cents=gross_cost - lifetime_saving,
         selected_options=analysis.pluck(
-            (row for row in option_rows if row["status"] == "selected"), "option"),
+            (row for row in option_rows if row["status"] == "selected"), "option"
+        ),
         options=option_rows,
     )
 
@@ -338,9 +349,14 @@ def utility_cost_or_carbon(
         "lifetime_years": lifetime_years,
     }
     return analysis.mode_result(
-        mode, default="cost", other="carbon_plan", stated=stated, defaults=_CARBON_DEFAULTS,
+        mode,
+        default="cost",
+        other="carbon_plan",
+        stated=stated,
+        defaults=_CARBON_DEFAULTS,
         run_default=lambda: utility_cost_board(session, as_of=as_of, days=days),
-        run_other=lambda: carbon_plan(session, as_of=as_of, days=days, **stated))
+        run_other=lambda: carbon_plan(session, as_of=as_of, days=days, **stated),
+    )
 
 
 __all__ = ["carbon_plan", "utility_cost_or_carbon"]

@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-FABRIC_CONSTRUCTION_CALCS = model_rows("production",
+FABRIC_CONSTRUCTION_CALCS = model_rows(
+    "production",
     "knitting-production|feeders:i rpm:i courses_per_cm efficiency_bp:bp hours=8 "
     "width_m=1.8 gsm=180|feeders:positive_int,rpm:positive_int,courses_per_cm:positive,"
     "efficiency:bp_frac,hours:positive,width_m:positive,gsm:positive|"
@@ -103,7 +104,8 @@ FABRIC_CONSTRUCTION_CALCS = model_rows("production",
     "verdict names how much of the cloth the matching costs across the run.",
 )
 
-YARN_MODEL_CALCS = model_rows("production",
+YARN_MODEL_CALCS = model_rows(
+    "production",
     "yarn-count-convert|ne|ne:positive|tex=tex_from_ne(ne)|='fine' if ne >= 40 else "
     "'medium' if ne >= 20 else 'coarse'|ne~;tex~;denier~=tex * 9;dtex~=tex * 10;"
     "nm~=Decimal(1000) / tex|Convert English cotton count to tex, denier, dtex and Nm.",

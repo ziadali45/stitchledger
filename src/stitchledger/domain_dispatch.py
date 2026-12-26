@@ -69,20 +69,23 @@ class OpenWork:
 
 # Open orders with produced pieces: the one remaining-work definition
 # shared by dispatch, sequencing and the schedule capacity profile.
-OPEN_WORK_SQL = (
-    declared_sql("SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
+OPEN_WORK_SQL = declared_sql(
+    "SELECT po.code AS po, b.code AS buyer, s.code AS style, po.ship_date,"
     " po.quantity, s.smv_minutes,"
     " COALESCE((SELECT SUM(pe.produced) FROM production_entries pe"
-    "           WHERE pe.po_id = po.id), 0) AS produced", ORDER_FROM,
-    " JOIN buyers b ON b.id = po.buyer_id"
-    " JOIN styles s ON s.id = po.style_id", OPEN_PO_WHERE)
+    "           WHERE pe.po_id = po.id), 0) AS produced",
+    ORDER_FROM,
+    " JOIN buyers b ON b.id = po.buyer_id JOIN styles s ON s.id = po.style_id",
+    OPEN_PO_WHERE,
 )
 
 
 def open_work(session: Session) -> list[OpenWork]:
     """Open orders with produced pieces, in one set-based query."""
     _open_work_rows = session.fetchall(OPEN_WORK_SQL + ORDER_BY_SHIP_DATE)
-    return [ OpenWork( po=str(row["po"]),
+    return [
+        OpenWork(
+            po=str(row["po"]),
             buyer=str(row["buyer"]),
             style=str(row["style"]),
             ship_date=v.parse_date(row["ship_date"], "ship_date"),
@@ -98,8 +101,7 @@ def open_work(session: Session) -> list[OpenWork]:
 # shift, and a what-if exclusion names its line by code, so the code
 # travels with the row instead of a second lookup per simulation.
 ACTIVE_LINES_SQL = declared_sql(
-    "SELECT code, operators, shift_minutes FROM sewing_lines"
-    " WHERE status = 'active' ORDER BY code"
+    "SELECT code, operators, shift_minutes FROM sewing_lines WHERE status = 'active' ORDER BY code"
 )
 
 
@@ -144,13 +146,10 @@ def daily_capacity(
         # substitute for the floor they were added to.
         refuse(
             "no_active_lines",
-            f"excluding {exclude_line!r} leaves no active sewing line:"
-            " dispatch has no capacity",
+            f"excluding {exclude_line!r} leaves no active sewing line: dispatch has no capacity",
         )
     operators = sum(row_int(line, "operators") for line in included)
-    staffed = sum(
-        row_int(line, "operators") * row_int(line, "shift_minutes") for line in included
-    )
+    staffed = sum(row_int(line, "operators") * row_int(line, "shift_minutes") for line in included)
     # One division, of an exact integer numerator: the per-operator
     # day (average shift plus overtime) times the whole headcount.
     # Stated this way the no-simulation case divides back to exactly
@@ -168,7 +167,9 @@ def _dispatch_board_derived(
     """Derive dispatch capacity and the finished-order list."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
     work = open_work(session)
-    return {"capacity": capacity, "line_count": line_count,
+    return {
+        "capacity": capacity,
+        "line_count": line_count,
         "open_orders": len(work),
         "finished": [order.po for order in work if order.remaining_minutes == 0],
     }
@@ -176,7 +177,7 @@ def _dispatch_board_derived(
 
 dispatch_board = board_row(
     "dispatch_board",
-    declared_sql('SELECT * FROM (', OPEN_WORK_SQL, ') ORDER BY ship_date, po'),
+    declared_sql("SELECT * FROM (", OPEN_WORK_SQL, ") ORDER BY ship_date, po"),
     "po; buyer; style; ship_date;"
     " remaining_pieces=max(quantity - produced, 0);"
     " _minutes=remaining_pieces * dec(smv_minutes);"
@@ -260,7 +261,7 @@ def _dispatch_sequence_derived(
 # capacities are equal and the answer is the plain sequence.
 dispatch_sequence = board_row(
     "dispatch_sequence",
-    declared_sql('SELECT * FROM (', OPEN_WORK_SQL, ') ORDER BY ship_date, po'),
+    declared_sql("SELECT * FROM (", OPEN_WORK_SQL, ") ORDER BY ship_date, po"),
     "position=int(len([item for item in prior if item['_minutes'] > 0]) + 1);"
     " po; buyer; ship_date;"
     " _minutes=max(quantity - produced, 0) * dec(smv_minutes);"
@@ -288,8 +289,7 @@ dispatch_sequence = board_row(
     "   if baseline_state == 'on_time' and state == 'late'"
     "   else 'unchanged';"
     " simulated=simulated",
-    "'late' if n_state('late')"
-    " else 'on_time' if len(entries) > n_state('excluded') else 'clear'",
+    "'late' if n_state('late') else 'on_time' if len(entries) > n_state('excluded') else 'clear'",
     "rule=rule; active_lines=line_count;"
     " simulated_active_lines=simulated_line_count;"
     " daily_capacity_minutes=str(q(capacity));"

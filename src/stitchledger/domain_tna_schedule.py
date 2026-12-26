@@ -73,24 +73,36 @@ def critical_path(
     by_name: dict[str, MilestoneNode] = {}
     for node in nodes:
         if node.name in by_name:
-            refuse("cpm_duplicate_milestone", f"milestone {node.name!r} is declared twice",
-                milestone=node.name)
+            refuse(
+                "cpm_duplicate_milestone",
+                f"milestone {node.name!r} is declared twice",
+                milestone=node.name,
+            )
         if node.duration_days < 0:
-            fail("out_of_range", f"milestone {node.name!r} has a negative duration",
-                milestone=node.name, duration_days=node.duration_days)
+            fail(
+                "out_of_range",
+                f"milestone {node.name!r} has a negative duration",
+                milestone=node.name,
+                duration_days=node.duration_days,
+            )
         if node.release_finish_day is not None and node.fixed_finish_day is not None:
-            refuse("cpm_conflicting_finish",
+            refuse(
+                "cpm_conflicting_finish",
                 f"milestone {node.name!r} states both a release and a fixed finish",
-                milestone=node.name)
+                milestone=node.name,
+            )
         by_name[node.name] = node
     successors: dict[str, list[str]] = {name: [] for name in by_name}
     indegree: dict[str, int] = {}
     for node in nodes:
         for predecessor in node.predecessors:
             if predecessor not in by_name:
-                refuse("cpm_unknown_predecessor",
+                refuse(
+                    "cpm_unknown_predecessor",
                     f"milestone {node.name!r} depends on unknown {predecessor!r}",
-                    milestone=node.name, predecessor=predecessor)
+                    milestone=node.name,
+                    predecessor=predecessor,
+                )
             successors[predecessor].append(node.name)
         indegree[node.name] = len(node.predecessors)
     # Kahn topological order, input order among ready nodes so the
@@ -122,9 +134,7 @@ def critical_path(
     latest_finish: dict[str, int] = {}
     for name in reversed(order):
         node = by_name[name]
-        latest_finish[name] = min(
-            (latest_start[s] for s in successors[name]), default=deadline_day
-        )
+        latest_finish[name] = min((latest_start[s] for s in successors[name]), default=deadline_day)
         latest_start[name] = latest_finish[name] - node.duration_days
     floats = {
         name: latest_start[name] - (earliest_finish[name] - by_name[name].duration_days)
@@ -175,8 +185,9 @@ def _tna_nodes(
         gap = (planned - previous_planned).days if previous_planned is not None else 0
         predecessors = (previous_name,) if previous_name is not None else ()
         if status == "done":
-            node = MilestoneNode(name, gap, predecessors,
-                fixed_finish_day=((done or planned) - anchor).days)
+            node = MilestoneNode(
+                name, gap, predecessors, fixed_finish_day=((done or planned) - anchor).days
+            )
         elif status == "waived":
             node = MilestoneNode(name, 0, predecessors)
         else:
@@ -190,12 +201,7 @@ def _tna_nodes(
 
 
 def critical_path_payload(
-    rows: list[dict[str, object]],
-    *,
-    ship: date,
-    as_of: date,
-    delay_milestone: str,
-    delay_days: int,
+    rows: list[dict[str, object]], *, ship: date, as_of: date, delay_milestone: str, delay_days: int
 ) -> Payload | None:
     """CPM board for one PO's TNA rows, plus an optional delay simulation.
 
@@ -217,14 +223,20 @@ def critical_path_payload(
     if delay_milestone:
         known = {name: status for name, status, _, _ in milestones}
         if delay_milestone not in known:
-            refuse("unknown_milestone",
+            refuse(
+                "unknown_milestone",
                 f"no TNA milestone {delay_milestone!r} on this purchase order",
-                milestone=delay_milestone, known=sorted(known))
+                milestone=delay_milestone,
+                known=sorted(known),
+            )
         if known[delay_milestone] not in {"pending", "blocked"}:
-            refuse("milestone_not_delayable",
+            refuse(
+                "milestone_not_delayable",
                 f"milestone {delay_milestone!r} is {known[delay_milestone]}; "
                 "only open milestones can slip",
-                milestone=delay_milestone, status=known[delay_milestone])
+                milestone=delay_milestone,
+                status=known[delay_milestone],
+            )
     if not milestones:
         return None
     anchor = milestones[0][2]
@@ -233,23 +245,27 @@ def critical_path_payload(
     def on(day: int) -> str:
         return (anchor + timedelta(days=day)).isoformat()
 
-    baseline = critical_path(_tna_nodes(milestones, anchor=anchor, as_of=as_of),
-        deadline_day=deadline_day)
+    baseline = critical_path(
+        _tna_nodes(milestones, anchor=anchor, as_of=as_of), deadline_day=deadline_day
+    )
     projected_day = max(s.earliest_finish_day for s in baseline)
     status_by_name = {name: status for name, status, _, _ in milestones}
     planned_by_name = {name: planned for name, _, planned, _ in milestones}
     # Completed or waived milestones cannot drive the remaining finish,
     # so the named critical path is the open milestones at minimum float.
     critical_names = [
-        s.name for s in baseline
-        if s.critical and status_by_name[s.name] in {"pending", "blocked"}
+        s.name for s in baseline if s.critical and status_by_name[s.name] in {"pending", "blocked"}
     ]
     simulation: Payload | None = None
     if delay_milestone:
         baseline_finish = {s.name: s.earliest_finish_day for s in baseline}
         delayed = critical_path(
-            _tna_nodes(milestones, anchor=anchor, as_of=as_of,
-                delay_finish_day={delay_milestone: baseline_finish[delay_milestone] + delay_days}),
+            _tna_nodes(
+                milestones,
+                anchor=anchor,
+                as_of=as_of,
+                delay_finish_day={delay_milestone: baseline_finish[delay_milestone] + delay_days},
+            ),
             deadline_day=deadline_day,
         )
         delayed_finish = {s.name: s.earliest_finish_day for s in delayed}
@@ -357,25 +373,31 @@ def resource_constrained_schedule(
     placement beyond the horizon is a typed refusal.
     """
     if daily_capacity_minutes <= 0:
-        refuse("no_sewing_capacity",
+        refuse(
+            "no_sewing_capacity",
             "daily sewing capacity must be positive to schedule against",
-            daily_capacity_minutes=str(daily_capacity_minutes))
+            daily_capacity_minutes=str(daily_capacity_minutes),
+        )
     seen: set[str] = set()
     for job in jobs:
         if job.code in seen:
-            refuse("capacity_duplicate_order", f"order {job.code!r} is scheduled twice",
-                po=job.code)
+            refuse(
+                "capacity_duplicate_order", f"order {job.code!r} is scheduled twice", po=job.code
+            )
         seen.add(job.code)
         if job.work_minutes < 0 or job.tail_days < 0:
-            fail("out_of_range", f"order {job.code!r} has negative work or tail",
-                po=job.code, work_minutes=str(job.work_minutes), tail_days=job.tail_days)
+            fail(
+                "out_of_range",
+                f"order {job.code!r} has negative work or tail",
+                po=job.code,
+                work_minutes=str(job.work_minutes),
+                tail_days=job.tail_days,
+            )
     used: dict[date, Decimal] = {}
     placed: dict[str, CapacityAllocation] = {}
     for job in sorted(jobs, key=lambda j: (j.ship_date, j.code)):
         alone_days = int(
-            (job.work_minutes / daily_capacity_minutes).to_integral_value(
-                rounding=ROUND_CEILING
-            )
+            (job.work_minutes / daily_capacity_minutes).to_integral_value(rounding=ROUND_CEILING)
         )
         unconstrained_finish = job.release_date + timedelta(days=max(alone_days - 1, 0))
         remaining = job.work_minutes
@@ -384,10 +406,13 @@ def resource_constrained_schedule(
         started = remaining == 0
         while remaining > 0:
             if (day - job.release_date).days > _CAPACITY_HORIZON_DAYS:
-                refuse("capacity_horizon_exceeded",
+                refuse(
+                    "capacity_horizon_exceeded",
                     f"order {job.code!r} cannot finish within "
                     f"{_CAPACITY_HORIZON_DAYS} days of its release on this pool",
-                    po=job.code, release_date=job.release_date.isoformat())
+                    po=job.code,
+                    release_date=job.release_date.isoformat(),
+                )
             available = daily_capacity_minutes - used.get(day, Decimal(0))
             if available > 0:
                 taken = min(available, remaining)

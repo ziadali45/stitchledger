@@ -71,9 +71,12 @@ def picked(source: Mapping[str, object], *names: str, **renamed: str) -> Payload
     return fields
 
 
-def field_values(source: dict[str, object],
-                 convert: Callable[[dict[str, object], str], object],
-                 *names: str, **renamed: str) -> Payload:
+def field_values(
+    source: dict[str, object],
+    convert: Callable[[dict[str, object], str], object],
+    *names: str,
+    **renamed: str,
+) -> Payload:
     """Stated fields read through a typed row accessor, in order.
 
     The accessor (``row_int``, ``row_text``) still judges every
@@ -85,9 +88,9 @@ def field_values(source: dict[str, object],
     return fields
 
 
-def field_tuple(source: dict[str, object],
-                convert: Callable[[dict[str, object], str], R],
-                *names: str) -> tuple[R, ...]:
+def field_tuple(
+    source: dict[str, object], convert: Callable[[dict[str, object], str], R], *names: str
+) -> tuple[R, ...]:
     """Stated columns read through a typed accessor, for unpacking.
 
     A board that works with several legs of one row names them

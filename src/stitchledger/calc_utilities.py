@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_UTILITIES_ROWS_1 = model_rows("planning",
+_UTILITIES_ROWS_1 = model_rows(
+    "planning",
     "power-factor-penalty|apparent_kva power_factor_bp:bp target_bp:bp=9500 "
     "penalty_cents_per_kvar:i=0|apparent:positive:apparent_kva,"
     "pf:bp_frac:power_factor_bp,target:bp_frac:target_bp,"
@@ -46,7 +47,8 @@ _UTILITIES_ROWS_1 = model_rows("planning",
 )
 
 
-_UTILITIES_ROWS_2 = model_rows("planning",
+_UTILITIES_ROWS_2 = model_rows(
+    "planning",
     "air-leak-cost|"
     "leak_litres_per_second hours_per_day:i=24 cost_cents_per_kwh:i=12 kw_per_litre_second=0.3|"
     "leak:positive:leak_litres_per_second,air_leak_hours:integer:hours_per_day,"

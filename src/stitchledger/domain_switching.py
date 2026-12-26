@@ -119,11 +119,14 @@ class SwitchingReplay:
 def _buyer_lots(session: Session) -> dict[str, list[LotResult]]:
     """Closed final/pre-shipment lots grouped by buyer, one query."""
     _buyer_lots_rows = session.fetchall(
-        declared_sql("SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
-        " FROM inspections i"
-        " JOIN purchase_orders po ON po.id = i.po_id", rt.ORDER_BUYER_JOIN,
-        " WHERE i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
-        " ORDER BY b.code, i.inspected_date, i.id")
+        declared_sql(
+            "SELECT b.code AS buyer, i.code, po.code AS po, i.inspected_date, i.result"
+            " FROM inspections i"
+            " JOIN purchase_orders po ON po.id = i.po_id",
+            rt.ORDER_BUYER_JOIN,
+            " WHERE i.kind IN ('final', 'pre_shipment') AND i.status = 'closed'"
+            " ORDER BY b.code, i.inspected_date, i.id",
+        )
     )
     grouped: dict[str, list[LotResult]] = {}
     for row in _buyer_lots_rows:
@@ -177,7 +180,8 @@ def switching_board(session: Session, *, as_of: date) -> BoardResult:
         switching_board_verdict = "normal_or_reduced"
     else:
         switching_board_verdict = "no_history"
-    return board_payload( as_of,
+    return board_payload(
+        as_of,
         switching_board_rows,
         switching_board_verdict,
         buyers=len(switching_board_rows),
@@ -208,7 +212,8 @@ def buyer_switching(session: Session, buyer_id: int, *, as_of: date) -> BoardRes
                 "trigger": trigger,
             }
         )
-    return replay.state, dated_payload( as_of,
+    return replay.state, dated_payload(
+        as_of,
         buyer=switching_buyer["code"],
         state=replay.state,
         lots_judged=len(buyer_switching_lots),
@@ -237,7 +242,8 @@ def rectifying_plan(session: Session, po_id: int, *, defect_rate_pct: str = "2.5
         {"po_id": po_id},
     )
     if rectifying_row is None:
-        refuse("no_final_inspection",
+        refuse(
+            "no_final_inspection",
             f"purchase order {plan_order['code']} has no final or pre-shipment inspection plan",
             po=str(plan_order["code"]),
         )

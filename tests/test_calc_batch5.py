@@ -50,7 +50,7 @@ def test_batch5_cases() -> None:
 
 BATCH5_REFUSALS = refusal_rows(
     "marker-loss-cost|consumption_m_per_garment=1.2;actual_efficiency_bp=9000;"
-    "achievable_efficiency_bp=8500;fabric_cents_per_m=200;quantity=1000|out_of_range",
+    "achievable_efficiency_bp=8500;fabric_cents_per_m=200;quantity=1000|out_of_range"
 )
 
 

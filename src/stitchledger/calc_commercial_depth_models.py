@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-LC_FREIGHT_MODEL_CALCS = model_rows("finance",
+LC_FREIGHT_MODEL_CALCS = model_rows(
+    "finance",
     "lc-confirmation-fee|lc_amount:m confirm_bp:bp validity_days:i minimum_fee:m=0|"
     "lc_cents:positive_int,confirm_rate:bp_frac,validity_days:positive_int,"
     "minimum_cents:integer|quarters=(validity_days + 89) // 90;"
@@ -102,7 +103,8 @@ LC_FREIGHT_MODEL_CALCS = model_rows("finance",
     "the most the factory can be charged over the term.",
 )
 
-MARGIN_TERMS_MODEL_CALCS = model_rows("finance",
+MARGIN_TERMS_MODEL_CALCS = model_rows(
+    "finance",
     "contribution-after-chargebacks|price:m cost:m chargeback_bp:bp units:i|"
     "price_cents:positive_int,cost_cents:integer,chargeback_rate:bp_frac,"
     "unit_count:positive_int|chargeback=Decimal(price_cents) * chargeback_rate;"
@@ -183,7 +185,8 @@ MARGIN_TERMS_MODEL_CALCS = model_rows("finance",
     "capital rate over the defect-liability months states its real value.",
 )
 
-FX_COMMERCIAL_MODEL_CALCS = model_rows("finance",
+FX_COMMERCIAL_MODEL_CALCS = model_rows(
+    "finance",
     "fx-exposure-at-risk|exposure:m shock_bp:bp hedged_bp:bp|"
     "exposure_cents:positive_int,shock_rate:bp_frac,hedged_rate:bp_frac|"
     "unhedged=Decimal(exposure_cents) * (1 - hedged_rate);loss=unhedged * shock_rate|"

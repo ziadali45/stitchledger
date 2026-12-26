@@ -30,23 +30,39 @@ def oracle(window_hours: int, shiftable_bp: int, peak: str, offpeak: str) -> dic
     shiftable = peak_kwh * Decimal(shiftable_bp) / 10000
     cents = lambda amount: int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP))  # noqa: E731
     current = cents(peak_kwh * Decimal(peak) + (total - peak_kwh) * Decimal(offpeak))
-    planned = cents((peak_kwh - shiftable) * Decimal(peak)
-                    + (total - peak_kwh + shiftable) * Decimal(offpeak))
-    return {"total": total, "peak_kwh": peak_kwh, "shiftable": shiftable,
-            "current": current, "planned": planned, "saving": current - planned}
+    planned = cents(
+        (peak_kwh - shiftable) * Decimal(peak) + (total - peak_kwh + shiftable) * Decimal(offpeak)
+    )
+    return {
+        "total": total,
+        "peak_kwh": peak_kwh,
+        "shiftable": shiftable,
+        "current": current,
+        "planned": planned,
+        "saving": current - planned,
+    }
 
 
 def plan(cli: Cli, *extra: str) -> dict:
-    return cli.ok("energy", "load-shift", "--period", "2026-03",
-                  "--peak-rate-cents-per-kwh", "30",
-                  "--offpeak-rate-cents-per-kwh", "10", *extra)
+    return cli.ok(
+        "energy",
+        "load-shift",
+        "--period",
+        "2026-03",
+        "--peak-rate-cents-per-kwh",
+        "30",
+        "--offpeak-rate-cents-per-kwh",
+        "10",
+        *extra,
+    )
 
 
 def test_load_shift_plan_exact_cents(factory: Cli) -> None:
     seed(factory)
     # A water meter's readings never enter an electricity load plan.
-    factory.utility_meter("WATER-1", name="Main water", kind="water", unit="m3",
-                          rate_cents_per_unit="0.30")
+    factory.utility_meter(
+        "WATER-1", name="Main water", kind="water", unit="m3", rate_cents_per_unit="0.30"
+    )
     reading(factory, "RD-W1", "2026-02-28", "500", meter="WATER-1")
     reading(factory, "RD-W2", "2026-03-31", "900", meter="WATER-1")
     expected = oracle(4, 3000, "30", "10")
@@ -84,9 +100,19 @@ def test_peak_cap_simulation_reachable_and_unreachable(factory: Cli) -> None:
     # Cap 7 kW: excess 720 + 672 = 1392 kWh, only 330 can move, spent
     # on the highest interval first: (2400-330)/240 = 8.625 kW remains.
     short = factory.negative(
-        "energy", "load-shift", "--period", "2026-03",
-        "--peak-rate-cents-per-kwh", "30", "--offpeak-rate-cents-per-kwh", "10",
-        "--shiftable-bp", "3000", "--peak-cap-kw", "7")
+        "energy",
+        "load-shift",
+        "--period",
+        "2026-03",
+        "--peak-rate-cents-per-kwh",
+        "30",
+        "--offpeak-rate-cents-per-kwh",
+        "10",
+        "--shiftable-bp",
+        "3000",
+        "--peak-cap-kw",
+        "7",
+    )
     assert short["verdict"] == "peak_cap_unreachable"
     sim = short["rows"][0]["cap_simulation"]
     assert sim["excess_kwh"] == "1392.000" and sim["moved_kwh"] == "330.000"
@@ -100,21 +126,37 @@ def test_load_shift_refusals_and_empty(factory: Cli) -> None:
     base = ("energy", "load-shift", "--period", "2026-03")
     rates = {"peak_rate_cents_per_kwh": "30", "offpeak_rate_cents_per_kwh": "10"}
     for fields, expect, error in (
-        ({"peak_rate_cents_per_kwh": "10", "offpeak_rate_cents_per_kwh": "10"},
-         1, "tariff_window_inverted"),
+        (
+            {"peak_rate_cents_per_kwh": "10", "offpeak_rate_cents_per_kwh": "10"},
+            1,
+            "tariff_window_inverted",
+        ),
         ({**rates, "peak_start_hour": "21", "peak_end_hour": "17"}, 1, "peak_window_empty"),
         ({**rates, "shiftable_bp": "10001"}, 2, "out_of_range"),
         ({**rates, "peak_cap_kw": "0"}, 2, "out_of_range"),
     ):
         factory.refused(*base, expect=expect, error=error, **fields)
-    none = factory.negative("energy", "load-shift", "--period", "2026-01",
-                            "--peak-rate-cents-per-kwh", "30",
-                            "--offpeak-rate-cents-per-kwh", "10")
+    none = factory.negative(
+        "energy",
+        "load-shift",
+        "--period",
+        "2026-01",
+        "--peak-rate-cents-per-kwh",
+        "30",
+        "--offpeak-rate-cents-per-kwh",
+        "10",
+    )
     assert none["verdict"] == "no_readings"
     assert none["rows"] == [] and none["saving_cents"] == 0
     # Zero shiftable share is a stated answer, not a saving.
-    zero = factory.negative(*base, "--peak-rate-cents-per-kwh", "30",
-                            "--offpeak-rate-cents-per-kwh", "10",
-                            "--shiftable-bp", "0")
+    zero = factory.negative(
+        *base,
+        "--peak-rate-cents-per-kwh",
+        "30",
+        "--offpeak-rate-cents-per-kwh",
+        "10",
+        "--shiftable-bp",
+        "0",
+    )
     assert zero["verdict"] == "no_shiftable_saving"
     assert zero["saving_cents"] == 0

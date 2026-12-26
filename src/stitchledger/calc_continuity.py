@@ -55,7 +55,8 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     if usable <= 0:
         fail("bad_width", "selvedge consumes the whole fabric width")
     if marker > usable:
-        return "marker_too_wide", { "usable_width_cm": v.quantize(usable, "0.01"),
+        return "marker_too_wide", {
+            "usable_width_cm": v.quantize(usable, "0.01"),
             "shortfall_cm": v.quantize(marker - usable, "0.01"),
             "utilisation_pct": pct(marker, usable),
         }
@@ -66,7 +67,8 @@ def roll_width_utilisation(values: Values) -> CalcResult:
     }
 
 
-_CONTINUITY_ROWS_1 = model_rows("planning",
+_CONTINUITY_ROWS_1 = model_rows(
+    "planning",
     "splice-allowance|lay_length_m plies:i splice_overlap_m=0.3 rolls_per_lay:i=2|"
     "lay_length:positive:lay_length_m,plies:positive_int:plies,"
     "overlap:decimal:splice_overlap_m,rolls:positive_int:rolls_per_lay|splices=rolls - 1;"
@@ -105,7 +107,7 @@ _CONTINUITY_ROWS_1 = model_rows("planning",
     "plies_lot_a_per_10=plies_a;plies_lot_b_per_10=10 - plies_a|Blend two shade lots pro-rata "
     "when neither covers the lay alone.~Spreading the short lot evenly through the lay "
     "(alternate plies) reads as one shade, exhausting it first reads as a step change halfway "
-    "through the bundle. The ratio states plies per lot in a ten-ply repeat."
+    "through the bundle. The ratio states plies per lot in a ten-ply repeat.",
 )
 
 CONTINUITY_CALCS = calcs_from(__name__) + _CONTINUITY_ROWS_1

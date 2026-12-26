@@ -20,7 +20,8 @@ def test_valid_declared_row_registers() -> None:
     assert [calc.name for calc in calcs] == ["probe-row"]
 
 
-@pytest.mark.parametrize( "row",
+@pytest.mark.parametrize(
+    "row",
     [
         # Unknown name in a derived expression (typo of rate).
         GOOD_ROW.replace("total=count * rate", "total=count * raet"),
@@ -64,11 +65,7 @@ def test_duplicate_parameter_refuses_at_registration() -> None:
 def test_board_helper_typo_refuses_at_declaration() -> None:
     with pytest.raises(StitchError) as caught:
 
-        @board(
-            "SELECT code, qty FROM probe",
-            "code;share=pct_off(qty, total_qty)",
-            "'ok'",
-        )
+        @board("SELECT code, qty FROM probe", "code;share=pct_off(qty, total_qty)", "'ok'")
         def probe_board(session: object, *, as_of: object) -> None:
             """Probe board."""
 
@@ -86,7 +83,8 @@ def test_board_field_repeat_refuses_at_declaration() -> None:
     assert caught.value.code == "bad_board_row"
 
 
-@pytest.mark.parametrize( ("board_params", "derive"),
+@pytest.mark.parametrize(
+    ("board_params", "derive"),
     [
         # Unknown parameter kind.
         ("days:integer=30:1..90", ""),

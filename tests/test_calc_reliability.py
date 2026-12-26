@@ -50,8 +50,7 @@ RELIABILITY_REFUSALS = refusal_rows(
     "good_pieces=10|bad_downtime",
     "oee-score|planned_minutes=480;downtime_minutes=0;ideal_pieces=1000;actual_pieces=10;"
     "good_pieces=11|bad_counts",
-    "downtime-cost|downtime_hours=0;bottleneck_pieces_per_hour=120;"
-    "contribution_cents_per_piece=85",
+    "downtime-cost|downtime_hours=0;bottleneck_pieces_per_hour=120;contribution_cents_per_piece=85",
     "replacement-payback|new_machine_cost_cents=600000;annual_downtime_hours=0;"
     "downtime_cost_cents_per_hour=5000|no_saving",
 )

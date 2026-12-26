@@ -349,5 +349,3 @@ SWIM_CASES = calc_rows(
 @calc_cases(SWIM_CASES, group="production")
 def test_swimwear_exact_outcomes() -> None:
     """Swimwear case table above carries the exact assertions."""
-
-

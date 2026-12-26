@@ -24,7 +24,8 @@ from stitchledger.calc_working_capital_models import (
 )
 from stitchledger.engine import calcs_from, model_rows
 
-_FINANCE_ROWS_1 = model_rows("finance",
+_FINANCE_ROWS_1 = model_rows(
+    "finance",
     "garment-cost|consumption_m fabric_price_cents_per_m:i wastage_bp:bp=300 trims_cents:i "
     "smv_minutes labour_rate_cents_per_minute:i overhead_bp:bp=1000|"
     "consumption:decimal:consumption_m,fabric_price:integer+dec:fabric_price_cents_per_m,"
@@ -91,13 +92,8 @@ _FINANCE_ROWS_1 = model_rows("finance",
 )
 
 
-
-
-
-
-
-
-_FINANCE_ROWS_2 = model_rows("finance",
+_FINANCE_ROWS_2 = model_rows(
+    "finance",
     "margin|price_cents:i cost_cents:i|price:positive_int+dec:price_cents,"
     "cost:integer+dec:cost_cents|-|-|margin_cents=int(price - cost);margin_pct=pct(price - "
     "cost, price);markup_pct=pct(price - cost, cost) if cost else Decimal(0)|Margin and markup "
@@ -149,7 +145,9 @@ _FINANCE_ROWS_2 = model_rows("finance",
 )
 
 FINANCE_CALCS = (
-    calcs_from(__name__) + _FINANCE_ROWS_1 + _FINANCE_ROWS_2
+    calcs_from(__name__)
+    + _FINANCE_ROWS_1
+    + _FINANCE_ROWS_2
     + CASH_CALCS
     + COMMERCIAL_MODEL_CALCS
     + TRADE_CALCS

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "hivis-background-area|garment_area_m2,fluorescent_area_m2",
+CASES = calc_rows(
+    "hivis-background-area|garment_area_m2,fluorescent_area_m2",
     "1.4;0.85|background_share_pct=60.71;fluorescent_area_m2=0.850;verdict=hivis_class_area",
     "hivis-tape-length|tape_bands,torso_circumference_m,sleeve_bands,sleeve_circumference_m",
     "2;1.15;2;0.42|tape_length_m=3.140;torso_tape_m=2.300;verdict=tape_standard",
@@ -44,7 +45,8 @@ def test_hivis_models_exact_outcomes() -> None:
     """Case table above carries the exact assertions."""
 
 
-REFUSALS = refusal_rows( "hivis-background-area|garment_area_m2=0;fluorescent_area_m2=0.85",
+REFUSALS = refusal_rows(
+    "hivis-background-area|garment_area_m2=0;fluorescent_area_m2=0.85",
     "hivis-tape-length|tape_bands=0;torso_circumference_m=1.15;sleeve_bands=2;"
     "sleeve_circumference_m=0.42",
     "hivis-tape-area|tape_length_m=0;tape_width_mm=50",

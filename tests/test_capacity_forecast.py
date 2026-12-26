@@ -156,9 +156,5 @@ def test_forecast_refusals(factory: Cli) -> None:
         ({"efficiency_bp": 0}, 1, "zero_efficiency"),
     ):
         factory.refused(
-            "schedule capacity-forecast",
-            as_of="2026-03-30",
-            expect=expect,
-            error=error,
-            **fields,
+            "schedule capacity-forecast", as_of="2026-03-30", expect=expect, error=error, **fields
         )

@@ -108,7 +108,8 @@ def first_fit_decreasing(values: Values) -> CalcResult:
         raise out_of_range("carton_kg entries must be positive")
     overweight = [carton for carton in cartons if carton > first_fit_capacity]
     if overweight:
-        fail("carton_over_capacity",
+        fail(
+            "carton_over_capacity",
             f"{len(overweight)} carton(s) exceed the {first_fit_capacity} kg capacity",
         )
     pallets: list[Decimal] = []
@@ -170,7 +171,8 @@ def knapsack_carton(values: Values) -> CalcResult:
     chosen.reverse()
     best = table[-1]
     packed_weight = sum(weights[item - 1] for item in chosen)
-    return "full_value" if len(chosen) == items else "subset_chosen", { "items": items,
+    return "full_value" if len(chosen) == items else "subset_chosen", {
+        "items": items,
         "chosen": ",".join(str(item) for item in chosen),
         "packed_items": len(chosen),
         "packed_weight_g": packed_weight,

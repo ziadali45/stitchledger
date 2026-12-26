@@ -66,8 +66,7 @@ def _kind_summary(kind: str, certs: list[Payload], as_of: date) -> Payload:
     # The renewal after the gap, whether the gap is current or the
     # next one: an interval starting after the first uncovered day.
     renewal = next(
-        (iv[0] for iv in merged if first_uncovered is not None and iv[0] > first_uncovered),
-        None,
+        (iv[0] for iv in merged if first_uncovered is not None and iv[0] > first_uncovered), None
     )
     if renewal is None and first_uncovered is None and merged:
         renewal = merged[0][0]
@@ -288,10 +287,7 @@ def compliance_graph(
             if finding["buyer_id"] is None or finding["buyer_id"] == order["buyer_id"]:
                 entries.append(
                     _finding_entry(
-                        finding,
-                        actions_by_finding.get(row_int(finding, "id"), []),
-                        order,
-                        as_of,
+                        finding, actions_by_finding.get(row_int(finding, "id"), []), order, as_of
                     )
                 )
         blockers = [entry for entry in entries if entry["blocking"]]
@@ -417,9 +413,7 @@ def compliance_graph(
         ),
         "open_orders": len(chains),
         "blocked_orders": blocked_orders,
-        "pieces_blocked": sum(
-            int(str(chain["quantity"])) for chain in chains if chain["blocked"]
-        ),
+        "pieces_blocked": sum(int(str(chain["quantity"])) for chain in chains if chain["blocked"]),
         "chains": chains,
         "ranked_blockers": ranked_blockers,
         "certificate_kinds": kind_summaries,

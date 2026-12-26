@@ -208,9 +208,7 @@ def test_cut_reconciliation_counts(factory: Cli) -> None:
 
 
 def test_line_operator_skill_records(factory: Cli) -> None:
-    operator = factory.line_operator(
-        operator_code="OP-01", name="Mona", efficiency_bp=9200
-    )
+    operator = factory.line_operator(operator_code="OP-01", name="Mona", efficiency_bp=9200)
     assert operator["status"] == "active"
     assert operator["efficiency_bp"] == 9200
     factory.ok("line-operator transition", key=str(operator["id"]), to="absent")

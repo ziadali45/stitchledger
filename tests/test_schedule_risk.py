@@ -11,9 +11,11 @@ def tna_task(
     factory: Cli,
     name: str,
     owner: str,
-    planned: str, *,
+    planned: str,
+    *,
     status: str = "pending",
-    done_date: str | None = None) -> None:
+    done_date: str | None = None,
+) -> None:
     created = factory.tna_task(name=name, owner=owner, planned_date=planned)
     key = str(created["id"])
     if done_date is not None:
@@ -159,7 +161,8 @@ def test_booking_cutoff_states(factory: Cli) -> None:
 
 
 def test_booking_cutoff_loaded_past_cutoff_is_ready(
-    factory: Cli, final_accepted: Cli, packed: Cli) -> None:
+    factory: Cli, final_accepted: Cli, packed: Cli
+) -> None:
     booking(factory, "BK-LOAD", "PO-1", "2026-03-27", "2026-03-30", "2026-04-24")
     factory.ok("shipment-booking transition", key="BK-LOAD", to="confirmed")
     factory.ok("shipment-booking advance", key="BK-LOAD", to_status="loaded")
@@ -212,7 +215,8 @@ def test_capacity_profile_infeasible_prices_shortfall(factory: Cli) -> None:
     assert payload["first_infeasible_week"] == "2026-03-30"
     assert payload["max_shortfall_minutes"] == "6500.00"
     assert payload["extra_daily_minutes"] == "1300.00"
-    only_row( payload,
+    only_row(
+        payload,
         cumulative_load_pct="208.33",
         cumulative_slack_minutes="-6500.00",
         state="infeasible",
@@ -225,10 +229,8 @@ def test_capacity_profile_tight_band(factory: Cli) -> None:
         "schedule capacity-profile", as_of="2026-03-30", horizon_weeks=1, efficiency_bp=2200
     )
     assert payload["verdict"] == "tight_present"
-    only_row( payload,
-        cumulative_capacity_minutes="13200.00",
-        cumulative_load_pct="94.70",
-        state="tight",
+    only_row(
+        payload, cumulative_capacity_minutes="13200.00", cumulative_load_pct="94.70", state="tight"
     )
 
 
@@ -251,7 +253,8 @@ def test_capacity_profile_finished_order_needs_no_capacity(factory: Cli) -> None
 
 
 def test_capacity_profile_refusals(factory: Cli) -> None:
-    factory.refused( "schedule capacity-profile",
+    factory.refused(
+        "schedule capacity-profile",
         as_of="2026-03-30",
         horizon_weeks=0,
         expect=2,

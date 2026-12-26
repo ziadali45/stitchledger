@@ -74,9 +74,7 @@ def _parse_consolidate(spec: str) -> tuple[list[_ContainerOption], list[_Shipmen
         name, sep, body = part.partition("=")
         name = name.strip()
         if not sep or name not in ("containers", "shipments") or name in sections:
-            _bad_spec(
-                "consolidate must state containers=...;shipments=... exactly once each"
-            )
+            _bad_spec("consolidate must state containers=...;shipments=... exactly once each")
         sections[name] = body.strip()
     if set(sections) != {"containers", "shipments"}:
         _bad_spec("consolidate must state containers=...;shipments=... exactly once each")
@@ -86,9 +84,7 @@ def _parse_consolidate(spec: str) -> tuple[list[_ContainerOption], list[_Shipmen
     for row in sections["containers"].split(","):
         fields = [field.strip() for field in row.split(":")]
         if len(fields) != 5 or not all(fields):
-            _bad_spec(
-                f"container row {row!r} must be name:max_kg:max_cbm:cost_cents:transit_days"
-            )
+            _bad_spec(f"container row {row!r} must be name:max_kg:max_cbm:cost_cents:transit_days")
         name = v.require_code(fields[0], "consolidate container")
         if name in seen:
             _bad_spec(f"container option {name} is stated twice")
@@ -98,9 +94,7 @@ def _parse_consolidate(spec: str) -> tuple[list[_ContainerOption], list[_Shipmen
                 name=name,
                 max_kg=v.decimal_range(fields[1], "consolidate max_kg", "0.001", "100000"),
                 max_cbm=v.decimal_range(fields[2], "consolidate max_cbm", "0.001", "1000"),
-                cost_cents=v.positive_int(
-                    fields[3], "consolidate cost_cents", high=1_000_000_000
-                ),
+                cost_cents=v.positive_int(fields[3], "consolidate cost_cents", high=1_000_000_000),
                 transit_days=v.positive_int(fields[4], "consolidate transit_days", high=365),
             )
         )
@@ -131,11 +125,7 @@ def _parse_consolidate(spec: str) -> tuple[list[_ContainerOption], list[_Shipmen
 
 
 def _cheapest_fit(
-    options: list[_ContainerOption],
-    kg: Decimal,
-    cbm: Decimal,
-    earliest_deadline: date,
-    as_of: date,
+    options: list[_ContainerOption], kg: Decimal, cbm: Decimal, earliest_deadline: date, as_of: date
 ) -> _ContainerOption | None:
     """Cheapest option carrying this load and arriving in time.
 
@@ -236,9 +226,7 @@ def _consolidation_plan(spec: str, as_of: date) -> dict[str, object]:
                     dp[target] = candidate
 
     total_cost, _boxes, _signatures, chosen = dp[full]
-    separate_cost = sum(
-        option.cost_cents for option in separate.values() if option is not None
-    )
+    separate_cost = sum(option.cost_cents for option in separate.values() if option is not None)
     containers: list[dict[str, object]] = []
     for subset in chosen:
         load = [ordered[i] for i in range(count) if subset >> i & 1]
@@ -282,11 +270,7 @@ def _consolidation_plan(spec: str, as_of: date) -> dict[str, object]:
 
 
 def _freight_quote_derived(
-    session: Session,
-    *,
-    as_of: date,
-    horizon_days: int,
-    consolidate: str = "off",
+    session: Session, *, as_of: date, horizon_days: int, consolidate: str = "off"
 ) -> dict[str, object]:
     """Horizon date, stale quotes, and the consolidation simulation.
 
@@ -301,11 +285,13 @@ def _freight_quote_derived(
         " ORDER BY valid_until, code",
         (as_of.isoformat(),),
     )
-    return {"horizon": horizon_date(as_of, horizon_days).isoformat(),
+    return {
+        "horizon": horizon_date(as_of, horizon_days).isoformat(),
         "stale_quotes": [dict(row) for row in stale_rows],
         "consolidation": (
             None if consolidate == "off" else _consolidation_plan(consolidate, as_of)
-        )}
+        ),
+    }
 
 
 freight_quote_board = board_row(

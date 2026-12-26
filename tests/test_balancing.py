@@ -148,13 +148,17 @@ def test_line_rebalance_surplus_at_lower_target(factory: Cli) -> None:
 
 
 def test_line_rebalance_refusals(factory: Cli) -> None:
-    factory.refused( "style line-rebalance", key="ST-100",
+    factory.refused(
+        "style line-rebalance",
+        key="ST-100",
         line_id="L-1",
         target_hourly_output=0,
         expect=2,
         error="out_of_range",
     )
-    factory.refused( "style line-rebalance", key="ST-100",
+    factory.refused(
+        "style line-rebalance",
+        key="ST-100",
         line_id="L-1",
         target_hourly_output=96,
         efficiency_bp=0,

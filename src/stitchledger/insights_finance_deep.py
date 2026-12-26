@@ -14,15 +14,17 @@ from stitchledger.report_types import ORDER_BUYER_FROM, PRODUCTION_LINE_FROM, Re
 FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "order-value-by-status-month | Order value by status and order month | SELECT b.currency, "
     "strftime('%Y-%m', po.order_date) AS month, "
-    "po.status, COUNT(*) AS orders, " + rt.ORDER_PIECES_VALUE_SUM +
-    "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, month, "
+    "po.status, COUNT(*) AS orders, "
+    + rt.ORDER_PIECES_VALUE_SUM
+    + "FROM purchase_orders po JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, month, "
     "po.status ORDER BY month DESC, value_cents DESC",
     "buyer-price-band | Unit price spread by buyer | SELECT "
     "b.code AS buyer, COUNT(po.id) AS orders, MIN(po.unit_price_cents) AS cheapest_cents, "
     "MAX(po.unit_price_cents) AS dearest_cents, "
     "SUM(po.quantity * po.unit_price_cents) / SUM(po.quantity) "
-    "AS avg_price_cents " + ORDER_BUYER_FROM +
-    "GROUP BY b.code ORDER BY avg_price_cents DESC, buyer",
+    "AS avg_price_cents "
+    + ORDER_BUYER_FROM
+    + "GROUP BY b.code ORDER BY avg_price_cents DESC, buyer",
     "cost-actual-by-category | Recorded cost actuals by category | SELECT "
     "category, COUNT(*) AS entries, SUM(amount_cents) AS amount_cents, "
     "MIN(recorded_date) AS first_recorded, MAX(recorded_date) AS last_recorded "
@@ -33,17 +35,20 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "FROM purchase_orders po LEFT JOIN cost_actuals ca ON ca.po_id = po.id "
     "GROUP BY po.code, value_cents ORDER BY cost_cents DESC, po",
     "debit-note-position | Debit notes issued, "
-    "paid and outstanding by status | SELECT " + rt.NOTE_STATUS_SUM +
-    "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
+    "paid and outstanding by status | SELECT "
+    + rt.NOTE_STATUS_SUM
+    + "SUM(paid_cents) AS paid_cents, SUM(amount_cents - paid_cents) AS outstanding_cents "
     "FROM debit_notes GROUP BY status ORDER BY outstanding_cents DESC, status",
     "penalty-waiver-position | Penalty accruals by status and waiver | SELECT "
     "status, COUNT(*) AS accruals, SUM(amount_cents) AS amount_cents, "
     "SUM(CASE WHEN waiver_reason != '' THEN 1 ELSE 0 END) AS waived "
     "FROM penalty_accruals GROUP BY status ORDER BY amount_cents DESC, status",
     "buyer-overdue-invoices | Overdue invoice count and value by buyer | SELECT "
-    "b.code AS buyer, COUNT(i.id) AS overdue_invoices, " + rt.INVOICE_OUTSTANDING_SUM_COMMA +
-    "MAX(CAST(julianday(:as_of) - julianday(i.due_date) AS INTEGER)) AS worst_days_overdue "
-    + rt.INVOICE_BUYER_FROM + "WHERE i.status NOT IN ('paid', 'void') AND i.due_date < :as_of "
+    "b.code AS buyer, COUNT(i.id) AS overdue_invoices, "
+    + rt.INVOICE_OUTSTANDING_SUM_COMMA
+    + "MAX(CAST(julianday(:as_of) - julianday(i.due_date) AS INTEGER)) AS worst_days_overdue "
+    + rt.INVOICE_BUYER_FROM
+    + "WHERE i.status NOT IN ('paid', 'void') AND i.due_date < :as_of "
     "GROUP BY b.code ORDER BY outstanding_cents DESC, buyer",
     "lc-milestone-value-by-order | Letter-of-credit milestone value by order | SELECT "
     "po.code AS po, COUNT(lc.id) AS milestones, SUM(lc.pct_bp) AS total_pct_bp, "
@@ -66,21 +71,25 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY s.code ORDER BY amount_cents DESC, scheme",
     "maintenance-kind-cost | Maintenance job cost and downtime by kind | SELECT "
     "kind, status, COUNT(*) AS jobs, SUM(downtime_minutes) AS downtime_minutes, "
-    + rt.MAINTENANCE_COST_SUM + "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
+    + rt.MAINTENANCE_COST_SUM
+    + "GROUP BY kind, status ORDER BY cost_cents DESC, kind",
     "energy-cost-by-month | Utility cost by month and kind | SELECT "
-    "strftime('%Y-%m', mr.reading_date) AS month, um.kind, COUNT(mr.id) AS readings, " +
-    rt.METER_COST_READING_FROM + "JOIN utility_meters um ON um.id = mr.meter_id "
+    "strftime('%Y-%m', mr.reading_date) AS month, um.kind, COUNT(mr.id) AS readings, "
+    + rt.METER_COST_READING_FROM
+    + "JOIN utility_meters um ON um.id = mr.meter_id "
     "GROUP BY month, um.kind ORDER BY month DESC, cost_cents DESC",
     "trim-inventory-value-by-unit | Trim stock value by unit of measure | SELECT "
-    "unit, COUNT(*) AS items, SUM(quantity) AS quantity, " + rt.TRIM_VALUE_SUM +
-    "GROUP BY unit ORDER BY value_cents DESC, unit",
+    "unit, COUNT(*) AS items, SUM(quantity) AS quantity, "
+    + rt.TRIM_VALUE_SUM
+    + "GROUP BY unit ORDER BY value_cents DESC, unit",
     "fabric-stock-value-by-colour | Fabric roll length by colour and status | SELECT "
     "colour, status, COUNT(*) AS rolls, dec_sum(length_m) AS length_m "
     "FROM fabric_rolls GROUP BY colour, status ORDER BY rolls DESC, colour",
     "reservation-metres-by-order | Reserved fabric metres by order | SELECT "
     "po.code AS po, COUNT(r.id) AS "
-    "reservations, dec_sum(r.metres) AS metres " + rt.RESERVATION_ORDER_FROM +
-    "WHERE r.status = 'held' GROUP BY po.code ORDER BY reservations DESC, po",
+    "reservations, dec_sum(r.metres) AS metres "
+    + rt.RESERVATION_ORDER_FROM
+    + "WHERE r.status = 'held' GROUP BY po.code ORDER BY reservations DESC, po",
     "shipment-value-by-method | Shipped pieces by method and status | SELECT "
     "method, status, COUNT(*) AS shipments, SUM(quantity) AS pieces "
     "FROM shipments GROUP BY method, status ORDER BY pieces DESC, method",
@@ -92,8 +101,9 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "SUM(COALESCE(new_quantity, 0)) AS new_quantity_total "
     "FROM order_amendments GROUP BY kind, status ORDER BY amendments DESC, kind",
     "sample-cost-rounds | Sample rounds by kind with decision counts | SELECT "
-    "kind, COUNT(*) AS samples, MAX(round_no) AS max_round, " + rt.DECIDED_SUM +
-    "FROM samples GROUP BY kind ORDER BY samples DESC, kind",
+    "kind, COUNT(*) AS samples, MAX(round_no) AS max_round, "
+    + rt.DECIDED_SUM
+    + "FROM samples GROUP BY kind ORDER BY samples DESC, kind",
     "style-bom-unit-cost | Bill of materials unit cost by style | SELECT "
     "st.code AS style, COUNT(bl.id) AS lines, SUM(bl.unit_cost_cents) AS unit_cost_cents "
     "FROM bom_lines bl JOIN styles st ON st.id = bl.style_id "
@@ -109,8 +119,9 @@ FINANCE_DEEP_REPORTS: tuple[Report, ...] = reports(
     "GROUP BY po.code ORDER BY cartons DESC, po",
     "production-output-value | Produced pieces valued at order price by line | SELECT b.currency, "
     "sl.code AS line, SUM(pe.produced) AS produced, "
-    "SUM(pe.produced * po.unit_price_cents) AS value_cents " + PRODUCTION_LINE_FROM +
-    "JOIN purchase_orders po ON po.id = pe.po_id JOIN buyers b ON b.id=po.buyer_id "
+    "SUM(pe.produced * po.unit_price_cents) AS value_cents "
+    + PRODUCTION_LINE_FROM
+    + "JOIN purchase_orders po ON po.id = pe.po_id JOIN buyers b ON b.id=po.buyer_id "
     "GROUP BY b.currency, sl.code ORDER BY value_cents DESC, line",
     "buyer-payment-terms | Buyer payment terms against outstanding invoices | SELECT "
     "b.code AS buyer, b.payment_terms_days, COUNT(i.id) AS open_invoices, "

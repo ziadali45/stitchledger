@@ -54,9 +54,7 @@ def test_production_entry_bounds(factory: Cli) -> None:
     )
     assert over_roster["details"]["field"] == "operators_present"
     factory.production_entry(produced=10, defects=2, operators_present=25)
-    duplicate = factory.refused_create(
-        "production-entry", produced=5, error="create_guard"
-    )
+    duplicate = factory.refused_create("production-entry", produced=5, error="create_guard")
     assert duplicate["details"]["field"] == "hour"
 
 
@@ -71,28 +69,38 @@ def test_defect_and_rework_caps(factory: Cli) -> None:
     factory.cut_plan("CP-G", marker_length_m="5", plies=10, planned_qty=100)
     factory.bundle("BND-G", cut_plan_id="CP-G", quantity=50)
     over_bundle = factory.refused_create(
-        "rework-order", "RW-G", bundle_id="BND-G", quantity=51,
-        opened_date="2026-03-10", error="create_guard",
+        "rework-order",
+        "RW-G",
+        bundle_id="BND-G",
+        quantity=51,
+        opened_date="2026-03-10",
+        error="create_guard",
     )
     assert over_bundle["details"]["floor"] == "50"
 
 
 def test_finishing_and_subcontract_caps(factory: Cli) -> None:
-    factory.finishing_entry(
-        "FIN-G", process="wash", quantity=700, entry_date="2026-03-25"
-    )
+    factory.finishing_entry("FIN-G", process="wash", quantity=700, entry_date="2026-03-25")
     over_finish = factory.refused_create(
-        "finishing-entry", "FIN-H", process="wash", quantity=301,
-        entry_date="2026-03-26", error="create_guard",
+        "finishing-entry",
+        "FIN-H",
+        process="wash",
+        quantity=301,
+        entry_date="2026-03-26",
+        error="create_guard",
     )
     assert over_finish["details"]["floor"] == "300"
     factory.subcontract_order(
-        "SUB-G", vendor="WashCo", process="washing", quantity=600,
-        rate_cents_per_piece="0.40",
+        "SUB-G", vendor="WashCo", process="washing", quantity=600, rate_cents_per_piece="0.40"
     )
     over_sub = factory.refused_create(
-        "subcontract-order", "SUB-H", vendor="PrintCo", process="printing",
-        quantity=401, rate_cents_per_piece="0.20", error="create_guard",
+        "subcontract-order",
+        "SUB-H",
+        vendor="PrintCo",
+        process="printing",
+        quantity=401,
+        rate_cents_per_piece="0.20",
+        error="create_guard",
     )
     assert over_sub["details"]["floor"] == "400"
 
@@ -100,18 +108,26 @@ def test_finishing_and_subcontract_caps(factory: Cli) -> None:
 def test_lc_cost_freight_and_unique_keys(factory: Cli) -> None:
     factory.lc_milestone("LC-G1", name="Deposit", pct_bp=7000, due_date="2026-02-01")
     over_lc = factory.refused_create(
-        "lc-milestone", "LC-G2", name="Balance", pct_bp=3001,
-        due_date="2026-04-01", error="lc_over_allocated",
+        "lc-milestone",
+        "LC-G2",
+        name="Balance",
+        pct_bp=3001,
+        due_date="2026-04-01",
+        error="lc_over_allocated",
     )
     assert over_lc["details"]["allocated_bp"] == 7000
     early_cost = factory.refused_create(
-        "cost-actual", amount_cents="10.00", recorded_date="2026-01-01",
-        error="create_guard",
+        "cost-actual", amount_cents="10.00", recorded_date="2026-01-01", error="create_guard"
     )
     assert early_cost["details"]["field"] == "recorded_date"
     same_port = factory.refused_create(
-        "freight-quote", "FQ-G", origin="Alexandria", destination="alexandria",
-        rate_cents_per_cbm="18.00", transit_days=18, valid_until="2026-04-30",
+        "freight-quote",
+        "FQ-G",
+        origin="Alexandria",
+        destination="alexandria",
+        rate_cents_per_cbm="18.00",
+        transit_days=18,
+        valid_until="2026-04-30",
         error="create_guard",
     )
     assert same_port["details"]["field"] == "destination"
@@ -126,17 +142,18 @@ def test_lc_cost_freight_and_unique_keys(factory: Cli) -> None:
 
 
 def test_bom_line_duplicate_item_refuses(factory: Cli) -> None:
-    factory.create(
-        "bom-line", item_kind="trim", item_code="ZIP-9", consumption="1", unit="piece"
-    )
+    factory.create("bom-line", item_kind="trim", item_code="ZIP-9", consumption="1", unit="piece")
     refused = factory.refused_create(
-        "bom-line", item_kind="trim", item_code="ZIP-9", consumption="2",
-        unit="piece", error="create_guard",
+        "bom-line",
+        item_kind="trim",
+        item_code="ZIP-9",
+        consumption="2",
+        unit="piece",
+        error="create_guard",
     )
     assert refused["details"]["field"] == "item_code"
     other_kind = factory.create(
-        "bom-line", item_kind="accessory", item_code="ZIP-9", consumption="1",
-        unit="piece",
+        "bom-line", item_kind="accessory", item_code="ZIP-9", consumption="1", unit="piece"
     )
     assert other_kind["item_code"] == "ZIP-9"
 
@@ -144,21 +161,20 @@ def test_bom_line_duplicate_item_refuses(factory: Cli) -> None:
 def test_remnant_metres_capped_by_roll(factory: Cli) -> None:
     # Seeded roll R-1 is 1500 m; remnants hold cloth cut from it.
     factory.create("remnant", "REM-A", metres="1000")
-    refused = factory.refused_create(
-        "remnant", "REM-B", metres="500.01", error="create_guard"
-    )
+    refused = factory.refused_create("remnant", "REM-B", metres="500.01", error="create_guard")
     assert refused["details"]["field"] == "metres"
     exact = factory.create("remnant", "REM-C", metres="500")
     assert exact["metres"] == "500"
 
 
 def test_chemical_substance_active_unique(factory: Cli) -> None:
-    factory.create(
-        "chemical-restriction", "CR-A", substance="Formaldehyde", limit_value="75"
-    )
+    factory.create("chemical-restriction", "CR-A", substance="Formaldehyde", limit_value="75")
     refused = factory.refused_create(
-        "chemical-restriction", "CR-B", substance="formaldehyde",
-        limit_value="50", error="create_guard",
+        "chemical-restriction",
+        "CR-B",
+        substance="formaldehyde",
+        limit_value="50",
+        error="create_guard",
     )
     assert refused["details"]["field"] == "substance"
 
@@ -184,50 +200,48 @@ def test_bundle_colour_size_must_be_in_order_matrix(factory: Cli) -> None:
     # Seeded PO-1 matrix is navy S/M/L; the cut plan joins that order.
     factory.cut_plan("CP-M", marker_length_m="5", plies=10, planned_qty=100)
     wrong_colour = factory.refused_create(
-        "bundle", "BND-M1", cut_plan_id="CP-M", colour="black", size="M",
-        quantity=10, error="create_guard",
+        "bundle",
+        "BND-M1",
+        cut_plan_id="CP-M",
+        colour="black",
+        size="M",
+        quantity=10,
+        error="create_guard",
     )
     assert wrong_colour["details"]["field"] == "colour"
     assert wrong_colour["details"]["floor"] == "black"
     wrong_size = factory.refused_create(
-        "bundle", "BND-M2", cut_plan_id="CP-M", colour="navy", size="XL",
-        quantity=10, error="create_guard",
+        "bundle",
+        "BND-M2",
+        cut_plan_id="CP-M",
+        colour="navy",
+        size="XL",
+        quantity=10,
+        error="create_guard",
     )
     assert wrong_size["details"]["field"] == "size"
     assert wrong_size["details"]["floor"] == "XL"
-    edge_cell = factory.bundle(
-        "BND-M3", cut_plan_id="CP-M", colour="navy", size="L", quantity=10
-    )
+    edge_cell = factory.bundle("BND-M3", cut_plan_id="CP-M", colour="navy", size="L", quantity=10)
     assert (edge_cell["colour"], edge_cell["size"]) == ("navy", "L")
 
 
 def test_line_operator_active_unique_and_roster_cap(factory: Cli) -> None:
     factory.sewing_line("L-SMALL", name="Small line", operators=2)
-    factory.create(
-        "line-operator", line_id="L-SMALL", operator_code="OP-A", name="Ana"
-    )
+    factory.create("line-operator", line_id="L-SMALL", operator_code="OP-A", name="Ana")
     duplicate = factory.refused_create(
-        "line-operator", line_id="L-1", operator_code="OP-A", name="Ana",
-        error="create_guard",
+        "line-operator", line_id="L-1", operator_code="OP-A", name="Ana", error="create_guard"
     )
     assert duplicate["details"]["field"] == "operator_code"
     assert duplicate["details"]["floor"] == "OP-A"
-    second = factory.create(
-        "line-operator", line_id="L-SMALL", operator_code="OP-B", name="Bea"
-    )
+    second = factory.create("line-operator", line_id="L-SMALL", operator_code="OP-B", name="Bea")
     over_roster = factory.refused_create(
-        "line-operator", line_id="L-SMALL", operator_code="OP-C", name="Cid",
-        error="create_guard",
+        "line-operator", line_id="L-SMALL", operator_code="OP-C", name="Cid", error="create_guard"
     )
     assert over_roster["details"]["field"] == "line_id"
     assert over_roster["details"]["floor"] == "0"
     # Absent releases both the code and the roster place.
     factory.ok("line-operator transition", key=str(second["id"]), to="absent")
-    moved = factory.create(
-        "line-operator", line_id="L-1", operator_code="OP-B", name="Bea"
-    )
+    moved = factory.create("line-operator", line_id="L-1", operator_code="OP-B", name="Bea")
     assert moved["status"] == "active"
-    exact = factory.create(
-        "line-operator", line_id="L-SMALL", operator_code="OP-C", name="Cid"
-    )
+    exact = factory.create("line-operator", line_id="L-SMALL", operator_code="OP-C", name="Cid")
     assert exact["operator_code"] == "OP-C"

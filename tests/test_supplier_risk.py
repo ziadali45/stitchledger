@@ -97,16 +97,23 @@ def test_forecast_matches_fraction_oracle(seeded_factory: Cli) -> None:
 def test_forecast_improving_and_watch(seeded_factory: Cli) -> None:
     factory = seeded_factory
     improving = scorecard(
-        factory, mode="forecast", delivery_days="13,12,11,10",
-        quality_pct="6,5.5,5,4.5", price_cents="1050,1010,1020,1000",
+        factory,
+        mode="forecast",
+        delivery_days="13,12,11,10",
+        quality_pct="6,5.5,5,4.5",
+        price_cents="1050,1010,1020,1000",
     )
     assert improving["verdict"] == "improving"
     assert Decimal(improving["composite_change_pct"]) < 0
     assert all(row["periods_to_10pct_worse"] is None for row in improving["rows"])
 
     watch = scorecard(
-        factory, mode="forecast", delivery_days="10,10,10,10", quality_pct="4,4,4,4",
-        price_cents="1000,1005,1010,1015", horizon_periods=1,
+        factory,
+        mode="forecast",
+        delivery_days="10,10,10,10",
+        quality_pct="4,4,4,4",
+        price_cents="1000,1005,1010,1015",
+        horizon_periods=1,
     )
     assert watch["verdict"] == "supplier_watch"
     assert watch["watch_dimensions"] == ["price_cents"]
@@ -119,8 +126,12 @@ def test_forecast_improving_and_watch(seeded_factory: Cli) -> None:
 def test_forecast_below_zero_quality_is_risk(seeded_factory: Cli) -> None:
     factory = seeded_factory
     result = scorecard(
-        factory, "negative", mode="forecast", delivery_days="10,10,10",
-        quality_pct="2,1,0", price_cents="1000,1000,1000",
+        factory,
+        "negative",
+        mode="forecast",
+        delivery_days="10,10,10",
+        quality_pct="2,1,0",
+        price_cents="1000,1000,1000",
     )
     # Slope is improving, so the forecast end is negative: flagged
     # out of range rather than clamped to a clean zero.
@@ -136,8 +147,7 @@ def test_scorecard_mode_unchanged_and_inputs_refused(seeded_factory: Cli) -> Non
     assert plain["verdict"] == "reliable"
     assert "rows" not in plain and "mode" not in plain
     scorecard(
-        factory, "refused", delivery_days="10,11,12", expect=2,
-        error="forecast_requires_mode",
+        factory, "refused", delivery_days="10,11,12", expect=2, error="forecast_requires_mode"
     )
     scorecard(factory, "refused", mode="guess", expect=2, error="bad_choice")
 
@@ -158,8 +168,13 @@ def test_forecast_refusals(seeded_factory: Cli) -> None:
     for override, error in cases:
         scorecard(factory, "refused", expect=2, error=error, **{**base, **override})
     scorecard(
-        factory, "refused", supplier="Ghost Ltd", mode="forecast", expect=1,
-        error="unknown_supplier", **SERIES,
+        factory,
+        "refused",
+        supplier="Ghost Ltd",
+        mode="forecast",
+        expect=1,
+        error="unknown_supplier",
+        **SERIES,
     )
     # Refusals and forecasts write nothing: the record is untouched.
     assert scorecard(factory)["rolls"] == 1

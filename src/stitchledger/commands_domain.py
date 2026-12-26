@@ -55,7 +55,8 @@ def _overhead_bp(ctx: Context, values: dict[str, object]) -> object:
 
 
 def _style_cost(ctx: Context, values: dict[str, object]) -> Payload:
-    return style_cost_rollup( ctx.db(),
+    return style_cost_rollup(
+        ctx.db(),
         ref(ctx, "styles", values),
         labour_rate_cents_per_minute=values["labour_rate_cents_per_minute"],
         overhead_bp=_overhead_bp(ctx, values),
@@ -81,22 +82,24 @@ def _defect_pareto(ctx: Context, values: dict[str, object]) -> Payload | tuple[P
 
 
 def domain_commands() -> list[Command]:
-    return command_table( ("fabric", "fabric-roll inspect", inspect_roll),
+    return command_table(
+        ("fabric", "fabric-roll inspect", inspect_roll),
         ("query", "fabric-roll position", roll_position),
         ("fabric", "reservation issue", issue_reservation),
         ("fabric", "reservation release", release_reservation),
         ("quality", "inspection result", record_result),
-        query( "purchase-order matrix-check",
+        query(
+            "purchase-order matrix-check",
             adapt(po_matrix_check, table="purchase_orders", negative=lambda r: not r["balanced"]),
             (KEY,),
             help="size matrix versus PO quantity",
-                ),
+        ),
         finance_read(
             "style cost",
             _style_cost,
             (KEY, num("labour_rate_cents_per_minute"), opt_num("overhead_bp")),
             help="BOM plus labour style cost rollup",
-                ),
+        ),
         ("query", "style bulletin", operation_smv_total),
         ("write", "purchase-order tna-generate", generate_tna),
         ("query", "purchase-order tna-status", tna_status, ("late",)),
@@ -107,7 +110,8 @@ def domain_commands() -> list[Command]:
             move_bundle,
             {"args": (KEY, Arg("to_stage", required=True, choices=STAGES))},
         ),
-        query_rows( ("bundle wip", wip_by_stage),
+        query_rows(
+            ("bundle wip", wip_by_stage),
             ("sewing-line efficiency", line_efficiency),
             ("sewing-line hourly", hourly_profile),
             ("purchase-order reconciliation", cut_reconciliation),
@@ -121,7 +125,7 @@ def domain_commands() -> list[Command]:
             ),
             (KEY,),
             help="AQL shipment release guard",
-                ),
+        ),
         quality_read(
             "defect pareto",
             _defect_pareto,
@@ -140,9 +144,7 @@ def domain_commands() -> list[Command]:
             "finance",
             "invoice pay",
             pay_invoice,
-            {
-            "args": (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50"))
-            },
+            {"args": (KEY, Arg("amount", required=True, help="USD amount, e.g. 120.50"))},
         ),
         ("finance_read", "invoice ageing", invoice_ageing),
         (

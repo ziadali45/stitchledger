@@ -38,15 +38,26 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
         ("OP-OVR", "overlock", "2025-09-16", "2026-09-15"),
     ):
         certify_operator(factory, code, code, skill, "advanced", issued, expiry)
-    factory.audit_finding(category="safety", severity="critical",
-                          description="Blocked fire exit", due_date="2026-06-15")
-    for code, action, due in (("CAPA-1", "Clear corridor", "2026-06-01"),
-                              ("CAPA-2", "Exit drill", "2026-07-10")):
+    factory.audit_finding(
+        category="safety",
+        severity="critical",
+        description="Blocked fire exit",
+        due_date="2026-06-15",
+    )
+    for code, action, due in (
+        ("CAPA-1", "Clear corridor", "2026-06-01"),
+        ("CAPA-2", "Exit drill", "2026-07-10"),
+    ):
         factory.capa_action(code, action=action, owner="Rahim", due_date=due)
 
-    terms = {"audit_date": AUDIT, "horizon_days": 179, "bucket_days": 30,
-             "renewal_lead_days": 45, "required_kinds": "social_audit,quality_system,fire_safety",
-             "required_skills": "sewing,overlock"}
+    terms = {
+        "audit_date": AUDIT,
+        "horizon_days": 179,
+        "bucket_days": 30,
+        "renewal_lead_days": 45,
+        "required_kinds": "social_audit,quality_system,fire_safety",
+        "required_skills": "sewing,overlock",
+    }
     payload = _forecast(factory, **terms)
     # Hand oracle: as_of + 179 days = 2026-09-15, six 30-day buckets
     # Mar20-Apr18 .. Aug17-Sep15; audit is 102 days out.
@@ -104,11 +115,19 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
     # Evidence partitions sum to the non-revoked totals.
     assert payload["certificates"] == 5
     assert payload["certificates_revoked_excluded"] == 1
-    assert payload["certificate_counts"] == {"already_expired": 2, "expiring_in_horizon": 1,
-                                             "beyond_horizon": 2, "invalid_windows": 0}
+    assert payload["certificate_counts"] == {
+        "already_expired": 2,
+        "expiring_in_horizon": 1,
+        "beyond_horizon": 2,
+        "invalid_windows": 0,
+    }
     assert payload["operator_certifications"] == 3
     assert payload["operator_certification_counts"] == {
-        "already_expired": 0, "expiring_in_horizon": 3, "beyond_horizon": 0, "invalid_windows": 0}
+        "already_expired": 0,
+        "expiring_in_horizon": 3,
+        "beyond_horizon": 0,
+        "invalid_windows": 0,
+    }
     assert payload["certificates_valid_at_audit"] == 2
     assert payload["operator_certifications_valid_at_audit"] == 1
     assert payload["next_certificate_expiry"] == "2026-06-30"
@@ -153,14 +172,21 @@ def test_forecast_not_ready_exact_dates(factory: Cli) -> None:
 
 def test_forecast_ready_touching_renewal_and_watch(factory: Cli) -> None:
     # Successor issued the day after expiry: no gap, coverage merges.
-    for code, expiry, issued in (("QS-1", "2026-06-30", "2025-07-01"),
-                                 ("QS-2", "2027-06-30", "2026-07-01")):
+    for code, expiry, issued in (
+        ("QS-1", "2026-06-30", "2025-07-01"),
+        ("QS-2", "2027-06-30", "2026-07-01"),
+    ):
         certificate(factory, code, "quality_system", expiry, issued=issued)
-    certify_operator(factory, "OP-OVR", "OP-OVR", "overlock", "advanced",
-                     "2026-01-01", "2027-01-01")
+    certify_operator(
+        factory, "OP-OVR", "OP-OVR", "overlock", "advanced", "2026-01-01", "2027-01-01"
+    )
     ready = _forecast(
-        factory, ok=True, audit_date=AUDIT, horizon_days=179,
-        required_kinds="quality_system", required_skills="overlock",
+        factory,
+        ok=True,
+        audit_date=AUDIT,
+        horizon_days=179,
+        required_kinds="quality_system",
+        required_skills="overlock",
     )
     assert ready["verdict"] == "compliance_ready"
     assert ready["blockers"] == [] and ready["watch_reasons"] == []
@@ -174,8 +200,11 @@ def test_forecast_ready_touching_renewal_and_watch(factory: Cli) -> None:
     # Default audit date is the horizon end; widening warn to 120
     # puts overlock cover (108 days past Sep15) on watch.
     watch = _forecast(
-        factory, horizon_days=179, warn_days=120,
-        required_kinds="quality_system", required_skills="overlock",
+        factory,
+        horizon_days=179,
+        warn_days=120,
+        required_kinds="quality_system",
+        required_skills="overlock",
     )
     assert watch["verdict"] == "compliance_watch"
     assert watch["audit_date"] == "2026-09-15"
@@ -229,5 +258,6 @@ def test_default_mode_unchanged_and_refusals(factory: Cli) -> None:
         factory.refused("certificate expiry", expect=expect, error=code, **{**base, **fields})
     # Forecast parameters in the default mode refuse, not ignore.
     for fields in ({"audit_date": AUDIT}, {"required_kinds": "organic"}):
-        factory.refused("certificate expiry", expect=1, error="bad_requirement",
-                        as_of=AS_OF, **fields)
+        factory.refused(
+            "certificate expiry", expect=1, error="bad_requirement", as_of=AS_OF, **fields
+        )

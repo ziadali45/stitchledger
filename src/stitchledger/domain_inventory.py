@@ -114,7 +114,8 @@ def committed_value(session: Session, po_id: int) -> BoardResult:
     committed_value_rows = session.fetchall(
         "SELECT r.status AS status, r.metres AS metres, f.fabric_code AS fabric_code"
         " FROM reservations r JOIN fabric_rolls f ON f.id = r.roll_id"
-        " WHERE r.po_id = ? AND r.status IN ('held', 'issued') ORDER BY r.id", (po_id,),
+        " WHERE r.po_id = ? AND r.status IN ('held', 'issued') ORDER BY r.id",
+        (po_id,),
     )
     held_metres = Decimal(0)
     issued_metres = Decimal(0)

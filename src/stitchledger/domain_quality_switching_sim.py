@@ -43,12 +43,7 @@ def parse_lot_history(text: str) -> list[str]:
 
 
 def _snapshot(replay: SwitchingReplay) -> _Snapshot:
-    return (
-        replay.state,
-        tuple(replay.normal_window),
-        replay.accept_run,
-        replay.tightened_rejects,
-    )
+    return (replay.state, tuple(replay.normal_window), replay.accept_run, replay.tightened_rejects)
 
 
 def _restore(snapshot: _Snapshot) -> SwitchingReplay:
@@ -117,17 +112,13 @@ def switching_payload(
     horizon = len(history)
     # Path counts by (snapshot, ever tightened, ever reduced),
     # indexed by accepts so far; see _path_probability.
-    paths: dict[_PathKey, list[int]] = {
-        (_snapshot(SwitchingReplay()), False, False): [1]
-    }
+    paths: dict[_PathKey, list[int]] = {(_snapshot(SwitchingReplay()), False, False): [1]}
     for step in range(horizon):
         following: dict[_PathKey, list[int]] = {}
         for (snapshot, ever_tightened, ever_reduced), counts in paths.items():
             for result in ("accept", "reject"):
                 advanced = _restore(snapshot)
-                advanced.judge(
-                    LotResult(code="lot", po="", inspected_date="", result=result)
-                )
+                advanced.judge(LotResult(code="lot", po="", inspected_date="", result=result))
                 key = (
                     _snapshot(advanced),
                     ever_tightened or advanced.state == "tightened",
@@ -161,9 +152,7 @@ def switching_payload(
             observed = q**accepted * (1 - q) ** rejected
             at_least_observed_rejects = sum(
                 (
-                    Decimal(comb(horizon, rejects))
-                    * (1 - q) ** rejects
-                    * q ** (horizon - rejects)
+                    Decimal(comb(horizon, rejects)) * (1 - q) ** rejects * q ** (horizon - rejects)
                     for rejects in range(rejected, horizon + 1)
                 ),
                 Decimal(0),
@@ -175,12 +164,7 @@ def switching_payload(
                 "expected_accepted_lots": render(acceptance * horizon, "0.0001"),
                 "state_probabilities": {
                     state: render_decimal(
-                        _path_probability(
-                            state_counts(state),
-                            acceptance,
-                            horizon,
-                        ),
-                        "0.000001",
+                        _path_probability(state_counts(state), acceptance, horizon), "0.000001"
                     )
                     for state in STATES
                 },

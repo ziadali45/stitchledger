@@ -39,7 +39,7 @@ CIRCULAR_CASES = calc_rows(
 )
 
 CIRCULAR_REFUSALS = refusal_rows(
-    "recycled-mass-balance|recycled_kg=1200;total_kg=1000;claimed_bp=5000",
+    "recycled-mass-balance|recycled_kg=1200;total_kg=1000;claimed_bp=5000"
 )
 
 

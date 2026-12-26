@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_WORKING_CAPITAL_ROWS_1 = model_rows("finance",
+_WORKING_CAPITAL_ROWS_1 = model_rows(
+    "finance",
     "term-loan-payment|principal:m rate_bp:bp months:i|principal:positive_int,"
     "annual_rate:bp_frac,months:positive_int|monthly_rate=annual_rate / 12;factor=(1 + "
     "monthly_rate) ** months;payment=ceil(principal / months) if monthly_rate == 0 "
@@ -117,11 +118,10 @@ _WORKING_CAPITAL_ROWS_1 = model_rows("finance",
     "funding gap, stated before the bank statement explains it.",
 )
 
-WORKING_CAPITAL_MODEL_CALCS = (
-    calcs_from(__name__) + _WORKING_CAPITAL_ROWS_1
-)
+WORKING_CAPITAL_MODEL_CALCS = calcs_from(__name__) + _WORKING_CAPITAL_ROWS_1
 
-INSURANCE_MODEL_CALCS = model_rows("finance",
+INSURANCE_MODEL_CALCS = model_rows(
+    "finance",
     "stock-cover-adequacy|insured_value:m stock_value:m|insured_cents:positive_int,"
     "stock_cents:positive_int|share=Decimal(insured_cents) / stock_cents|under_insured "
     "cover_adequate share < Decimal('0.9')|cover_pct~=share * 100;"

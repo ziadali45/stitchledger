@@ -23,9 +23,7 @@ def _inspector_workload_board_derived(
     open_row = session.fetch_aggregate(
         "SELECT COUNT(*) AS open_lots FROM inspections WHERE status = 'open'", ()
     )
-    return {"window_modifier": f"-{days} days",
-        "open_lots": open_row["open_lots"],
-    }
+    return {"window_modifier": f"-{days} days", "open_lots": open_row["open_lots"]}
 
 
 inspector_workload_board = board_row(
@@ -46,8 +44,7 @@ inspector_workload_board = board_row(
     "'inspector_concentrated' if entries"
     " and max(vals('closed_lots')) * 5 > total('closed_lots') * 3"
     " else 'load_shared'",
-    "days=days; inspectors=len(entries); closed_lots=total('closed_lots');"
-    " open_lots=open_lots",
+    "days=days; inspectors=len(entries); closed_lots=total('closed_lots'); open_lots=open_lots",
     params=("as_of", "window_modifier", "as_of"),
     board_params="days:int=30",
     derive_fn=_inspector_workload_board_derived,

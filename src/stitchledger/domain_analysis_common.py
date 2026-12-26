@@ -66,8 +66,9 @@ def percent_text(part: int | None, whole: int) -> str | None:
     return maybe(part, lambda amount: v.percent_text(amount, whole))
 
 
-def quotient_text(numerator: int | Decimal | None,
-                  denominator: int | Decimal | None, places: str = "0.01") -> str | None:
+def quotient_text(
+    numerator: int | Decimal | None, denominator: int | Decimal | None, places: str = "0.01"
+) -> str | None:
     """Per-unit text; an absent leg or empty base states ``None``."""
     if numerator is None or not denominator:
         return None
@@ -112,8 +113,7 @@ def pluck(items: Iterable[object], field: str) -> list[object]:
     return [_field(item, field) for item in items]
 
 
-def field_totals(items: Sequence[object], *fields: str,
-                 prefix: str = "total_") -> dict[str, int]:
+def field_totals(items: Sequence[object], *fields: str, prefix: str = "total_") -> dict[str, int]:
     """Declared integer totals over shaped rows, in stated order.
 
     Boards foot several legs the same way; naming the legs once
@@ -139,8 +139,9 @@ def has_value(items: Iterable[object], field: str, value: object) -> bool:
     return any(_field(item, field) == value for item in items)
 
 
-def names_where(items: Iterable[object], field: str, value: object,
-                name_field: str) -> list[object]:
+def names_where(
+    items: Iterable[object], field: str, value: object, name_field: str
+) -> list[object]:
     """Names of the rows stating ``value`` for ``field``, in order."""
     return [_field(item, name_field) for item in items if _field(item, field) == value]
 
@@ -153,8 +154,9 @@ def grouped(items: Iterable[T], key: Callable[[T], K]) -> dict[K, list[T]]:
     return groups
 
 
-def band_of(value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]],
-            default: str) -> str:
+def band_of(
+    value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]], default: str
+) -> str:
     """First band whose floor the value reaches, else the default."""
     for floor, band in thresholds:
         if value >= floor:
@@ -162,8 +164,9 @@ def band_of(value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]
     return default
 
 
-def band_at_most(value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]],
-                 default: str) -> str:
+def band_at_most(
+    value: int | Decimal, thresholds: Sequence[tuple[int | Decimal, str]], default: str
+) -> str:
     """First band whose ceiling the value stays within, else default.
 
     Ageing buckets are ceilings (at most 30 days, at most 60),
@@ -211,8 +214,7 @@ def number_text(value: float | Decimal | None, places: str = "0.01") -> str | No
     return str(v.quantize(exact, places))
 
 
-def decimal_fields(places: str = "0.01",
-                   **values: float | Decimal | None) -> dict[str, str | None]:
+def decimal_fields(places: str = "0.01", **values: float | Decimal | None) -> dict[str, str | None]:
     """Declared display legs at one precision, in stated order.
 
     A row stating several quantities at the same places names
@@ -252,8 +254,7 @@ class Fit:
 
     @property
     def direction(self) -> str:
-        return verdict_of((self.slope > 0, "rising"), (self.slope < 0, "falling"),
-                          default="flat")
+        return verdict_of((self.slope > 0, "rising"), (self.slope < 0, "falling"), default="flat")
 
     def summary(self) -> dict[str, object]:
         return {
@@ -282,8 +283,7 @@ def least_squares(xs: list[int], ys: list[Decimal], future_xs: list[int]) -> Fit
         y_mean = sum(ys, Decimal(0)) / n
         sxx = sum(((Decimal(x) - x_mean) ** 2 for x in xs), Decimal(0))
         sxy = sum(
-            ((Decimal(x) - x_mean) * (y - y_mean) for x, y in zip(xs, ys, strict=True)),
-            Decimal(0),
+            ((Decimal(x) - x_mean) * (y - y_mean) for x, y in zip(xs, ys, strict=True)), Decimal(0)
         )
         slope = sxy / sxx
         intercept = y_mean - slope * x_mean
@@ -338,9 +338,16 @@ def require_mode(mode: str, default: str, other: str) -> None:
         refuse_bad_requirement(f"mode must be {default} or {other}, got {mode!r}")
 
 
-def mode_result(mode: str, *, default: str, other: str, stated: Mapping[str, object],
-                defaults: Mapping[str, object], run_default: Callable[[], R],
-                run_other: Callable[[], R]) -> R:
+def mode_result(
+    mode: str,
+    *,
+    default: str,
+    other: str,
+    stated: Mapping[str, object],
+    defaults: Mapping[str, object],
+    run_default: Callable[[], R],
+    run_other: Callable[[], R],
+) -> R:
     """Dispatch a two-mode wrapper, refusing other-mode parameters.
 
     The default mode answers its board unchanged and refuses any

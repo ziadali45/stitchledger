@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_FABRIC_PHYSICAL_ROWS_1 = model_rows("quality",
+_FABRIC_PHYSICAL_ROWS_1 = model_rows(
+    "quality",
     "spirality-skew|skew_cm width_cm tolerance_pct=3 direction:t=right|skew:decimal,"
     "width:positive,tolerance:positive,direction:text|!2:out_of_range:direction must "
     "be right, left or none:direction:direction not in ('right', 'left', 'none');"

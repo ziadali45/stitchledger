@@ -17,7 +17,8 @@ def test_backup_bundle_and_csv_refuse_live_database(factory: Cli, tmp_path: Path
         ("backup create", {}),
         ("bundle export", {}),
         ("report export", {"name": "orders-by-status", "as_of": "2026-03-20"}),
-        ("audit export", {}), ):
+        ("audit export", {}),
+    ):
         for target in (live, Path(str(live) + "-wal"), Path(str(live) + "-shm")):
             refused = factory.refused(command, path=str(target), expect=2, **fields)
             assert refused["error"] == "output_is_database", (command, target)

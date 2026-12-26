@@ -35,17 +35,12 @@ def _aql(factory: Cli, outcome: str = "negative", **fields: object) -> dict:
 
 def _binomial_pmf(sample: int, rate_pct: str) -> list[Fraction]:
     p = Fraction(Decimal(rate_pct)) / 100
-    return [
-        Fraction(comb(sample, k)) * p**k * (1 - p) ** (sample - k)
-        for k in range(sample + 1)
-    ]
+    return [Fraction(comb(sample, k)) * p**k * (1 - p) ** (sample - k) for k in range(sample + 1)]
 
 
 def _hypergeometric_pmf(lot: int, defectives: int, sample: int) -> dict[int, Fraction]:
     return {
-        k: Fraction(
-            comb(defectives, k) * comb(lot - defectives, sample - k), comb(lot, sample)
-        )
+        k: Fraction(comb(defectives, k) * comb(lot - defectives, sample - k), comb(lot, sample))
         for k in range(max(0, sample - (lot - defectives)), min(defectives, sample) + 1)
     }
 
@@ -58,11 +53,7 @@ def test_double_sampling_binomial_exact(factory: Cli) -> None:
 
     payload = _aql(factory, double_plan="50:2:6:50:6")
     double = payload["double_sampling"]
-    assert (double["first_sample"], double["first_accept"], double["first_reject"]) == (
-        50,
-        2,
-        6,
-    )
+    assert (double["first_sample"], double["first_accept"], double["first_reject"]) == (50, 2, 6)
     assert (double["second_sample"], double["second_accept"]) == (50, 6)
 
     def oracle(rate: str) -> dict[str, Fraction]:
@@ -72,8 +63,7 @@ def test_double_sampling_binomial_exact(factory: Cli) -> None:
         reject_first = sum(first[6:], Fraction(0))
         continue_probability = sum(first[3:6], Fraction(0))
         accept_second = sum(
-            (first[k] * sum(second[: 7 - k], Fraction(0)) for k in range(3, 6)),
-            Fraction(0),
+            (first[k] * sum(second[: 7 - k], Fraction(0)) for k in range(3, 6)), Fraction(0)
         )
         acceptance = accept_first + accept_second
         p = Fraction(Decimal(rate)) / 100
@@ -93,16 +83,10 @@ def test_double_sampling_binomial_exact(factory: Cli) -> None:
     for row, rate in zip(double["rows"], ["1", "2.5", "5", "10"], strict=True):
         expected = oracle(rate)
         assert row["acceptance_probability"] == _render(expected["acceptance"], "0.000001")
-        assert row["accept_first_probability"] == _render(
-            expected["accept_first"], "0.000001"
-        )
-        assert row["reject_first_probability"] == _render(
-            expected["reject_first"], "0.000001"
-        )
+        assert row["accept_first_probability"] == _render(expected["accept_first"], "0.000001")
+        assert row["reject_first_probability"] == _render(expected["reject_first"], "0.000001")
         assert row["continue_probability"] == _render(expected["continue"], "0.000001")
-        assert row["accept_second_probability"] == _render(
-            expected["accept_second"], "0.000001"
-        )
+        assert row["accept_second_probability"] == _render(expected["accept_second"], "0.000001")
         assert row["reject_second_probability"] == _render(
             expected["continue"] - expected["accept_second"], "0.000001"
         )
@@ -121,9 +105,7 @@ def test_double_sampling_binomial_exact(factory: Cli) -> None:
         assert abs(stage_total - 1) <= Decimal("0.000002")
 
     producer, consumer = oracle("2.5"), oracle("10")
-    assert double["producer_risk_pct"] == _render(
-        (1 - producer["acceptance"]) * 100, "0.0001"
-    )
+    assert double["producer_risk_pct"] == _render((1 - producer["acceptance"]) * 100, "0.0001")
     assert double["consumer_risk_pct"] == _render(consumer["acceptance"] * 100, "0.0001")
     assert double["producer_average_sample_number"] == _render(producer["asn"], "0.0001")
     assert double["consumer_average_sample_number"] == _render(consumer["asn"], "0.0001")
@@ -230,22 +212,21 @@ def test_sequential_binomial_exact(factory: Cli) -> None:
 
 def test_double_and_sequential_hypergeometric_exact(factory: Cli) -> None:
     payload = _aql(
-        factory, lot_size=200, sample_size=32, accept_no=3, defect_rates_pct="2.5,10",
-        model="hypergeometric", double_plan="20:1:4:20:3", sequential_max_sample=80,
+        factory,
+        lot_size=200,
+        sample_size=32,
+        accept_no=3,
+        defect_rates_pct="2.5,10",
+        model="hypergeometric",
+        double_plan="20:1:4:20:3",
+        sequential_max_sample=80,
     )
     for row, defectives in zip(payload["double_sampling"]["rows"], [5, 20], strict=True):
         first = _hypergeometric_pmf(200, defectives, 20)
-        accept_first = sum(
-            (prob for k, prob in first.items() if k <= 1), Fraction(0)
-        )
-        reject_first = sum(
-            (prob for k, prob in first.items() if k >= 4), Fraction(0)
-        )
+        accept_first = sum((prob for k, prob in first.items() if k <= 1), Fraction(0))
+        reject_first = sum((prob for k, prob in first.items() if k >= 4), Fraction(0))
         accept_second = Fraction(0)
-        escaped = sum(
-            (prob * (defectives - k) for k, prob in first.items() if k <= 1),
-            Fraction(0),
-        )
+        escaped = sum((prob * (defectives - k) for k, prob in first.items() if k <= 1), Fraction(0))
         for k in (2, 3):
             # Second stage draws without replacement from the
             # remainder the first stage left behind.
@@ -263,12 +244,9 @@ def test_double_and_sequential_hypergeometric_exact(factory: Cli) -> None:
         assert row["average_total_inspection"] == _render(
             accept_first * 20 + accept_second * 40 + (1 - acceptance) * 200, "0.0001"
         )
-    for row, defectives in zip(
-        payload["sequential_sampling"]["rows"], [5, 20], strict=True
-    ):
+    for row, defectives in zip(payload["sequential_sampling"]["rows"], [5, 20], strict=True):
         acceptance, asn, truncated, forced = _sequential_oracle(
-            80,
-            lambda inspected, found, d=defectives: Fraction(d - found, 200 - inspected + 1),
+            80, lambda inspected, found, d=defectives: Fraction(d - found, 200 - inspected + 1)
         )
         assert row["acceptance_probability"] == _render(acceptance, "0.000001")
         assert row["average_sample_number"] == _render(asn, "0.0001")
@@ -337,9 +315,9 @@ def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     assert "two of five" in switching["rows"][2]["trigger"]
     assert "ten consecutive" in switching["rows"][17]["trigger"]
 
-    discontinued = _aql(
-        factory, defect_rates_pct="5", lot_history="RAR" + "R" * 5 + "A"
-    )["switching_simulation"]
+    discontinued = _aql(factory, defect_rates_pct="5", lot_history="RAR" + "R" * 5 + "A")[
+        "switching_simulation"
+    ]
     assert discontinued["final_state"] == "discontinued"
     assert discontinued["lots_by_state"]["discontinued"] == 1
     assert "discontinued" in discontinued["last_trigger"]
@@ -347,9 +325,9 @@ def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     # Probability rows against brute-force enumeration of every
     # path of a shorter horizon, weighted exactly at Pa(5%).
     short = "RAR" + "A" * 11
-    rate_row = _aql(factory, defect_rates_pct="5", lot_history=short)[
-        "switching_simulation"
-    ]["rate_rows"][0]
+    rate_row = _aql(factory, defect_rates_pct="5", lot_history=short)["switching_simulation"][
+        "rate_rows"
+    ][0]
     q = sum(_binomial_pmf(80, "5")[:8], Fraction(0))
     horizon = len(short)
     # Tally paths by outcome and accepts first, then price the
@@ -381,16 +359,12 @@ def test_switching_replay_and_exact_probabilities(factory: Cli) -> None:
     )
     at_least = sum(
         (
-            Fraction(comb(horizon, rejects))
-            * (1 - q) ** rejects
-            * q ** (horizon - rejects)
+            Fraction(comb(horizon, rejects)) * (1 - q) ** rejects * q ** (horizon - rejects)
             for rejects in range(observed_rejects, horizon + 1)
         ),
         Fraction(0),
     )
-    assert rate_row["at_least_observed_rejects_probability"] == _render(
-        at_least, "0.000001"
-    )
+    assert rate_row["at_least_observed_rejects_probability"] == _render(at_least, "0.000001")
     total = sum(Decimal(value) for value in rate_row["state_probabilities"].values())
     assert abs(total - 1) <= Decimal("0.000002")
 
@@ -416,10 +390,20 @@ def test_depth_refusals(factory: Cli, fields: dict, code: str) -> None:
 
 def test_sequential_refusals_need_their_own_lot(factory: Cli) -> None:
     _aql(
-        factory, "refused", expect=2, error="sequential_exceeds_lot",
-        lot_size=100, sample_size=10, accept_no=1, sequential_max_sample=150,
+        factory,
+        "refused",
+        expect=2,
+        error="sequential_exceeds_lot",
+        lot_size=100,
+        sample_size=10,
+        accept_no=1,
+        sequential_max_sample=150,
     )
     _aql(
-        factory, "refused", expect=2, error="bad_sequential_plan",
-        ltpd_pct="100", sequential_max_sample=150,
+        factory,
+        "refused",
+        expect=2,
+        error="bad_sequential_plan",
+        ltpd_pct="100",
+        sequential_max_sample=150,
     )

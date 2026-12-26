@@ -33,7 +33,8 @@ def alkali_fixation_plan(values: Values) -> CalcResult:
         verdict = "temperature_outside_window"
     else:
         verdict = "fixation_too_short"
-    return verdict, { "bath_litres": v.quantize(bath, "0.1"),
+    return verdict, {
+        "bath_litres": v.quantize(bath, "0.1"),
         "soda_ash_kg": v.quantize(soda_kg, "0.001"),
         "soda_ash_g_per_kg_fabric": v.quantize(soda_kg * 1000 / fabric, "0.1"),
         "fixation_minutes": v.quantize(minutes, "0.1"),
@@ -61,14 +62,16 @@ def shade_correction_addition(values: Values) -> CalcResult:
     else:
         verdict = "addition_needed"
     addition_pct = max(excess, Decimal(0)) * sensitivity
-    return verdict, { "excess_delta_e": v.quantize(max(excess, Decimal(0)), "0.001"),
+    return verdict, {
+        "excess_delta_e": v.quantize(max(excess, Decimal(0)), "0.001"),
         "addition_pct": v.quantize(addition_pct),
         "addition_kg": v.quantize(dye * addition_pct / 100, "0.001"),
         "corrected_dye_kg": v.quantize(dye * (1 + addition_pct / 100), "0.001"),
     }
 
 
-@C( "fabric_kg dye_kg dye_price_cents_per_kg:m salt_kg salt_price_cents_per_kg:m "
+@C(
+    "fabric_kg dye_kg dye_price_cents_per_kg:m salt_kg salt_price_cents_per_kg:m "
     "alkali_kg alkali_price_cents_per_kg:m"
 )
 def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
@@ -85,13 +88,15 @@ def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
     for amount_name, price_name in (
         ("dye_kg", "dye_price_cents_per_kg"),
         ("salt_kg", "salt_price_cents_per_kg"),
-        ("alkali_kg", "alkali_price_cents_per_kg"), ):
+        ("alkali_kg", "alkali_price_cents_per_kg"),
+    ):
         amount = values.decimal(amount_name)
         price_cents = Decimal(values.integer(price_name))
         legs.append((amount * price_cents).quantize(Decimal("1")))
     dye_cents, salt_cents, alkali_cents = legs
     total = dye_cents + salt_cents + alkali_cents
-    return {"dye_cents": int(dye_cents),
+    return {
+        "dye_cents": int(dye_cents),
         "salt_cents": int(salt_cents),
         "alkali_cents": int(alkali_cents),
         "total_cents": int(total),
@@ -100,7 +105,8 @@ def chemical_cost_per_kg_fabric(values: Values) -> dict[str, object]:
     }
 
 
-_DYE_RECIPE_ROWS_1 = model_rows("production",
+_DYE_RECIPE_ROWS_1 = model_rows(
+    "production",
     "ph-adjustment-dose|bath_litres current_ph target_ph dose_ml_per_litre_per_ph=0.5|"
     "bath:positive,current:decimal,target:decimal,factor:positive|!2:out_of_range:pH "
     "must be within 0..14::not (0 <= current <= 14 and 0 <= target <= 14);delta=target "

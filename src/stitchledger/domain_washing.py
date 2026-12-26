@@ -34,7 +34,8 @@ def batch_arithmetic(recipe: dict[str, object], weight_kg: Decimal) -> dict[str,
     heat_kwh = (
         liquor_litres * Decimal(max(row_int(recipe, "temp_c") - AMBIENT_C, 0)) * Decimal("4.186")
     ) / 3600
-    return {"liquor_litres": v.quantize(liquor_litres, "0.1"),
+    return {
+        "liquor_litres": v.quantize(liquor_litres, "0.1"),
         "chemical_kg": v.quantize(chemical_kg, "0.001"),
         "heat_kwh": v.quantize(heat_kwh, "0.01"),
     }
@@ -49,7 +50,8 @@ def plan_wash(session: Session, raw: dict[str, object], *, actor: str) -> Payloa
             refuse("recipe_retired", f"wash recipe {recipe['code']} is retired")
         plan_wash_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if row_int(raw, "quantity") > row_int(plan_wash_order, "quantity"):
-            refuse("quantity_exceeds_order",
+            refuse(
+                "quantity_exceeds_order",
                 "wash quantity cannot exceed the order quantity",
                 order_quantity=row_int(plan_wash_order, "quantity"),
             )
@@ -75,7 +77,8 @@ def complete_wash(
         target = row_int(recipe, "target_shrinkage_bp")
         deviation = abs(measured - target)
         result = "pass" if deviation <= SHRINKAGE_TOLERANCE_BP else "fail"
-        session.update("wash_batches",
+        session.update(
+            "wash_batches",
             batch_id,
             {
                 "status": "done",
@@ -100,7 +103,8 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
         batch = fetch_record(session, "wash-batch", batch_id)
         if batch["status"] not in ("planned", "running"):
             raise bad_transition(f"wash batch is {batch['status']}; cannot fail")
-        session.update("wash_batches",
+        session.update(
+            "wash_batches",
             batch_id,
             {"status": "failed", "result": text},
             action="wash-batch.fail",
@@ -111,13 +115,16 @@ def fail_wash(session: Session, batch_id: int, *, reason: str, actor: str) -> Pa
         return failed
 
 
-def recipe_cost(session: Session,
-    recipe_id: int, *,
+def recipe_cost(
+    session: Session,
+    recipe_id: int,
+    *,
     quantity: int,
     garment_weight_kg: str,
     chemical_cents_per_kg: int,
     water_cents_per_1000l: int,
-    energy_cents_per_kwh: int) -> Payload:
+    energy_cents_per_kwh: int,
+) -> Payload:
     """Price one wash batch: chemical, water and heating energy."""
     recipe_cost_pieces = v.positive_int(quantity, "quantity")
     weight = v.decimal_range(garment_weight_kg, "garment_weight_kg", "0.01", "100000")
@@ -130,7 +137,8 @@ def recipe_cost(session: Session,
     water_cents = amounts["liquor_litres"] / 1000 * water_cents_per_1000l
     energy_cents = amounts["heat_kwh"] * energy_cents_per_kwh
     recipe_cost_total = chemical_cents + water_cents + energy_cents
-    return verdict_payload( "priced",
+    return verdict_payload(
+        "priced",
         recipe_code=recipe["code"],
         quantity=recipe_cost_pieces,
         **amounts,
@@ -152,14 +160,16 @@ def wash_board(session: Session) -> BoardResult:
         " SUM(CASE WHEN b.status = 'done' THEN 1 ELSE 0 END) AS done_batches,"
         " SUM(CASE WHEN b.status = 'done' AND b.result = 'pass' THEN 1 ELSE 0 END) AS passed,"
         " SUM(CASE WHEN b.status = 'failed' THEN 1 ELSE 0 END) AS failed_batches"
-        + rt.WASH_RECIPE_FROM +
-        " GROUP BY r.process ORDER BY r.process"
+        + rt.WASH_RECIPE_FROM
+        + " GROUP BY r.process ORDER BY r.process"
     )
     board: list[Payload] = []
     for row in wash_rows:
         done = row_int(row, "done_batches")
         passed = row_int(row, "passed")
-        board.append( { "process": row["process"],
+        board.append(
+            {
+                "process": row["process"],
                 "planned_pieces": row_int(row, "planned_pieces"),
                 "running_pieces": row_int(row, "running_pieces"),
                 "done_batches": done,
@@ -182,8 +192,9 @@ def shrinkage_trend(session: Session) -> BoardResult:
         "SELECT r.code AS recipe_code, r.process, r.target_shrinkage_bp,"
         " COUNT(*) AS batches, dec_round(dec_avg(b.shrinkage_bp), 0) AS avg_shrinkage_bp,"
         " MIN(b.shrinkage_bp) AS min_shrinkage_bp, MAX(b.shrinkage_bp) AS max_shrinkage_bp,"
-        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed" + rt.WASH_RECIPE_FROM +
-        " WHERE b.status = 'done' GROUP BY r.id ORDER BY r.code"
+        " SUM(CASE WHEN b.result = 'pass' THEN 1 ELSE 0 END) AS passed"
+        + rt.WASH_RECIPE_FROM
+        + " WHERE b.status = 'done' GROUP BY r.id ORDER BY r.code"
     )
     trend: list[Payload] = []
     for row in shrinkage_trend_rows:

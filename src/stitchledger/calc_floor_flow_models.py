@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-FLOOR_FLOW_CALCS = model_rows("production",
+FLOOR_FLOW_CALCS = model_rows(
+    "production",
     "marker-ratio-mix-plan|s_ratio:i m_ratio:i l_ratio:i s_qty:i m_qty:i l_qty:i|"
     "s_ratio:positive_int,m_ratio:positive_int,l_ratio:positive_int,s_qty:positive_int,"
     "m_qty:positive_int,l_qty:positive_int|markers=max(ceil(Decimal(s_qty) / s_ratio), "

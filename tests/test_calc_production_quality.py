@@ -95,7 +95,8 @@ def test_registry_covers_production_and_quality_groups() -> None:
     assert list_calcs("nope")["total"] == 0
 
 
-@pytest.mark.parametrize( ("lot", "letter", "sample"),
+@pytest.mark.parametrize(
+    ("lot", "letter", "sample"),
     [
         (8, "A", 2),
         (9, "B", 3),

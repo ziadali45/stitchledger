@@ -45,7 +45,6 @@ def _rounding_mode(node: ast.expr) -> str:
     return modes[name]
 
 
-
 def model_assignments(spec: str) -> list[tuple[str, str]]:
     """Parse ``name=expr;name`` declared model assignments.
 
@@ -118,6 +117,8 @@ _COMPARE_OPS: dict[type[ast.cmpop], Callable[..., object]] = {
     ast.In: lambda left, right: left in right,
     ast.NotIn: lambda left, right: left not in right,
 }
+
+
 def exact_pair(left: object, right: object, *, divide: bool = False) -> tuple[object, object]:
     """Bring a numeric operand pair onto Decimal before arithmetic.
 
@@ -171,7 +172,8 @@ class _Evaluator:
         if isinstance(node, (ast.Tuple, ast.List)):
             return tuple(self.visit(item) for item in node.elts)
         if isinstance(node, ast.Dict):
-            return { self.visit(key): self.visit(value)
+            return {
+                self.visit(key): self.visit(value)
                 for key, value in zip(node.keys, node.values, strict=True)
                 if key is not None
             }
@@ -207,7 +209,8 @@ class _Evaluator:
         if (
             isinstance(node.op, ast.Pow)
             and isinstance(right, (int, Decimal))
-            and abs(cast(Decimal, right)) > 1000 ):
+            and abs(cast(Decimal, right)) > 1000
+        ):
             self.refuse("model exponent out of range")
         return _BINARY_OPS[type(node.op)](left, right)
 
@@ -367,18 +370,29 @@ def model_expr(expr: str, env: dict[str, object]) -> object:
 
 # Attribute calls the evaluator resolves; anything else in a declared
 # row is a typo that must fail at registration, not at call time.
-_MODEL_ATTRIBUTES = frozenset({
-    "quantize", "to_integral_value", "join", "sqrt", "exp", "ln",
-    "log10", "format_money", "decimal_range",
-})
+_MODEL_ATTRIBUTES = frozenset(
+    {
+        "quantize",
+        "to_integral_value",
+        "join",
+        "sqrt",
+        "exp",
+        "ln",
+        "log10",
+        "format_money",
+        "decimal_range",
+    }
+)
 
 
 def validate_model_expr(
     expr: str,
-    known: set[str], *,
+    known: set[str],
+    *,
     open_names: bool = False,
     callables: set[str] | None = None,
-    code: str = "bad_model_row") -> None:
+    code: str = "bad_model_row",
+) -> None:
     """Refuse a declared expression outside the evaluator grammar.
 
     Registration-time mirror of ``_Evaluator``: unknown names,
@@ -407,8 +421,7 @@ def validate_model_expr(
             visit(node.left, scope)
             visit(node.right, scope)
             return
-        if isinstance(node, ast.UnaryOp) and isinstance(
-            node.op, (ast.USub, ast.UAdd, ast.Not) ):
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd, ast.Not)):
             visit(node.operand, scope)
             return
         if isinstance(node, ast.BoolOp):

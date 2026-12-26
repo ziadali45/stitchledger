@@ -32,8 +32,9 @@ def test_present_many_batches_currency_probes(factory: Cli) -> None:
     assert len(currency_probes) == 1
     assert presented
     assert all(row["currency"] == "USD" for row in presented)
-    assert all(row["amount_amount"] == "10.00" for row in presented
-               if str(row["code"]).startswith("INV-P"))
+    assert all(
+        row["amount_amount"] == "10.00" for row in presented if str(row["code"]).startswith("INV-P")
+    )
 
 
 def test_invoice_list_states_currency(factory: Cli) -> None:

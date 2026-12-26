@@ -56,13 +56,7 @@ cash_gap_board = board_row(
     " total_shipping_value_cents_by_currency="
     "   totals_by('currency', 'shipping_value_cents');"
     " gap_currency_weeks=n_state('gap')",
-    params=( "weeks", "as_of",
-        "as_of",
-        "horizon_modifier",
-        "as_of",
-        "as_of",
-        "horizon_modifier",
-    ),
+    params=("weeks", "as_of", "as_of", "horizon_modifier", "as_of", "as_of", "horizon_modifier"),
     board_params="weeks:int=8:1..26",
     derive="horizon_modifier=day_modifier(7 * weeks, '+')",
     doc="""Weekly cash in from due invoices against order value shipping.
@@ -131,8 +125,7 @@ carton_cube_board = board_row(
     " overweight_cartons=overweight; unweighed_cartons=unweighed;"
     " state='overweight' if overweight"
     "   else 'unweighed' if unweighed else 'within_limits'",
-    "'carton_review' if n_state('overweight') + n_state('unweighed')"
-    " else 'cartons_within_limits'",
+    "'carton_review' if n_state('overweight') + n_state('unweighed') else 'cartons_within_limits'",
     "orders_packed=len(entries);"
     " flagged=n_state('overweight') + n_state('unweighed');"
     " total_cartons=total('cartons')",
@@ -148,17 +141,20 @@ carton_cube_board = board_row(
 
 tna_float_board = board_row(
     "tna_float_board",
-    declared_sql("SELECT po.code AS po, po.ship_date,"
-    " COUNT(t.id) AS pending_tasks,"
-    " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked_tasks,"
-    " MAX(t.planned_date) AS latest_planned,"
-    " MIN(t.planned_date) AS next_planned,"
-    " CAST(julianday(po.ship_date) - julianday(MAX(t.planned_date)) AS INTEGER)"
-    "   AS float_days,"
-    " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
-    " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id", OPEN_PO_WHERE,
-    " AND t.status IN ('pending', 'blocked')"
-    " GROUP BY po.code, po.ship_date ORDER BY float_days, po.code"),
+    declared_sql(
+        "SELECT po.code AS po, po.ship_date,"
+        " COUNT(t.id) AS pending_tasks,"
+        " SUM(CASE WHEN t.status = 'blocked' THEN 1 ELSE 0 END) AS blocked_tasks,"
+        " MAX(t.planned_date) AS latest_planned,"
+        " MIN(t.planned_date) AS next_planned,"
+        " CAST(julianday(po.ship_date) - julianday(MAX(t.planned_date)) AS INTEGER)"
+        "   AS float_days,"
+        " CAST(julianday(po.ship_date) - julianday(?) AS INTEGER) AS days_to_ship"
+        " FROM purchase_orders po JOIN tna_tasks t ON t.po_id = po.id",
+        OPEN_PO_WHERE,
+        " AND t.status IN ('pending', 'blocked')"
+        " GROUP BY po.code, po.ship_date ORDER BY float_days, po.code",
+    ),
     "po; ship_date; days_to_ship; pending_tasks; blocked_tasks;"
     " next_planned; latest_planned; float_days;"
     " state='negative_float' if float_days < 0"

@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-LAB_ASSURANCE_CALCS = model_rows("quality",
+LAB_ASSURANCE_CALCS = model_rows(
+    "quality",
     "interlab-z-score|result:s assigned_value sd|result:decimal,assigned:positive,"
     "sd:positive|z=(result - assigned) / sd;verdict='satisfactory' if abs(z) <= 2 else "
     "'questionable' if abs(z) <= 3 else 'action_required'|=verdict|z_score~0.0001=z;"
@@ -90,7 +91,8 @@ LAB_ASSURANCE_CALCS = model_rows("quality",
     "follows.",
 )
 
-CHEMICAL_SCREEN_CALCS = model_rows("quality",
+CHEMICAL_SCREEN_CALCS = model_rows(
+    "quality",
     "total-fluorine-screen|measured_mg_kg limit_mg_kg sample_g extract_ml|"
     "measured:decimal,limit:positive,sample:positive,extract:positive|"
     "analyte_ug=measured * sample;share=measured * 100 / limit|within_screen_limit "
@@ -174,7 +176,8 @@ CHEMICAL_SCREEN_CALCS = model_rows("quality",
     "clears the limit or the batch needs washing before it can ship.",
 )
 
-PHYSICAL_LAB_CALCS = model_rows("quality",
+PHYSICAL_LAB_CALCS = model_rows(
+    "quality",
     "kubelka-munk-colour-strength|reflectance standard_reflectance|refl:positive,"
     "std:positive|!2:out_of_range:reflectance values must stay below "
     "one:reflectance:refl >= 1 or std >= 1;ks=(1 - refl) ** 2 / (2 * refl);ks_std=(1 - "

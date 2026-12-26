@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-FASTNESS_MODEL_CALCS = model_rows("quality",
+FASTNESS_MODEL_CALCS = model_rows(
+    "quality",
     "dimensional-stability-cycles|before_cm after_cm washes:i tolerance_bp:bp=300|"
     "before:positive,after:positive,wash_count:positive_int,tolerance:bp_frac|"
     "change_share=(after - before) / before;verdict='shrunk' if change_share < "
@@ -144,7 +145,8 @@ FASTNESS_MODEL_CALCS = model_rows("quality",
     "keeps after the wear the box simulates.",
 )
 
-METROLOGY_MODEL_CALCS = model_rows("quality",
+METROLOGY_MODEL_CALCS = model_rows(
+    "quality",
     "tolerance-consumption|measured tolerance_low tolerance_high|measured:decimal,"
     "low:decimal,high:decimal|!2:out_of_range:tolerance_high must exceed "
     "tolerance_low:tolerance_high:high <= low;position=(measured - low) / (high - low);"

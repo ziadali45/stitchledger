@@ -13,7 +13,8 @@ import pytest
 from tests.conftest import Cli
 
 
-@pytest.mark.parametrize( ("command", "fields"),
+@pytest.mark.parametrize(
+    ("command", "fields"),
     [
         ("inspection update", {"key": "INS-1", "result": "accept"}),
         ("inspection update", {"key": "INS-1", "accept_no": 99}),
@@ -43,7 +44,8 @@ from tests.conftest import Cli
     ],
 )
 def test_guarded_surface_is_not_offered(
-    factory: Cli, command: str, fields: dict[str, object]) -> None:
+    factory: Cli, command: str, fields: dict[str, object]
+) -> None:
     # The argument/choice does not exist on the generic surface at all:
     # usage error (exit 2), never a silent write.
     guarded_surface_code, _, stderr = factory.text(command, **fields)

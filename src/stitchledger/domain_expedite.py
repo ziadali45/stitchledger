@@ -20,14 +20,16 @@ def _expedite_plan_derived(
 ) -> dict[str, object]:
     """Derive expedite capacity, line count and overtime share."""
     capacity, line_count = daily_capacity(session, efficiency_bp)
-    return {"capacity": capacity, "line_count": line_count,
+    return {
+        "capacity": capacity,
+        "line_count": line_count,
         "overtime": v.bp_range(overtime_bp, "overtime_bp"),
     }
 
 
 expedite_plan = board_row(
     "expedite_plan",
-    declared_sql('SELECT * FROM (', OPEN_WORK_SQL, ') ORDER BY ship_date, po'),
+    declared_sql("SELECT * FROM (", OPEN_WORK_SQL, ") ORDER BY ship_date, po"),
     "po; buyer; ship_date;"
     " _minutes=max(quantity - produced, 0) * dec(smv_minutes);"
     " remaining_minutes=str(q(_minutes));"

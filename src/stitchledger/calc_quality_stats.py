@@ -72,7 +72,8 @@ def aql_switching(values: Values) -> dict[str, object]:
     return {"current_severity": severity, "next_severity": nxt, "reason": reason}
 
 
-_QUALITY_STATS_ROWS_1 = model_rows("quality",
+_QUALITY_STATS_ROWS_1 = model_rows(
+    "quality",
     "defect-severity-score|inspected:i critical:i major:i minor:i|"
     "inspected:positive_int+dec:inspected,critical:integer:critical,major:integer:major,"
     "minor:integer:minor|!2:out_of_range:defect counts cannot be negative::min(critical, major,"

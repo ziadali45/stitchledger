@@ -21,8 +21,7 @@ OUTSOURCING_CASES = calc_rows(
     "effective_fee_cents_per_used_piece=13.33;breakeven_utilisation_pct=50.00;"
     "verdict=reservation_pays",
     "1000;20;10;2500;20|used_pieces=5000;saving_cents=-100000;verdict=spot_cheaper",
-    "1000;20;10;5000;20|saving_cents=0;effective_fee_cents_per_used_piece=20.00;"
-    "verdict=break_even",
+    "1000;20;10;5000;20|saving_cents=0;effective_fee_cents_per_used_piece=20.00;verdict=break_even",
     "expedite-premium|"
     "pieces,base_rate_cents_per_piece,premium_bp,days_saved,late_penalty_cents_per_day,avoided_chargeback_cents",
     "5000;80;2500;5;30000;~|base_cost_cents=400000;premium_cents=100000;"

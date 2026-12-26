@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_TRADE_ROWS_1 = model_rows("finance",
+_TRADE_ROWS_1 = model_rows(
+    "finance",
     "freight-break-even|"
     "pieces:i air_cents_per_garment:i sea_cents_per_garment:i delay_days:i "
     "penalty_bp_per_week:bp order_value_cents:m|"

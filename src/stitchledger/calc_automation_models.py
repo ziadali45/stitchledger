@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-AUTOMATION_MODEL_CALCS = model_rows("production",
+AUTOMATION_MODEL_CALCS = model_rows(
+    "production",
     "conveyor-throughput|speed_m_per_minute spacing_m|speed:positive,spacing:positive|"
     "per_hour=speed * 60 / spacing|conveyor_slow conveyor_held per_hour < 300|"
     "units_per_hour~=per_hour;units_per_minute~=speed / spacing;spacing_m~=spacing|"

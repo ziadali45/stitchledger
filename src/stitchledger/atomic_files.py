@@ -32,12 +32,15 @@ def refuse_live_database_path(session: Session, path: Path, what: str) -> None:
     target = path.resolve()
     sidecars = {Path(str(live) + suffix) for suffix in ("-wal", "-shm")}
     if target == live or target in sidecars:
-        fail("output_is_database",
+        fail(
+            "output_is_database",
             f"{what} path {path} is the live database or its wal/shm sidecar",
             path=str(path),
         )
     if path.exists() and live.exists() and os.path.samefile(path, live):
-        fail("output_is_database", f"{what} path {path} is a hard link to the live database",
+        fail(
+            "output_is_database",
+            f"{what} path {path} is a hard link to the live database",
             path=str(path),
         )
 

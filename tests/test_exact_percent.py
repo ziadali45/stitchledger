@@ -24,9 +24,7 @@ def test_quantize_and_percent_text_round_half_up() -> None:
 
 
 def test_fragments_state_exact_decimal_division() -> None:
-    assert pct("a", "b", "share_pct") == (
-        "dec_round(dec_div((a) * 100, b), 2) AS share_pct "
-    )
+    assert pct("a", "b", "share_pct") == ("dec_round(dec_div((a) * 100, b), 2) AS share_pct ")
     assert bp("a", "b", "rate_bp", zero=True) == (
         "COALESCE(dec_round(dec_div((a) * 10000, b), 0), 0) AS rate_bp "
     )

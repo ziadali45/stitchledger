@@ -139,7 +139,7 @@ CLOTH_FINISHING_CASES = calc_rows(
 )
 
 CLOTH_FINISHING_REFUSALS = refusal_rows(
-    "calender-pressure-gloss|nip_force_kn=0;roll_width_m=1.6;gloss_target_gu=70",
+    "calender-pressure-gloss|nip_force_kn=0;roll_width_m=1.6;gloss_target_gu=70"
 )
 
 
@@ -151,5 +151,3 @@ def test_cloth_finishing_exact_outcomes() -> None:
 @calc_refusals(CLOTH_FINISHING_REFUSALS)
 def test_cloth_finishing_refusals() -> None:
     """Cloth-finishing refusal table above carries the typed codes."""
-
-

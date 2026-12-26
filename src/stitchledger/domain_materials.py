@@ -100,16 +100,15 @@ def close_fabric_test(session: Session, key: object, *, actor: str) -> Payload:
         close_fabric_verdict = test_verdict(
             str(test["kind"]), row_decimal(test, "result_value"), row_decimal(test, "limit_value")
         )
-        session.update("fabric_tests",
+        session.update(
+            "fabric_tests",
             row_int(test, "id"),
             {"verdict": close_fabric_verdict, "status": "closed"},
             action="fabric-test.verdict",
             expect={"status": "open"},
         )
         result = fetch_record(session, "fabric-test", row_int(test, "id"))
-        result["roll"] = fetch_record(session, "fabric-roll", row_int(test, "roll_id"))[
-            "code"
-        ]
+        result["roll"] = fetch_record(session, "fabric-roll", row_int(test, "roll_id"))["code"]
         return result
 
 
@@ -309,11 +308,16 @@ def _allocation_plan(
     }
 
 
-def shade_allocation(session: Session, *, fabric_code: str, colour: str,
+def shade_allocation(
+    session: Session,
+    *,
+    fabric_code: str,
+    colour: str,
     required_m: object,
     allow_mixed_shade: bool = False,
     mode: str = "shade",
-    shade_lot: str = "") -> BoardResult:
+    shade_lot: str = "",
+) -> BoardResult:
     """Plan roll coverage for a fabric requirement, shade lot by lot.
 
     Shade mode (the default) answers whether one lot covers the
@@ -353,8 +357,7 @@ def shade_allocation(session: Session, *, fabric_code: str, colour: str,
             continue
         lots.setdefault(roll.shade_lot, []).append(roll)
     lot_free = {
-        lot: sum((roll.free_m for roll in lot_rolls), Decimal(0))
-        for lot, lot_rolls in lots.items()
+        lot: sum((roll.free_m for roll in lot_rolls), Decimal(0)) for lot, lot_rolls in lots.items()
     }
     total_free = sum(lot_free.values(), Decimal(0))
 
@@ -371,12 +374,24 @@ def shade_allocation(session: Session, *, fabric_code: str, colour: str,
             remaining -= take
         return plan
 
-    def shade_result(verdict: str, *, shade_lots: list[str], mixed_shade: bool,
-                     plan: list[Payload], shortfall_m: str,
-                     extra: Payload | None = None) -> BoardResult:
-        payload: Payload = {"mode": "shade", "fabric_code": fabric_code, "colour": colour,
-                            "required_m": str(required), "shade_lots": shade_lots,
-                            "mixed_shade": mixed_shade, "plan": plan}
+    def shade_result(
+        verdict: str,
+        *,
+        shade_lots: list[str],
+        mixed_shade: bool,
+        plan: list[Payload],
+        shortfall_m: str,
+        extra: Payload | None = None,
+    ) -> BoardResult:
+        payload: Payload = {
+            "mode": "shade",
+            "fabric_code": fabric_code,
+            "colour": colour,
+            "required_m": str(required),
+            "shade_lots": shade_lots,
+            "mixed_shade": mixed_shade,
+            "plan": plan,
+        }
         payload.update(extra or {})
         payload["shortfall_m"] = shortfall_m
         return verdict, payload
@@ -385,25 +400,43 @@ def shade_allocation(session: Session, *, fabric_code: str, colour: str,
     if covering:
         lot = min(covering, key=lambda name: (lot_free[name], name))
         candidates = sorted(lots[lot], key=lambda roll: -roll.free_m)
-        return shade_result("covered", shade_lots=[lot], mixed_shade=False,
-                            plan=plan_from(candidates), shortfall_m="0")
+        return shade_result(
+            "covered",
+            shade_lots=[lot],
+            mixed_shade=False,
+            plan=plan_from(candidates),
+            shortfall_m="0",
+        )
     if allow_mixed_shade and total_free >= required:
-        candidates = [ roll
+        candidates = [
+            roll
             for lot in sorted(lots)
             for roll in sorted(lots[lot], key=lambda candidate: -candidate.free_m)
         ]
         plan = plan_from(candidates)
-        return shade_result("covered", mixed_shade=True, plan=plan, shortfall_m="0",
-                            shade_lots=sorted({str(row["shade_lot"]) for row in plan}))
+        return shade_result(
+            "covered",
+            mixed_shade=True,
+            plan=plan,
+            shortfall_m="0",
+            shade_lots=sorted({str(row["shade_lot"]) for row in plan}),
+        )
     usable = total_free if allow_mixed_shade else max(lot_free.values(), default=Decimal(0))
-    return shade_result("short", shade_lots=sorted(lots), mixed_shade=False, plan=[],
-                        extra={"total_free_m": str(total_free),
-                               "largest_lot_m": str(max(lot_free.values(),
-                                                        default=Decimal(0)))},
-                        shortfall_m=str(required - usable))
+    return shade_result(
+        "short",
+        shade_lots=sorted(lots),
+        mixed_shade=False,
+        plan=[],
+        extra={
+            "total_free_m": str(total_free),
+            "largest_lot_m": str(max(lot_free.values(), default=Decimal(0))),
+        },
+        shortfall_m=str(required - usable),
+    )
 
 
-__all__ = [ "close_fabric_test",
+__all__ = [
+    "close_fabric_test",
     "remnant_stock",
     "return_remnant",
     "roll_test_summary",

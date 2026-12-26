@@ -26,32 +26,60 @@ def snapshot(cli: Cli) -> dict[str, list[tuple[object, ...]]]:
 
 
 def buyer(code: str, **overrides: object) -> dict[str, object]:
-    row: dict[str, object] = {"code": code, "name": f"Buyer {code}", "country": "DE",
-                              "currency": "EUR", "contact_email": "orders@example.com",
-                              "payment_terms_days": 30, "status": "active", "created_at": STAMP}
+    row: dict[str, object] = {
+        "code": code,
+        "name": f"Buyer {code}",
+        "country": "DE",
+        "currency": "EUR",
+        "contact_email": "orders@example.com",
+        "payment_terms_days": 30,
+        "status": "active",
+        "created_at": STAMP,
+    }
     row.update(overrides)
     return row
 
 
 def style(code: str, row_id: int) -> dict[str, object]:
-    return {"id": row_id, "code": code, "name": f"Style {code}", "category": "knit_top",
-            "smv_minutes": "12.5", "target_cost_cents": 450, "status": "development",
-            "created_at": STAMP}
+    return {
+        "id": row_id,
+        "code": code,
+        "name": f"Style {code}",
+        "category": "knit_top",
+        "smv_minutes": "12.5",
+        "target_cost_cents": 450,
+        "status": "development",
+        "created_at": STAMP,
+    }
 
 
 def order(code: str, buyer_code: str, style_code: str, **overrides: object) -> dict[str, object]:
-    row: dict[str, object] = {"code": code, "buyer_id": buyer_code, "style_id": style_code,
-                              "quantity": 10, "unit_price_cents": 625, "order_date": "2026-01-05",
-                              "ship_date": "2026-04-01", "penalty_bp_per_week": 0,
-                              "status": "confirmed", "created_at": STAMP}
+    row: dict[str, object] = {
+        "code": code,
+        "buyer_id": buyer_code,
+        "style_id": style_code,
+        "quantity": 10,
+        "unit_price_cents": 625,
+        "order_date": "2026-01-05",
+        "ship_date": "2026-04-01",
+        "penalty_bp_per_week": 0,
+        "status": "confirmed",
+        "created_at": STAMP,
+    }
     row.update(overrides)
     return row
 
 
 def actor(row_id: int, code: str, name: str, role: str) -> dict[str, object]:
     """One bundle actor row; only identity and role vary."""
-    return {"id": row_id, "code": code, "name": name, "role": role,
-            "status": "active", "created_at": STAMP}
+    return {
+        "id": row_id,
+        "code": code,
+        "name": name,
+        "role": role,
+        "status": "active",
+        "created_at": STAMP,
+    }
 
 
 def bundle_leaf(cli: Cli, action: str, path: Path, outcome: str = "negative") -> dict:
@@ -83,8 +111,10 @@ def test_check_predicts_import_row_for_row_and_writes_nothing(tmp_path: Path) ->
                 buyer("B-UNK", id=505, nickname="x"),  # unknown-field refusal
             ],
             "styles": [style("ST-NEW", 501)],
-            "actors": [actor(506, "evil-admin", "Evil", "admin"),
-                       actor(507, "viewer-one", "Viewer", "viewer")],
+            "actors": [
+                actor(506, "evil-admin", "Evil", "admin"),
+                actor(507, "viewer-one", "Viewer", "viewer"),
+            ],
             "audit_log": [{"id": 1}, {"id": 2}],
             "mystery_table": [{"id": 1}],
         },
@@ -110,20 +140,28 @@ def test_check_predicts_import_row_for_row_and_writes_nothing(tmp_path: Path) ->
     codes = {
         (row["table"], row["index"]): row["code"] for row in rows if row["outcome"] == "refused"
     }
-    for key, code in ((("actors", 0), "bundle_privileged_actor"),
-                      (("buyers", 1), "integrity_error"), (("buyers", 2), "integrity_error"),
-                      (("buyers", 3), "integrity_error"), (("buyers", 4), "integrity_error"),
-                      (("purchase_orders", 1), "missing_reference"),
-                      (("audit_log", 1), "bundle_audit_history"),
-                      (("mystery_table", 0), "bundle_unknown_table")):
+    for key, code in (
+        (("actors", 0), "bundle_privileged_actor"),
+        (("buyers", 1), "integrity_error"),
+        (("buyers", 2), "integrity_error"),
+        (("buyers", 3), "integrity_error"),
+        (("buyers", 4), "integrity_error"),
+        (("purchase_orders", 1), "missing_reference"),
+        (("audit_log", 1), "bundle_audit_history"),
+        (("mystery_table", 0), "bundle_unknown_table"),
+    ):
         assert codes[key] == code
 
     imported = bundle_leaf(cli, "import", path)
     # The prediction is the import, entry for entry, and the import
     # stays partial: applied rows land beside the refusals.
-    assert_fields(imported, applied=check["predicted_applied"], refused=check["predicted_refused"],
-                  refusal_rate_bp=check["predicted_refusal_rate_bp"],
-                  refusals=check["predicted_refusals"])
+    assert_fields(
+        imported,
+        applied=check["predicted_applied"],
+        refused=check["predicted_refused"],
+        refusal_rate_bp=check["predicted_refusal_rate_bp"],
+        refusals=check["predicted_refusals"],
+    )
     assert cli.ok("buyer show", key="B-NEW", actor="root-admin")["id"] == 500
     assert cli.ok("purchase-order show", key="PO-OK", actor="root-admin")["quantity"] == 10
     with sqlite3.connect(cli.db_path) as conn:
@@ -142,9 +180,7 @@ def test_check_reports_dq_delta_and_mirrors_import_exit(tmp_path: Path) -> None:
             "buyers": [buyer("B-DQ", id=500)],
             "styles": [style("ST-DQ", 501)],
             # Ship before order: applies cleanly, breaks dq_ship_window.
-            "purchase_orders": [
-                order("PO-DQ", "B-DQ", "ST-DQ", ship_date="2026-01-01", id=502)
-            ],
+            "purchase_orders": [order("PO-DQ", "B-DQ", "ST-DQ", ship_date="2026-01-01", id=502)],
         },
     )
     before = snapshot(cli)
@@ -178,9 +214,7 @@ def test_check_dq_delta_can_be_negative(tmp_path: Path) -> None:
     cli = fresh_cli(tmp_path)
     cli.buyer("B-MX", actor="root-admin", name="Matrix", country="DE")
     cli.style("ST-MX", actor="root-admin")
-    cli.purchase_order(
-        "PO-MX", actor="root-admin", buyer_id="B-MX", style_id="ST-MX", quantity=100
-    )
+    cli.purchase_order("PO-MX", actor="root-admin", buyer_id="B-MX", style_id="ST-MX", quantity=100)
     cli.po_line(actor="root-admin", po_id="PO-MX", colour="navy", size="M", quantity=40)
     # The staged line completes the matrix: one violation fewer.
     path = write_bundle(

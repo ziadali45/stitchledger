@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-FLOW_MODEL_CALCS = model_rows("planning",
+FLOW_MODEL_CALCS = model_rows(
+    "planning",
     "carton-dim-weight-compare|length_cm width_cm height_cm actual_kg divisor_a=5000 "
     "divisor_b=6000|length:positive,width:positive,height:positive,actual:positive,"
     "divisor_a:positive,divisor_b:positive|volume=length * width * height;dim_a=volume "
@@ -75,10 +76,11 @@ FLOW_MODEL_CALCS = model_rows("planning",
     "carton_kg)|Trailer cube and payload utilisation, naming the binding limit.~Light "
     "garment cartons cube out long before they weigh out, dense fabric cartons do the "
     "reverse. Both utilisations are stated and the limiting factor named, because the "
-    "fix differs: bigger trailer for cube, split load for payload."
+    "fix differs: bigger trailer for cube, split load for payload.",
 )
 
-STORAGE_MODEL_CALCS = model_rows("planning",
+STORAGE_MODEL_CALCS = model_rows(
+    "planning",
     "pick-face-replenishment|daily_picks:i pick_face_capacity:i lead_hours "
     "replenishment_minutes=15|daily_picks:positive_int,capacity:positive_int,"
     "lead_hours:positive,minutes_each:positive|"

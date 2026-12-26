@@ -88,8 +88,11 @@ def _preventive_penalty(days_until_due: int, horizon: int, interval: int) -> Dec
 
 
 def _confidence(exposure_days: int, breakdowns_180: int) -> str:
-    return analysis.verdict_of((exposure_days >= TREND_DAYS and breakdowns_180 >= 3, "higher"),
-                               (exposure_days >= RECENT_DAYS, "moderate"), default="low")
+    return analysis.verdict_of(
+        (exposure_days >= TREND_DAYS and breakdowns_180 >= 3, "higher"),
+        (exposure_days >= RECENT_DAYS, "moderate"),
+        default="low",
+    )
 
 
 def machine_board_mode(
@@ -107,18 +110,19 @@ def machine_board_mode(
         preventive_interval_days, "preventive_interval_days", 1, MAX_INTERVAL_DAYS
     )
     if chosen == "board":
-        analysis.fail_if_supplied((("horizon_days", horizon != 30),
-                                   ("preventive_interval_days",
-                                    interval != PREVENTIVE_INTERVAL_DAYS)),
-                                  "health_requires_mode",
-                                  "horizon and preventive interval need mode=health")
+        analysis.fail_if_supplied(
+            (
+                ("horizon_days", horizon != 30),
+                ("preventive_interval_days", interval != PREVENTIVE_INTERVAL_DAYS),
+            ),
+            "health_requires_mode",
+            "horizon and preventive interval need mode=health",
+        )
         return machine_board(session, as_of=as_of)
     return _health_board(session, as_of=as_of, horizon=horizon, interval=interval)
 
 
-def _health_board(
-    session: Session, *, as_of: date, horizon: int, interval: int
-) -> BoardResult:
+def _health_board(session: Session, *, as_of: date, horizon: int, interval: int) -> BoardResult:
     machine_rows = session.fetchall(
         "SELECT id, code, kind, installed_date, status FROM machines ORDER BY code", ()
     )
@@ -202,9 +206,7 @@ def _health_board(
 
     fleet_breakdowns = analysis.total(machines, "breakdowns")
     fleet_downtime = analysis.total(machines, "downtime_minutes")
-    fleet_mttr = (
-        Decimal(fleet_downtime) / fleet_breakdowns if fleet_breakdowns else None
-    )
+    fleet_mttr = Decimal(fleet_downtime) / fleet_breakdowns if fleet_breakdowns else None
 
     scored: list[tuple[Decimal, str, Payload]] = []
     fleet_expected = Decimal(0)
@@ -219,12 +221,9 @@ def _health_board(
             days_until_due = (next_due - as_of).days
             trend_rise = max(0, machine.recent_breakdowns - machine.prior_breakdowns)
             penalties = {
-                "failure": _capped(
-                    FAILURE_POINTS_EACH * machine.recent_breakdowns, FAILURE_CAP
-                ),
+                "failure": _capped(FAILURE_POINTS_EACH * machine.recent_breakdowns, FAILURE_CAP),
                 "downtime": _capped(
-                    Decimal(machine.recent_downtime) / DOWNTIME_MINUTES_PER_POINT,
-                    DOWNTIME_CAP,
+                    Decimal(machine.recent_downtime) / DOWNTIME_MINUTES_PER_POINT, DOWNTIME_CAP
                 ),
                 "preventive": _preventive_penalty(days_until_due, horizon, interval),
                 "trend": _capped(TREND_POINTS_EACH * trend_rise, TREND_CAP),
@@ -235,14 +234,15 @@ def _health_board(
                 ),
             }
             score = Decimal(100) - sum(penalties.values(), Decimal(0))
-            band = analysis.band_of(score, ((HEALTHY_MIN, "healthy"), (WATCH_MIN, "watch"),
-                                   (AT_RISK_MIN, "at_risk")), "critical")
+            band = analysis.band_of(
+                score,
+                ((HEALTHY_MIN, "healthy"), (WATCH_MIN, "watch"), (AT_RISK_MIN, "at_risk")),
+                "critical",
+            )
 
             breakdowns_180 = machine.recent_breakdowns + machine.prior_breakdowns
             observed_days = min(TREND_DAYS, exposure)
-            rate = (
-                Decimal(breakdowns_180) / observed_days if observed_days > 0 else None
-            )
+            rate = Decimal(breakdowns_180) / observed_days if observed_days > 0 else None
             expected = rate * horizon if rate is not None else None
             own_mttr = (
                 Decimal(machine.downtime_minutes) / machine.breakdowns
@@ -256,9 +256,7 @@ def _health_board(
             else:
                 mttr_used, mttr_source = None, None
             expected_downtime = (
-                expected * mttr_used
-                if expected is not None and mttr_used is not None
-                else None
+                expected * mttr_used if expected is not None and mttr_used is not None else None
             )
             if expected is not None:
                 fleet_expected += expected
@@ -266,9 +264,7 @@ def _health_board(
                 fleet_expected_downtime += expected_downtime
             elif expected is not None and expected > 0:
                 downtime_known = False
-            days_to_failure = (
-                Decimal(1) / rate if rate is not None and rate > 0 else None
-            )
+            days_to_failure = Decimal(1) / rate if rate is not None and rate > 0 else None
             predicted_date = (
                 as_of + timedelta(days=int(days_to_failure.to_integral_value(ROUND_CEILING)))
                 if days_to_failure is not None
@@ -291,16 +287,22 @@ def _health_board(
             else:
                 action, service_date = "monitor", None
 
-            reasons = [name for applies, name in (
-                (bool(machine.recent_breakdowns), "recent_breakdowns"),
-                (bool(machine.recent_downtime), "recent_downtime"),
-                (overdue_preventive, "preventive_overdue"),
-                (not overdue_preventive and days_until_due <= horizon,
-                 "preventive_due_in_horizon"),
-                (bool(trend_rise), "breakdown_trend_rising"),
-                (bool(machine.open_overdue), "open_backlog_overdue"),
-                (exposure < RECENT_DAYS, "low_exposure"),
-            ) if applies]
+            reasons = [
+                name
+                for applies, name in (
+                    (bool(machine.recent_breakdowns), "recent_breakdowns"),
+                    (bool(machine.recent_downtime), "recent_downtime"),
+                    (overdue_preventive, "preventive_overdue"),
+                    (
+                        not overdue_preventive and days_until_due <= horizon,
+                        "preventive_due_in_horizon",
+                    ),
+                    (bool(trend_rise), "breakdown_trend_rising"),
+                    (bool(machine.open_overdue), "open_backlog_overdue"),
+                    (exposure < RECENT_DAYS, "low_exposure"),
+                )
+                if applies
+            ]
 
             scored.append(
                 (
@@ -313,8 +315,9 @@ def _health_board(
                         "exposure_days": exposure,
                         "health_score": analysis.decimal_text(score),
                         "band": band,
-                        "penalties": {name: analysis.decimal_text(value)
-                                      for name, value in penalties.items()},
+                        "penalties": {
+                            name: analysis.decimal_text(value) for name, value in penalties.items()
+                        },
                         "breakdowns": machine.breakdowns,
                         "recent_breakdowns_90d": machine.recent_breakdowns,
                         "prior_breakdowns_90d": machine.prior_breakdowns,
@@ -334,7 +337,8 @@ def _health_board(
                         "mttr_used_minutes": analysis.decimal_text(mttr_used),
                         "mttr_source": mttr_source,
                         "expected_downtime_minutes_horizon": analysis.decimal_text(
-                            expected_downtime),
+                            expected_downtime
+                        ),
                         "days_to_expected_failure": analysis.decimal_text(days_to_failure),
                         "predicted_next_breakdown_date": analysis.date_text(predicted_date),
                         "forecast_confidence": _confidence(exposure, breakdowns_180),
@@ -346,8 +350,10 @@ def _health_board(
             )
     scored.sort(key=lambda item: (item[0], item[1]))
     rows = [row for _, _, row in scored]
-    bands = {name: sum(1 for row in rows if row["band"] == name)
-             for name in ("healthy", "watch", "at_risk", "critical")}
+    bands = {
+        name: sum(1 for row in rows if row["band"] == name)
+        for name in ("healthy", "watch", "at_risk", "critical")
+    }
     verdict = analysis.verdict_of(
         (not rows, "no_machines"),
         (bool(bands["critical"]), "critical_present"),
@@ -355,8 +361,9 @@ def _health_board(
         (bool(bands["watch"]), "watch_present"),
         default="healthy",
     )
-    mean_score = (sum((score for score, _, _ in scored), Decimal(0)) / len(scored)
-                  if scored else None)
+    mean_score = (
+        sum((score for score, _, _ in scored), Decimal(0)) / len(scored) if scored else None
+    )
     return verdict, {
         "mode": "health",
         "as_of": as_of.isoformat(),
@@ -385,7 +392,8 @@ def _health_board(
         "watch": analysis.pluck((r for r in rows if r["band"] == "watch"), "machine"),
         "mean_health_score": analysis.decimal_text(mean_score),
         "fleet_expected_breakdowns_horizon": (
-            analysis.decimal_text(fleet_expected, "0.0001") if rows else None),
+            analysis.decimal_text(fleet_expected, "0.0001") if rows else None
+        ),
         "fleet_expected_downtime_minutes_horizon": (
             analysis.decimal_text(fleet_expected_downtime) if rows and downtime_known else None
         ),

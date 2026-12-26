@@ -80,7 +80,8 @@ def test_calculator_exact_outcomes() -> None:
 
 def test_milestone_split_always_sums_to_order_value() -> None:
     for milestone_split_total in (1, 99, 100, 625001, 999999):
-        milestone_split_result = run_calc( "milestone-split",
+        milestone_split_result = run_calc(
+            "milestone-split",
             {
                 "order_value_cents": str(milestone_split_total),
                 "deposit_bp": "3333",
@@ -99,7 +100,8 @@ def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
     ratio_allocation_result = run_calc(
         "ratio-allocation", {"total": "100", "weight_a": "1", "weight_b": "1", "weight_c": "1"}
     )
-    assert ( int(ratio_allocation_result["a"])
+    assert (
+        int(ratio_allocation_result["a"])
         + int(ratio_allocation_result["b"])
         + int(ratio_allocation_result["c"])
         == 100
@@ -114,7 +116,8 @@ def test_ratio_allocation_largest_remainder_sums_exactly() -> None:
 
 
 def test_late_penalty_cap_binds() -> None:
-    late_penalty_result = run_calc( "late-penalty",
+    late_penalty_result = run_calc(
+        "late-penalty",
         {
             "order_value_cents": "100000",
             "weeks_late": "10",
@@ -146,7 +149,8 @@ def test_container_fill_rounds_up() -> None:
 
 
 def test_size_curve_check_variances() -> None:
-    size_curve_result = run_calc( "size-curve-check",
+    size_curve_result = run_calc(
+        "size-curve-check",
         {
             "total_pieces": "1000",
             "ordered_s": "200",

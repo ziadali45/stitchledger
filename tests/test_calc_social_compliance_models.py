@@ -15,8 +15,7 @@ SOCIAL_CASES = calc_rows(
     "18000;22000;500|gap_per_worker_cents=4000;wage_vs_benchmark_pct=81.82;"
     "monthly_cost_to_close_cents=2000000;annual_cost_to_close_cents=24000000;"
     "verdict=below_living_wage",
-    "23000;22000;500|gap_per_worker_cents=0;headroom_per_worker_cents=1000;"
-    "verdict=living_wage_met",
+    "23000;22000;500|gap_per_worker_cents=0;headroom_per_worker_cents=1000;verdict=living_wage_met",
     "overtime-cap-compliance|overtime_hours,workers",
     "9000;500|overtime_per_worker=18.00;utilisation_of_cap_pct=150.00;excess_hours=3000.00;"
     "extra_workers_at_cap=250;verdict=cap_exceeded",
@@ -38,8 +37,7 @@ SOCIAL_CASES = calc_rows(
     "hours_per_injury=166666.67;verdict=above_benchmark",
     "2;1000000|ltifr_per_million_hours=2.00;verdict=within_benchmark",
     "injury-severity-rate|days_lost,hours_worked,lost_time_injuries",
-    "180;1000000;6|severity_rate_per_million_hours=180.00;avg_days_per_injury=30.00;"
-    "verdict=severe",
+    "180;1000000;6|severity_rate_per_million_hours=180.00;avg_days_per_injury=30.00;verdict=severe",
     "12;1000000;6|avg_days_per_injury=2.00;verdict=minor",
     "near-miss-reporting-ratio|near_misses,lost_time_injuries",
     "90;6|near_misses_per_injury=15.00;verdict=reporting_healthy",

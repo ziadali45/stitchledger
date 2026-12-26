@@ -22,7 +22,8 @@ from stitchledger.observability import get_logger, init_sentry
 
 
 def test_composition_label_problems_named(factory: Cli) -> None:
-    composition_label_result = factory.refused( "style composition-label",
+    composition_label_result = factory.refused(
+        "style composition-label",
         key="ST-100",
         components="cotton:60,cotton:10,polyester:abc,elastane:0,:5",
         origin="EG",
@@ -55,7 +56,8 @@ def test_line_balance_no_operations_and_unmanned(factory: Cli) -> None:
 
 
 def test_shipment_documents_tracking_lc_and_final_gaps(
-    factory: Cli, packed: Cli, final_accepted: Cli) -> None:
+    factory: Cli, packed: Cli, final_accepted: Cli
+) -> None:
     factory.shipment()
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     make_invoice(factory)
@@ -122,7 +124,8 @@ def test_shade_risk_continuity_and_ageing(factory: Cli, roll_inspected: Cli) -> 
     assert risk["risk_lots"] == 1
     assert risk["rows"][0]["free_m"] == "264.00"
     assert risk["rows"][0]["flags"] == ["continuity_risk"]
-    fabric_roll( factory,
+    fabric_roll(
+        factory,
         "R-OLD",
         fabric_code="FAB-1",
         length_m="2000",

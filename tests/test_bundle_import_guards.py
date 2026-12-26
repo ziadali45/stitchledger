@@ -9,7 +9,8 @@ from tests.conftest import fresh_cli, write_bundle
 
 
 def buyer(code: str, **overrides: object) -> dict[str, object]:
-    row: dict[str, object] = { "code": code,
+    row: dict[str, object] = {
+        "code": code,
         "name": f"Buyer {code}",
         "country": "DE",
         "currency": "EUR",
@@ -24,9 +25,11 @@ def buyer(code: str, **overrides: object) -> dict[str, object]:
 
 def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
     cli = fresh_cli(tmp_path)
-    path = write_bundle( tmp_path / "bundle.json",
+    path = write_bundle(
+        tmp_path / "bundle.json",
         {
-            "buyers": [ buyer("B-OK"),
+            "buyers": [
+                buyer("B-OK"),
                 buyer("B-UNK", nickname="x"),
                 buyer("B-NULL", name=None),
                 buyer("B-NULLID", id=None),
@@ -45,9 +48,11 @@ def test_unknown_and_null_fields_refuse_per_row(tmp_path: Path) -> None:
 
 def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
     cli = fresh_cli(tmp_path)
-    path = write_bundle( tmp_path / "bundle.json",
+    path = write_bundle(
+        tmp_path / "bundle.json",
         {
-            "buyers": [ buyer("B-OFFSET", created_at="2026-01-02T05:04:05+02:00"),
+            "buyers": [
+                buyer("B-OFFSET", created_at="2026-01-02T05:04:05+02:00"),
                 buyer("B-DATE", created_at="2026-01-02"),
                 buyer("B-NAIVE", created_at="2026-01-02T03:04:05"),
                 buyer("B-TEXT", created_at="yesterday"),
@@ -65,7 +70,8 @@ def test_created_at_must_be_iso_datetime_with_offset(tmp_path: Path) -> None:
 
 def test_refused_counts_rows_not_refusal_entries(tmp_path: Path) -> None:
     cli = fresh_cli(tmp_path)
-    path = write_bundle( tmp_path / "bundle.json",
+    path = write_bundle(
+        tmp_path / "bundle.json",
         {
             "buyers": [buyer("B-OK"), buyer("B-BAD", mystery=1)],
             "audit_log": [{"id": 1}, {"id": 2}, {"id": 3}],

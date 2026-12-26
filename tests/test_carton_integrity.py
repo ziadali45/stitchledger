@@ -23,9 +23,7 @@ def _link(factory: Cli, codes: str) -> dict:
 
 
 def _refused_link(factory: Cli, codes: str, error: str) -> dict:
-    return factory.refused(
-        "shipment link-cartons", key="SHP-1", carton_codes=codes, error=error
-    )
+    return factory.refused("shipment link-cartons", key="SHP-1", carton_codes=codes, error=error)
 
 
 def _packed_carton(factory: Cli, quantity: int = 100, **carton_fields: object) -> None:
@@ -129,8 +127,13 @@ def test_link_refused_once_loaded_or_in_transit(factory: Cli) -> None:
 def test_unlink_before_loading_with_reason_and_audit(factory: Cli) -> None:
     _packed_pair(factory, 600, 400, 1000)
     _link(factory, "CTN-1,CTN-2")
-    unlinked = factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-2",
-        unlink=True, reason="wrong carton picked")
+    unlinked = factory.ok(
+        "shipment link-cartons",
+        key="SHP-1",
+        carton_codes="CTN-2",
+        unlink=True,
+        reason="wrong carton picked",
+    )
     assert unlinked["linked_pieces"] == 600
     assert unlinked["unlinked"] == ["CTN-2"]
     assert unlinked["reason"] == "wrong carton picked"
@@ -156,38 +159,53 @@ def test_unlink_refusals(factory: Cli) -> None:
             "carton_not_linked",
         ),
     ):
-        factory.refused(
-            "shipment link-cartons", key="SHP-1", expect=expect, error=error, **fields
-        )
+        factory.refused("shipment link-cartons", key="SHP-1", expect=expect, error=error, **fields)
     factory.ok("shipment transition", key="SHP-1", to="loaded")
-    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
-        unlink=True, reason="too late", error="bad_transition")
+    factory.refused(
+        "shipment link-cartons",
+        key="SHP-1",
+        carton_codes="CTN-1",
+        unlink=True,
+        reason="too late",
+        error="bad_transition",
+    )
     assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
 
 
 def test_unlink_requires_actor(linked_carton: Cli) -> None:
     factory = linked_carton
-    code, _payload, stderr = factory.text("shipment link-cartons", key="SHP-1",
-        carton_codes="CTN-1", unlink=True, reason="picked in error", actor=None)
+    code, _payload, stderr = factory.text(
+        "shipment link-cartons",
+        key="SHP-1",
+        carton_codes="CTN-1",
+        unlink=True,
+        reason="picked in error",
+        actor=None,
+    )
     assert code == 2
     assert "--actor" in stderr
-    factory.refused("shipment link-cartons", key="SHP-1", carton_codes="CTN-1",
-        unlink=True, reason="picked in error", actor="nobody", error="actor_unknown")
+    factory.refused(
+        "shipment link-cartons",
+        key="SHP-1",
+        carton_codes="CTN-1",
+        unlink=True,
+        reason="picked in error",
+        actor="nobody",
+        error="actor_unknown",
+    )
     assert factory.ok("carton show", key="CTN-1")["status"] == "shipped"
 
 
 def test_shipped_carton_quantity_is_immutable(linked_carton: Cli) -> None:
     factory = linked_carton
-    refused = factory.refused("carton update", key="CTN-1", quantity=50,
-        error="update_guard")
+    refused = factory.refused("carton update", key="CTN-1", quantity=50, error="update_guard")
     assert refused["details"]["field"] == "quantity"
     assert factory.ok("carton show", key="CTN-1")["quantity"] == 100
 
 
 def test_link_text_output(factory: Cli) -> None:
     _packed_carton(factory, size_mix="M")
-    code, text, _stderr = factory.text(
-        "shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
+    code, text, _stderr = factory.text("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
     assert code == 0
     assert "CTN-1" in text
     assert "100" in text
@@ -196,9 +214,6 @@ def test_link_text_output(factory: Cli) -> None:
 def test_shipped_carton_facts_immutable(explicit_carton: Cli) -> None:
     factory = explicit_carton
     factory.ok("shipment link-cartons", key="SHP-1", carton_codes="CTN-1")
-    for fields in ({"colour": "black"}, {"size_mix": "M"},
-                   {"gross_weight_kg": "9.9"}):
-        refused = factory.refused(
-            "carton update", key="CTN-1", error="update_guard", **fields
-        )
+    for fields in ({"colour": "black"}, {"size_mix": "M"}, {"gross_weight_kg": "9.9"}):
+        refused = factory.refused("carton update", key="CTN-1", error="update_guard", **fields)
         assert refused["details"]["field"] in fields

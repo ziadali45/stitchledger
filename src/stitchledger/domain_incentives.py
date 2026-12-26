@@ -33,20 +33,25 @@ def validate_period(value: object) -> str:
 
 def _line_period_totals(session: Session, line_id: int, period: str) -> Payload:
     """Produced/defects for a line in a month, one aggregate query."""
-    row = session.fetch_aggregate( "SELECT COALESCE(SUM(produced), 0) AS produced,"
+    row = session.fetch_aggregate(
+        "SELECT COALESCE(SUM(produced), 0) AS produced,"
         " COALESCE(SUM(defects), 0) AS defects, COUNT(*) AS entries"
         " FROM production_entries WHERE line_id = ? AND substr(entry_date, 1, 7) = ?",
         (line_id, period),
     )
     produced = row_int(row, "produced")
     defects = row_int(row, "defects")
-    return {"produced": produced, "defects": defects, "entries": row_int(row, "entries"),
+    return {
+        "produced": produced,
+        "defects": defects,
+        "entries": row_int(row, "entries"),
         "dhu": (Decimal(defects) * 100 / produced) if produced else Decimal(0),
     }
 
 
 def _operators(session: Session, line_id: int) -> list[Payload]:
-    return session.fetchall( "SELECT operator_code, name, efficiency_bp FROM line_operators"
+    return session.fetchall(
+        "SELECT operator_code, name, efficiency_bp FROM line_operators"
         " WHERE line_id = ? AND status = 'active' ORDER BY operator_code",
         (line_id,),
     )
@@ -81,7 +86,8 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
             (op for op in create_payout_operators if op["operator_code"] == operator_code), None
         )
         if operator is None:
-            refuse("operator_not_on_line",
+            refuse(
+                "operator_not_on_line",
                 f"operator {operator_code} is not active on line {payout_line['code']}",
             )
         existing = session.fetchone(
@@ -103,7 +109,9 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
         create_payout_amount, reason = _payout_amount(
             scheme, operator, create_payout_share, Decimal(str(totals["dhu"]))
         )
-        record = create_record(session, entity("incentive-payout"),
+        record = create_record(
+            session,
+            entity("incentive-payout"),
             {
                 **raw,
                 "period": create_period,
@@ -123,7 +131,8 @@ def create_payout(session: Session, raw: dict[str, object], *, actor: str = "") 
 
 
 def calculate_payouts(
-    session: Session, scheme_id: int, *, line: str, period: str, actor: str) -> BoardResult:
+    session: Session, scheme_id: int, *, line: str, period: str, actor: str
+) -> BoardResult:
     """Calculate payouts for every active operator on a line, idempotently."""
     calculate_period = validate_period(period)
     with session.transaction():
@@ -142,7 +151,8 @@ def calculate_payouts(
             if exists:
                 skipped += 1
                 continue
-            record = create_payout(session,
+            record = create_payout(
+                session,
                 {
                     "code": code,
                     "scheme_id": scheme_id,
@@ -151,7 +161,9 @@ def calculate_payouts(
                     "period": calculate_period,
                 },
             )
-            created.append( { "code": record["code"],
+            created.append(
+                {
+                    "code": record["code"],
                     "operator_code": operator["operator_code"],
                     "pieces": record["pieces"],
                     "amount_cents": record["amount_cents"],
@@ -159,7 +171,8 @@ def calculate_payouts(
                 }
             )
     calculate_payouts_total = sum(row_int(row, "amount_cents") for row in created)
-    return ("calculated" if created else "nothing_new"), { "scheme_code": scheme["code"],
+    return ("calculated" if created else "nothing_new"), {
+        "scheme_code": scheme["code"],
         "line_code": line_row["code"],
         "period": calculate_period,
         "created": created,
@@ -177,8 +190,12 @@ def _move_payout(session: Session, payout_id: int, *, from_status: str, to_statu
             raise bad_transition(
                 f"payout is {payout['status']}; only {from_status} can move to {to_status}"
             )
-        session.transition("incentive_payouts", payout_id, to_status,
-            action=f"incentive-payout.{to_status}", expect_status=from_status,
+        session.transition(
+            "incentive_payouts",
+            payout_id,
+            to_status,
+            action=f"incentive-payout.{to_status}",
+            expect_status=from_status,
         )
         moved = fetch_record(session, "incentive-payout", payout_id)
         moved["verdict"] = to_status
@@ -219,7 +236,8 @@ def payout_summary(session: Session, *, period: str) -> BoardResult:
         for row in payout_rows
     ]
     payout_summary_total = sum(row_int(row, "amount_cents") for row in summary)
-    return ("summarised" if summary else "empty"), { "period": summary_period,
+    return ("summarised" if summary else "empty"), {
+        "period": summary_period,
         "rows": summary,
         "total_cents": payout_summary_total,
         "total_usd": v.format_money(payout_summary_total),
@@ -260,7 +278,9 @@ def scheme_simulation(
             }
         )
     scheme_simulation_total = sum(row_int(row, "amount_cents") for row in scheme_simulation_rows)
-    return "simulated", { "scheme_code": scheme["code"], "period": simulation_period,
+    return "simulated", {
+        "scheme_code": scheme["code"],
+        "period": simulation_period,
         "rate_multiplier_bp": multiplier,
         "simulated_rate_cents": simulated["rate_cents_per_piece"],
         "rows": scheme_simulation_rows,

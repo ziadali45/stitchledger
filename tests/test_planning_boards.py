@@ -52,10 +52,7 @@ def test_certificate_horizon_board_expired_and_expiring(factory: Cli) -> None:
 def test_certification_gap_board_cliff_skill(factory: Cli) -> None:
     factory.operator_certification("CERT-OP1", expiry_date="2026-04-15")
     factory.operator_certification(
-        "CERT-OP2",
-        operator_code="OP-2",
-        skill="quality",
-        expiry_date="2027-04-15",
+        "CERT-OP2", operator_code="OP-2", skill="quality", expiry_date="2027-04-15"
     )
     gap_board = factory.negative("quality certification-gap", as_of="2026-03-25", horizon_days=60)
     assert gap_board["verdict"] == "certification_cliff"
@@ -105,9 +102,7 @@ def test_label_batch_board_void_share(factory: Cli) -> None:
 def test_incentive_payout_board_zero_share(factory: Cli) -> None:
     factory.incentive_scheme()
     factory.line_operator(name="Operator OP-1")
-    factory.line_operator(
-        operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000
-    )
+    factory.line_operator(operator_code="OP-2", name="Operator OP-2", efficiency_bp=7000)
     produce(factory, 1000, entry_date="2026-03-20", defects=10)
     factory.ok("incentive calculate", key="INC-STD", line="L-1", period="2026-03")
     payout_board = factory.negative("finance incentive-payouts", as_of="2026-03-25")

@@ -36,7 +36,8 @@ class PackingPlan:
 
     def payload(self) -> dict[str, object]:
         """The plan's reported fields, one home for calc and board."""
-        return {"ratio_cartons": self.ratio_cartons,
+        return {
+            "ratio_cartons": self.ratio_cartons,
             "solid_cartons": self.solid_cartons,
             "total_cartons": self.total_cartons,
             "solid_only_cartons": self.solid_only_cartons,
@@ -102,7 +103,8 @@ def pack_sizes(sizes: dict[str, int], ratio: dict[str, int], pieces_per_carton: 
         )
         if best is None or (pack_sizes_total, -ratio_cartons) < (
             best.total_cartons,
-            -best.ratio_cartons, ):
+            -best.ratio_cartons,
+        ):
             best = candidate
     if best is None:  # max_ratio >= 0 always yields the solid-only plan
         fail("no_plan", "no packing plan exists")
@@ -125,7 +127,9 @@ def mixed_carton_solver(values: Values) -> dict[str, object]:
     per_carton = values.positive_int("pieces_per_carton")
     plan = pack_sizes(sizes, ratio, per_carton)
     contents = ratio_contents(ratio, per_carton)
-    return {"ratio_carton_contents": contents, **plan.payload(),
+    return {
+        "ratio_carton_contents": contents,
+        **plan.payload(),
         "fill_pct": pct(Decimal(plan.pieces), Decimal(plan.total_cartons * per_carton))
         if plan.total_cartons
         else Decimal(0),
@@ -143,7 +147,8 @@ def stowage_fields(cartons: int, by_volume: int, by_weight: int) -> dict[str, ob
         return None
     containers = math.ceil(cartons / per_container)
     last = cartons - (containers - 1) * per_container
-    return {"cartons_per_container_by_volume": by_volume,
+    return {
+        "cartons_per_container_by_volume": by_volume,
         "cartons_per_container_by_weight": by_weight,
         "cartons_per_container": per_container,
         "limiting_factor": "volume" if by_volume <= by_weight else "weight",
@@ -167,7 +172,8 @@ def container_stowage(values: Values) -> dict[str, object]:
     return fields
 
 
-_PACKING_ROWS_1 = model_rows("planning",
+_PACKING_ROWS_1 = model_rows(
+    "planning",
     "freight-mode-split|pieces:i air_cents_per_piece:i sea_cents_per_piece:i air_share_bp:bp|"
     "freight_mode_pieces:positive_int:pieces,air_cents_per_piece:integer:air_cents_per_piece,"
     "sea_cents_per_piece:integer:sea_cents_per_piece,air_share_bp:integer:air_share_bp|"

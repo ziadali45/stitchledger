@@ -25,7 +25,8 @@ HEALTHY_MARGIN_BP = 1500
 
 def _order_financials(session: Session, po_id: int) -> dict[str, int]:
     """One set-based aggregate row for an order's money state."""
-    row = session.fetch_aggregate( "SELECT"
+    row = session.fetch_aggregate(
+        "SELECT"
         " COALESCE((SELECT SUM(amount_cents) FROM cost_actuals WHERE po_id = ?), 0)"
         "   AS actual_cents,"
         " COALESCE((SELECT SUM(amount_cents) FROM invoices"
@@ -47,8 +48,9 @@ def _buyer_currency(session: Session, buyer_id: int) -> str:
     return str(row["currency"]) if row is not None else "USD"
 
 
-def _actual_in_buyer_currency(actual_usd_cents: int, currency: str,
-                              fx_rate: object) -> tuple[int | None, str]:
+def _actual_in_buyer_currency(
+    actual_usd_cents: int, currency: str, fx_rate: object
+) -> tuple[int | None, str]:
     """Factory-USD actuals stated in the buyer's currency.
 
     Revenue, penalty and debit legs are buyer currency; cost
@@ -62,9 +64,7 @@ def _actual_in_buyer_currency(actual_usd_cents: int, currency: str,
     if fx_rate in ("", None):
         return None, ""
     rate = v.decimal_range(fx_rate, "fx_rate", "0", "1000000")
-    converted = (Decimal(actual_usd_cents) * rate).quantize(
-        Decimal("1"), rounding=ROUND_HALF_UP
-    )
+    converted = (Decimal(actual_usd_cents) * rate).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
     return int(converted), str(rate)
 
 
@@ -86,14 +86,19 @@ def order_margin(session: Session, po_id: int, *, fx_rate: str = "") -> BoardRes
     currency = _buyer_currency(session, row_int(order_margin_order, "buyer_id"))
     actual, rate_text = _actual_in_buyer_currency(money["actual_cents"], currency, fx_rate)
     gross = None if actual is None else revenue - actual - money["penalty_open_cents"]
-    cash = (None if actual is None
-            else money["collected_cents"] - actual - money["debit_outstanding_cents"])
+    cash = (
+        None
+        if actual is None
+        else money["collected_cents"] - actual - money["debit_outstanding_cents"]
+    )
     categories = session.fetchall(
         "SELECT category, SUM(amount_cents) AS total_cents, COUNT(*) AS entries"
-        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY total_cents DESC", (po_id,),
+        " FROM cost_actuals WHERE po_id = ? GROUP BY category ORDER BY total_cents DESC",
+        (po_id,),
     )
     verdict = "mixed_currency" if gross is None else _margin_verdict(gross, revenue)
-    return verdict, { "po_code": order_margin_order["code"],
+    return verdict, {
+        "po_code": order_margin_order["code"],
         "currency": currency,
         "fx_rate": rate_text,
         "quantity": row_int(order_margin_order, "quantity"),
@@ -130,30 +135,30 @@ def buyer_profitability(session: Session, buyer_id: int, *, fx_rate: str = "") -
     order value so a profitable but dominant buyer still shows as risk.
     """
     profitability_buyer = fetch_record(session, "buyer", buyer_id)
-    row = session.fetch_aggregate( declared_sql("SELECT COUNT(*) AS orders,"
-        " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
-        " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
-        "   JOIN purchase_orders p2 ON p2.id = ca.po_id WHERE p2.buyer_id = ?), 0)"
-        "   AS actual_cents,", rt.PENALTY_SUBQUERY,
-        "   JOIN purchase_orders p3 ON p3.id = pa.po_id WHERE p3.buyer_id = ?"
-        "   AND pa.status IN ('accrued', 'invoiced')), 0) AS penalty_open_cents,"
-        " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i WHERE i.buyer_id = ?"
-        "   AND i.status != 'void'), 0) AS collected_cents,"
-        " COALESCE((SELECT SUM(p4.quantity * p4.unit_price_cents)"
-        "   FROM purchase_orders p4 JOIN buyers b4 ON b4.id = p4.buyer_id"
-        "   WHERE p4.status != 'cancelled' AND b4.currency = ?), 0)"
-        "   AS factory_revenue_cents"
-        " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'"),
-        (buyer_id, buyer_id, buyer_id,
-         str(profitability_buyer["currency"]), buyer_id),
+    row = session.fetch_aggregate(
+        declared_sql(
+            "SELECT COUNT(*) AS orders,"
+            " COALESCE(SUM(quantity * unit_price_cents), 0) AS revenue_cents,"
+            " COALESCE((SELECT SUM(ca.amount_cents) FROM cost_actuals ca"
+            "   JOIN purchase_orders p2 ON p2.id = ca.po_id WHERE p2.buyer_id = ?), 0)"
+            "   AS actual_cents,",
+            rt.PENALTY_SUBQUERY,
+            "   JOIN purchase_orders p3 ON p3.id = pa.po_id WHERE p3.buyer_id = ?"
+            "   AND pa.status IN ('accrued', 'invoiced')), 0) AS penalty_open_cents,"
+            " COALESCE((SELECT SUM(i.paid_cents) FROM invoices i WHERE i.buyer_id = ?"
+            "   AND i.status != 'void'), 0) AS collected_cents,"
+            " COALESCE((SELECT SUM(p4.quantity * p4.unit_price_cents)"
+            "   FROM purchase_orders p4 JOIN buyers b4 ON b4.id = p4.buyer_id"
+            "   WHERE p4.status != 'cancelled' AND b4.currency = ?), 0)"
+            "   AS factory_revenue_cents"
+            " FROM purchase_orders WHERE buyer_id = ? AND status != 'cancelled'",
+        ),
+        (buyer_id, buyer_id, buyer_id, str(profitability_buyer["currency"]), buyer_id),
     )
     revenue = row_int(row, "revenue_cents")
     currency = str(profitability_buyer["currency"])
-    actual, rate_text = _actual_in_buyer_currency(
-        row_int(row, "actual_cents"), currency, fx_rate
-    )
-    gross = (None if actual is None
-             else revenue - actual - row_int(row, "penalty_open_cents"))
+    actual, rate_text = _actual_in_buyer_currency(row_int(row, "actual_cents"), currency, fx_rate)
+    gross = None if actual is None else revenue - actual - row_int(row, "penalty_open_cents")
     factory_revenue = row_int(row, "factory_revenue_cents")
     buyer_profitability_orders = session.fetchall(
         "SELECT code, quantity, unit_price_cents, ship_date, status FROM purchase_orders"
@@ -161,7 +166,8 @@ def buyer_profitability(session: Session, buyer_id: int, *, fx_rate: str = "") -
         (buyer_id,),
     )
     verdict = "mixed_currency" if gross is None else _margin_verdict(gross, revenue)
-    return verdict, { "buyer_code": profitability_buyer["code"],
+    return verdict, {
+        "buyer_code": profitability_buyer["code"],
         "currency": currency,
         "fx_rate": rate_text,
         "orders": row_int(row, "orders"),
@@ -178,8 +184,9 @@ def buyer_profitability(session: Session, buyer_id: int, *, fx_rate: str = "") -
     }
 
 
-def margin_bridge(session: Session, po_id: int, *, target_margin_bp: int,
-                  fx_rate: str = "") -> BoardResult:
+def margin_bridge(
+    session: Session, po_id: int, *, target_margin_bp: int, fx_rate: str = ""
+) -> BoardResult:
     """Price or cost movement needed to reach a target gross margin.
 
     Required revenue is costs divided by (1 - target margin); the gap

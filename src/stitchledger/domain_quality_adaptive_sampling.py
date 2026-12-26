@@ -102,17 +102,11 @@ def parse_double_plan(text: str, lot_size: int) -> _DoublePlan | None:
             field="double_plan",
         )
     if plan.second_accept > plan.first_sample + plan.second_sample:
-        fail(
-            "bad_double_plan",
-            "double_plan c2 cannot exceed n1 + n2",
-            field="double_plan",
-        )
+        fail("bad_double_plan", "double_plan c2 cannot exceed n1 + n2", field="double_plan")
     return plan
 
 
-def _double_point(
-    lot_size: int, plan: _DoublePlan, rate_pct: Decimal, model: str
-) -> _DoublePoint:
+def _double_point(lot_size: int, plan: _DoublePlan, rate_pct: Decimal, model: str) -> _DoublePoint:
     """Exact stage probabilities, ASN and rectifying cost at one rate.
 
     The second stage is conditional on the first: binomial draws
@@ -166,9 +160,7 @@ def _double_point(
         reject_first=reject_first,
         continue_probability=continue_probability,
         accept_second=accept_second,
-        average_sample_number=(
-            plan.first_sample + plan.second_sample * continue_probability
-        ),
+        average_sample_number=(plan.first_sample + plan.second_sample * continue_probability),
         aoq_pct=escaped * 100 / lot_size,
         average_total_inspection=(
             accept_first * plan.first_sample
@@ -207,9 +199,7 @@ def double_payload(
                 ),
                 "average_sample_number": render(point.average_sample_number, "0.0001"),
                 "aoq_pct": render(point.aoq_pct, "0.000001"),
-                "average_total_inspection": render(
-                    point.average_total_inspection, "0.0001"
-                ),
+                "average_total_inspection": render(point.average_total_inspection, "0.0001"),
                 "expected_escaped_defectives": render(point.escaped_defectives, "0.0001"),
             }
         )
@@ -227,12 +217,8 @@ def double_payload(
         "first_reject": plan.first_reject,
         "second_sample": plan.second_sample,
         "second_accept": plan.second_accept,
-        "producer_average_sample_number": render(
-            producer_point.average_sample_number, "0.0001"
-        ),
-        "consumer_average_sample_number": render(
-            consumer_point.average_sample_number, "0.0001"
-        ),
+        "producer_average_sample_number": render(producer_point.average_sample_number, "0.0001"),
+        "consumer_average_sample_number": render(consumer_point.average_sample_number, "0.0001"),
         **risk_summary(
             (1 - producer_point.acceptance) * 100,
             consumer_point.acceptance * 100,
@@ -267,9 +253,7 @@ def checked_sequential_max(value: int, lot_size: int, ltpd_pct: Decimal) -> int:
         # under the consumer point; at 100% defective every plan
         # rejects on the first piece and there is nothing to design.
         fail(
-            "bad_sequential_plan",
-            "sequential sampling needs ltpd_pct below 100",
-            field="ltpd_pct",
+            "bad_sequential_plan", "sequential sampling needs ltpd_pct below 100", field="ltpd_pct"
         )
     return maximum
 
@@ -330,9 +314,7 @@ def _sequential_point(
             if model == "binomial":
                 defective_probability = rate
             else:
-                defective_probability = Fraction(
-                    defectives - found, lot_size - inspected + 1
-                )
+                defective_probability = Fraction(defectives - found, lot_size - inspected + 1)
             for is_defective, branch in (
                 (1, defective_probability),
                 (0, 1 - defective_probability),
@@ -389,10 +371,7 @@ def sequential_payload(
     p1 = Fraction(ltpd_pct) / 100
     thresholds = (
         [_boundary_max(m, accept_ratio, p0, p1, strict=False) for m in range(max_sample + 1)],
-        [
-            _boundary_max(m, reject_ratio, p0, p1, strict=True) + 1
-            for m in range(max_sample + 1)
-        ],
+        [_boundary_max(m, reject_ratio, p0, p1, strict=True) + 1 for m in range(max_sample + 1)],
         _boundary_max(max_sample, Fraction(1), p0, p1, strict=False),
     )
     producer_point = _sequential_point(lot_size, max_sample, aql_pct, model, thresholds)
@@ -429,20 +408,14 @@ def sequential_payload(
             "the nominal limits by truncation and discreteness."
         ),
         "max_sample": max_sample,
-        "accept_likelihood_ratio_max": (
-            f"{accept_ratio.numerator}/{accept_ratio.denominator}"
-        ),
+        "accept_likelihood_ratio_max": (f"{accept_ratio.numerator}/{accept_ratio.denominator}"),
         "reject_likelihood_ratio_min": (
             f"{reject_ratio.numerator}/{reject_ratio.denominator}"
             if reject_ratio.denominator != 1
             else str(reject_ratio.numerator)
         ),
-        "producer_average_sample_number": render(
-            producer_point.average_sample_number, "0.0001"
-        ),
-        "consumer_average_sample_number": render(
-            consumer_point.average_sample_number, "0.0001"
-        ),
+        "producer_average_sample_number": render(producer_point.average_sample_number, "0.0001"),
+        "consumer_average_sample_number": render(consumer_point.average_sample_number, "0.0001"),
         "producer_truncated_probability": render(producer_point.truncated, "0.000001"),
         "consumer_truncated_probability": render(consumer_point.truncated, "0.000001"),
         **risk_summary(

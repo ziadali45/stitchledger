@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-CUT_ORDER_MODEL_CALCS = model_rows("planning",
+CUT_ORDER_MODEL_CALCS = model_rows(
+    "planning",
     "cut-order-plan|order_pieces:i pieces_per_lay:i plies:i|order_pieces:positive_int,"
     "pieces_per_lay:positive_int,plies_per_lay:positive_int|"
     "lays=ceil(Decimal(order_pieces) / pieces_per_lay);final_lay=order_pieces - (lays "

@@ -41,7 +41,8 @@ def changeover_aware_loading(values: Values) -> CalcResult:
         verdict = "changeover_tight"
     else:
         verdict = "changeover_covered"
-    return verdict, { "orders": len(orders),
+    return verdict, {
+        "orders": len(orders),
         "production_minutes": v.quantize(production),
         "changeover_minutes_total": v.quantize(changeover_total),
         "load_minutes": v.quantize(load),
@@ -97,7 +98,8 @@ def overtime_backlog_clearance(values: Values) -> CalcResult:
         verdict = "overtime_excessive"
     else:
         verdict = "overtime_needed"
-    return verdict, { "normal_output_pieces": normal,
+    return verdict, {
+        "normal_output_pieces": normal,
         "gap_pieces": gap,
         "overtime_hours": v.quantize(exact_hours),
         "whole_overtime_hours": whole_hours,
@@ -124,7 +126,8 @@ def multi_line_load_split(values: Values) -> CalcResult:
         verdict = "split_tight"
     else:
         verdict = "split_covered"
-    return verdict, { "lines": len(capacities),
+    return verdict, {
+        "lines": len(capacities),
         "capacity_minutes": v.quantize(capacity_sum),
         "shares_minutes": ",".join(str(v.quantize(share)) for share in shares),
         "load_pct": load_pct,
@@ -187,7 +190,9 @@ def consolidation_window_fit(values: Values) -> CalcResult:
         verdict = "window_missed_orders"
     else:
         verdict = "window_fits"
-    return verdict, { "orders": len(ready), "ready_by_close": ready_by_close,
+    return verdict, {
+        "orders": len(ready),
+        "ready_by_close": ready_by_close,
         "left_behind": left_behind,
         "last_ready_day": v.quantize(max(ready)),
         "arrival_day": arrival,
@@ -245,7 +250,9 @@ def cutoff_queue_clearance(values: Values) -> CalcResult:
         verdict = "cutoff_tight"
     else:
         verdict = "cutoff_comfortable"
-    return verdict, { "days_needed": days_needed, "slack_days": slack,
+    return verdict, {
+        "days_needed": days_needed,
+        "slack_days": slack,
         "required_cartons_per_day": required,
     }
 
@@ -272,7 +279,8 @@ def consolidation_savings(values: Values) -> CalcResult:
         verdict = "consolidation_costs_more"
     else:
         verdict = "consolidation_break_even"
-    return verdict, { "shipments": len(separate),
+    return verdict, {
+        "shipments": len(separate),
         "separate_total_cents": v.quantize(separate_total, "1"),
         "consolidated_cents": consolidated,
         "saving_cents": v.quantize(saving, "1"),
@@ -304,7 +312,9 @@ def container_window_loading(values: Values) -> CalcResult:
         verdict = "orders_deferred"
     else:
         verdict = "window_loaded"
-    return verdict, { "orders": orders, "loaded_orders": loaded_orders,
+    return verdict, {
+        "orders": orders,
+        "loaded_orders": loaded_orders,
         "deferred_orders": orders - loaded_orders,
         "loaded_cbm": v.quantize(loaded),
         "deferred_cbm": v.quantize(deferred),
@@ -340,7 +350,8 @@ def sailing_window_slack(values: Values) -> CalcResult:
         verdict = "sailing_tight"
     else:
         verdict = "sailing_covered"
-    return verdict, { "ready_to_cutoff_days": legs["ready_to_cutoff"],
+    return verdict, {
+        "ready_to_cutoff_days": legs["ready_to_cutoff"],
         "cutoff_to_etd_days": legs["cutoff_to_etd"],
         "transit_days": eta - etd,
         "eta_to_deadline_days": legs["eta_to_deadline"],
@@ -372,7 +383,8 @@ def partial_shipment_plan(values: Values) -> CalcResult:
         verdict = "ship_complete"
     else:
         verdict = "ship_partial"
-    return verdict, { "packed_pct": packed_pct,
+    return verdict, {
+        "packed_pct": packed_pct,
         "ship_now_pieces": ship_now,
         "containers_now": ceil(Decimal(ship_now) / container) if ship_now else 0,
         "remaining_pieces": remaining,
@@ -422,7 +434,8 @@ def booking_window_utilisation(values: Values) -> CalcResult:
         verdict = "bookings_tight"
     else:
         verdict = "bookings_covered"
-    return verdict, { "windows": windows,
+    return verdict, {
+        "windows": windows,
         "booked_cbm": v.quantize(total_booked),
         "capacity_cbm": v.quantize(total_capacity),
         "utilisation_pct": utilisation,
@@ -451,7 +464,8 @@ def shipment_window_risk(values: Values) -> CalcResult:
         verdict = "window_tight"
     else:
         verdict = "window_safe"
-    return verdict, { "orders": len(ready),
+    return verdict, {
+        "orders": len(ready),
         "slacks_days": ",".join(str(v.quantize(slack)) for slack in slacks),
         "worst_slack_days": v.quantize(min(slacks)),
         "at_risk_orders": at_risk,

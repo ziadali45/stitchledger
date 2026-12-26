@@ -105,8 +105,7 @@ def _rate(currency: str, fx_rate: str) -> Decimal | None:
     rate = v.decimal_range(fx_rate, "fx_rate", "0", "1000000")
     if currency == "USD" and rate != 1:
         raise out_of_range(
-            "fx_rate for a USD buyer must be 1; costs are already USD",
-            field="fx_rate",
+            "fx_rate for a USD buyer must be 1; costs are already USD", field="fx_rate"
         )
     return rate
 
@@ -181,8 +180,12 @@ def _verdict(style: _Style) -> str:
         (profit is None and not style.uncosted_orders, "mixed_currency"),
         (profit is None, "uncosted"),
         (profit is not None and profit < 0, "loss"),
-        (profit is not None and bool(style.revenue_cents)
-         and profit * 10_000 < style.revenue_cents * HEALTHY_MARGIN_BP, "thin"),
+        (
+            profit is not None
+            and bool(style.revenue_cents)
+            and profit * 10_000 < style.revenue_cents * HEALTHY_MARGIN_BP,
+            "thin",
+        ),
         default="healthy",
     )
 
@@ -197,8 +200,13 @@ def _healthy_gap(style: _Style) -> int | None:
 
 
 def _row(
-    style: _Style, rank: int | None, tied: bool, total_revenue: int,
-    positive_profit: int, cumulative: int | None, costed_profit: int,
+    style: _Style,
+    rank: int | None,
+    tied: bool,
+    total_revenue: int,
+    positive_profit: int,
+    cumulative: int | None,
+    costed_profit: int,
 ) -> dict[str, object]:
     profit = style.profit_cents
     return {
@@ -232,18 +240,18 @@ def _row(
         "margin_pct": analysis.percent_text(profit, style.revenue_cents),
         "profit_per_garment_cents": analysis.quotient_text(profit, style.quantity),
         "profit_share_pct": analysis.percent_text(
-            profit if positive_profit else None, positive_profit),
+            profit if positive_profit else None, positive_profit
+        ),
         "cumulative_profit_cents": cumulative,
         "cumulative_profit_share_pct": analysis.percent_text(
-            cumulative if costed_profit else None, costed_profit),
+            cumulative if costed_profit else None, costed_profit
+        ),
         "healthy_gap_cents": _healthy_gap(style),
         "verdict": _verdict(style),
     }
 
 
-def _ranking(
-    session: Session, buyer_id: int, fx_rate: str, rank_by: str, top: int
-) -> BoardResult:
+def _ranking(session: Session, buyer_id: int, fx_rate: str, rank_by: str, top: int) -> BoardResult:
     buyer = fetch_record(session, "buyer", buyer_id)
     currency = str(buyer["currency"])
     rate = _rate(currency, fx_rate)
@@ -273,17 +281,21 @@ def _ranking(
             style.cost_cents = analysis.fx_cents(style.cost_usd_cents, rate)
             if not style.uncosted_orders:
                 style.profit_cents = (
-                    style.revenue_cents - style.cost_cents
-                    - style.penalty_open_cents
+                    style.revenue_cents - style.cost_cents - style.penalty_open_cents
                 )
 
     metrics = {style.code: _metric(style, rank_by) for style in ranked}
 
     def sort_key(style: _Style) -> tuple[bool, Fraction, int, bool, int, str]:
         metric = metrics[style.code]
-        return (metric is None, -metric if metric is not None else Fraction(0),
-                -(style.profit_cents or 0), style.profit_cents is None,
-                -style.revenue_cents, style.code)
+        return (
+            metric is None,
+            -metric if metric is not None else Fraction(0),
+            -(style.profit_cents or 0),
+            style.profit_cents is None,
+            -style.revenue_cents,
+            style.code,
+        )
 
     ranked.sort(key=sort_key)
 
@@ -291,37 +303,40 @@ def _ranking(
     costed = [s for s in ranked if s.profit_cents is not None]
     costed_profit = analysis.total(costed, "profit_cents")
     positive_profit = analysis.total(
-        (s for s in costed if (s.profit_cents or 0) > 0), "profit_cents")
-    incomplete = any(s.uncosted_orders for s in ranked)
-    total_profit = (
-        None if rate is None or incomplete else costed_profit
+        (s for s in costed if (s.profit_cents or 0) > 0), "profit_cents"
     )
+    incomplete = any(s.uncosted_orders for s in ranked)
+    total_profit = None if rate is None or incomplete else costed_profit
 
     rows: list[dict[str, object]] = []
     cumulative: int | None = 0
     for style in ranked:
         metric = metrics[style.code]
-        rank = None if metric is None else 1 + sum(
-            1 for other in metrics.values() if other is not None and other > metric)
-        tied = metric is not None and sum(
-            1 for other in metrics.values() if other == metric) > 1
+        rank = (
+            None
+            if metric is None
+            else 1 + sum(1 for other in metrics.values() if other is not None and other > metric)
+        )
+        tied = metric is not None and sum(1 for other in metrics.values() if other == metric) > 1
         if style.profit_cents is None:
             cumulative = None
         elif cumulative is not None:
             cumulative += style.profit_cents
         rows.append(
-            _row(style, rank, tied, total_revenue, positive_profit,
-                 cumulative, costed_profit)
+            _row(style, rank, tied, total_revenue, positive_profit, cumulative, costed_profit)
         )
 
     shown = rows[:top] if top else rows
-    omitted_styles = ranked[len(shown):]
+    omitted_styles = ranked[len(shown) :]
     omitted = {
         "styles": len(omitted_styles),
         "style_codes": analysis.pluck(omitted_styles, "code"),
         "revenue_cents": analysis.total(omitted_styles, "revenue_cents"),
-        "profit_cents": (None if any(s.profit_cents is None for s in omitted_styles)
-                         else analysis.total(omitted_styles, "profit_cents")),
+        "profit_cents": (
+            None
+            if any(s.profit_cents is None for s in omitted_styles)
+            else analysis.total(omitted_styles, "profit_cents")
+        ),
     }
 
     # Pareto prefix over positive profits, exact 80% comparison.
@@ -343,8 +358,10 @@ def _ranking(
         (rate is None, "mixed_currency"),
         (incomplete, "incomplete_costs"),
         (costed_profit < 0, "loss"),
-        (bool(total_revenue)
-         and costed_profit * 10_000 < total_revenue * HEALTHY_MARGIN_BP, "thin"),
+        (
+            bool(total_revenue) and costed_profit * 10_000 < total_revenue * HEALTHY_MARGIN_BP,
+            "thin",
+        ),
         default="healthy",
     )
 
@@ -367,22 +384,27 @@ def _ranking(
         "positive_profit_cents": positive_profit if rate is not None else None,
         "loss_profit_cents": (
             analysis.total((s for s in costed if (s.profit_cents or 0) < 0), "profit_cents")
-            if rate is not None else None
+            if rate is not None
+            else None
         ),
         "profit_cents": total_profit,
         "profit_amount": analysis.money_text(total_profit),
         "margin_pct": analysis.percent_text(total_profit, total_revenue),
         "profit_per_garment_cents": analysis.quotient_text(
-            total_profit, analysis.total(ranked, "quantity")),
-        "healthy_gap_cents": (None if total_profit is None
-                              else sum(_healthy_gap(s) or 0 for s in ranked)),
+            total_profit, analysis.total(ranked, "quantity")
+        ),
+        "healthy_gap_cents": (
+            None if total_profit is None else sum(_healthy_gap(s) or 0 for s in ranked)
+        ),
         "healthy_styles": verdicts.count("healthy"),
         "thin_styles": verdicts.count("thin"),
         "loss_styles": verdicts.count("loss"),
         "uncosted_styles": verdicts.count("uncosted"),
         "revenue_hhi": analysis.decimal_text(
-            Decimal(sum(s.revenue_cents ** 2 for s in ranked) * 10_000)
-            / Decimal(total_revenue ** 2) if total_revenue else None),
+            Decimal(sum(s.revenue_cents**2 for s in ranked) * 10_000) / Decimal(total_revenue**2)
+            if total_revenue
+            else None
+        ),
         "pareto_style_codes": pareto,
         "pareto_styles": len(pareto),
     }
@@ -403,9 +425,16 @@ def _ranking(
 
 
 def buyer_profitability(
-    session: Session, buyer_id: int, *, fx_rate: str = "",
-    forecast_months: int = 0, forecast_from: str = "", fx_scenarios: str = "",
-    rank_styles: bool = False, rank_by: str = "margin", top: int = 0,
+    session: Session,
+    buyer_id: int,
+    *,
+    fx_rate: str = "",
+    forecast_months: int = 0,
+    forecast_from: str = "",
+    fx_scenarios: str = "",
+    rank_styles: bool = False,
+    rank_by: str = "margin",
+    top: int = 0,
 ) -> BoardResult:
     """Margin across every order for a buyer, with revenue concentration.
 
@@ -420,17 +449,18 @@ def buyer_profitability(
     rank_by = v.require_choice(rank_by, "rank_by", _RANK_BY)
     if not rank_styles:
         if top or rank_by != "margin":
-            raise out_of_range(
-                "--rank-by/--top need --rank-styles", field="rank_styles"
-            )
+            raise out_of_range("--rank-by/--top need --rank-styles", field="rank_styles")
         return _profitability(
-            session, buyer_id, fx_rate=fx_rate,
-            forecast_months=forecast_months, forecast_from=forecast_from,
+            session,
+            buyer_id,
+            fx_rate=fx_rate,
+            forecast_months=forecast_months,
+            forecast_from=forecast_from,
             fx_scenarios=fx_scenarios,
         )
     if forecast_months or forecast_from.strip() or fx_scenarios.strip():
         raise out_of_range(
-            "--rank-styles and the forecast mode answer different "
-            "questions; state one", field="rank_styles",
+            "--rank-styles and the forecast mode answer different questions; state one",
+            field="rank_styles",
         )
     return _ranking(session, buyer_id, fx_rate, rank_by, top)

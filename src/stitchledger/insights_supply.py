@@ -41,8 +41,7 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "supply-supplier-roll-mix | Roll metres and rejected share by supplier | SELECT "
     "supplier, COUNT(*) AS rolls, dec_round(dec_sum(length_m), 1) AS length_m, "
     "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls, "
-    + rt.pct( "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct"
-    )
+    + rt.pct("SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct")
     + "FROM fabric_rolls WHERE supplier != '' GROUP BY supplier "
     "ORDER BY rejected_pct COLLATE DEC DESC, supplier",
     "supply-reservation-ageing | Held reservations by age bucket | SELECT "
@@ -86,14 +85,17 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "AS reserved_m FROM fabric_rolls fr "
     "WHERE fr.status IN ('inspected', 'reserved', 'issued') "
     "GROUP BY fr.fabric_code ORDER BY inspected_m COLLATE DEC DESC, fr.fabric_code",
-    declared_sql("supply-order-fabric-gap | BOM fabric need against "
-    "reserved metres by order | SELECT "
-    "po.code AS po, dec_round(dec_sum(dec_mul(bom.consumption, po.quantity)), 1) AS need_m, "
-    "dec_round(COALESCE((SELECT dec_sum(r.metres) FROM reservations r "
-    "WHERE r.po_id = po.id AND r.status IN ('held', 'issued')), '0'), 1) AS reserved_m "
-    "FROM purchase_orders po JOIN bom_lines bom ON bom.style_id = po.style_id "
-    "AND bom.item_kind = 'fabric' ", rt.CONFIRMED_ORDER_WHERE,
-    "GROUP BY po.id ORDER BY po.code"),
+    declared_sql(
+        "supply-order-fabric-gap | BOM fabric need against "
+        "reserved metres by order | SELECT "
+        "po.code AS po, dec_round(dec_sum(dec_mul(bom.consumption, po.quantity)), 1) AS need_m, "
+        "dec_round(COALESCE((SELECT dec_sum(r.metres) FROM reservations r "
+        "WHERE r.po_id = po.id AND r.status IN ('held', 'issued')), '0'), 1) AS reserved_m "
+        "FROM purchase_orders po JOIN bom_lines bom ON bom.style_id = po.style_id "
+        "AND bom.item_kind = 'fabric' ",
+        rt.CONFIRMED_ORDER_WHERE,
+        "GROUP BY po.id ORDER BY po.code",
+    ),
     "supply-trim-demand-cover | Open-order trim demand against stock on hand | SELECT "
     "bom.item_code, dec_round(dec_sum(dec_mul(bom.consumption, po.quantity)), 1) "
     "AS demand_units, COALESCE((SELECT SUM(ts.quantity) FROM trim_stock ts "
@@ -110,14 +112,12 @@ SUPPLY_REPORTS: tuple[Report, ...] = reports(
     "supply-rejected-rolls-by-colour | Rejected roll share by colour | SELECT "
     "colour, COUNT(*) AS rolls, "
     "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected_rolls, "
-    + rt.pct( "SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct"
-    )
+    + rt.pct("SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END)", "COUNT(*)", "rejected_pct")
     + "FROM fabric_rolls GROUP BY colour "
     "ORDER BY rejected_pct COLLATE DEC DESC, colour",
     "supply-reservation-release-rate | Released share of reservations by month | SELECT "
     "substr(created_at, 1, 7) AS created_month, COUNT(*) AS reservations, "
     "SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END) AS released, "
-    + rt.pct( "SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END)", "COUNT(*)", "released_pct"
-    )
+    + rt.pct("SUM(CASE WHEN status = 'released' THEN 1 ELSE 0 END)", "COUNT(*)", "released_pct")
     + "FROM reservations GROUP BY created_month ORDER BY created_month DESC",
 )

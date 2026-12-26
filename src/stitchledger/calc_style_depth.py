@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-STYLE_DEPTH_CALCS = model_rows("production",
+STYLE_DEPTH_CALCS = model_rows(
+    "production",
     "bom-line-cost-ladder|line_costs_cents:t target_cost_cents:i|"
     "line_costs:int_list:line_costs_cents,target:positive_int:target_cost_cents|"
     "material_total=sum(line_costs);"

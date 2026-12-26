@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-PATTERN_MODEL_CALCS = model_rows("production",
+PATTERN_MODEL_CALCS = model_rows(
+    "production",
     "ease-allowance-check|body_cm garment_cm min_ease_cm max_ease_cm|body:positive,"
     "garment:positive,min_ease:decimal,max_ease:decimal|!2:out_of_range:max_ease_cm "
     "must not be below min_ease_cm:max_ease_cm:max_ease < min_ease;ease=garment - body;"
@@ -149,7 +150,8 @@ PATTERN_MODEL_CALCS = model_rows("production",
     "increment error becomes a fit failure at the extremes.",
 )
 
-MATERNITY_PATTERN_CALCS = model_rows("production",
+MATERNITY_PATTERN_CALCS = model_rows(
+    "production",
     "tactile-label-size|label_height_mm required_height_mm|a:positive,b:positive|-|"
     "label_legible label_small a>=b|margin_mm~0.01=a - b|Tactile label height against "
     "the legibility requirement.",

@@ -78,8 +78,14 @@ class Field:
         return cls(name, "ref", required=required, ref=table)
 
     @classmethod
-    def integer(cls, name: str, *, required: bool = True, default: object = None,
-        low: str = "-10000000", high: str = "10000000",
+    def integer(
+        cls,
+        name: str,
+        *,
+        required: bool = True,
+        default: object = None,
+        low: str = "-10000000",
+        high: str = "10000000",
     ) -> Field:
         return cls(name, "int", required=required, default=default, low=low, high=high)
 
@@ -93,21 +99,28 @@ class Field:
 
     @classmethod
     def cents(cls, name: str, *, required: bool = True, default: object = None) -> Field:
-        return cls(name, "cents", required=required, default=default,
-                   zero_ok=str(default) == "0")
+        return cls(name, "cents", required=required, default=default, zero_ok=str(default) == "0")
 
     @classmethod
     def decimal(
         cls,
-        name: str, *,
+        name: str,
+        *,
         required: bool = True,
         default: object = None,
         low: str = "0",
         high: str = "1000000",
         zero_ok: bool = False,
     ) -> Field:
-        return cls(name, "decimal", required=required, default=default, low=low, high=high,
-                   zero_ok=zero_ok or str(default) == "0")
+        return cls(
+            name,
+            "decimal",
+            required=required,
+            default=default,
+            low=low,
+            high=high,
+            zero_ok=zero_ok or str(default) == "0",
+        )
 
     @classmethod
     def day(cls, name: str, *, required: bool = True, default: object = None) -> Field:
@@ -154,8 +167,12 @@ class Field:
             low, _, high = spec.partition("..")
             # ``0z`` low: zero is a legitimate stated value here
             # (a baseline meter reading), not a missing quantity.
-            return cls.decimal(name, low="0" if low == "0z" else low or "0",
-                               high=high or "1000000", zero_ok=low == "0z")
+            return cls.decimal(
+                name,
+                low="0" if low == "0z" else low or "0",
+                high=high or "1000000",
+                zero_ok=low == "0z",
+            )
         if kind == "date":
             return cls.day(name, required=not optional, default="" if optional else None)
         if kind == "pos":
@@ -186,21 +203,50 @@ class Field:
 # spec grammar). The implementations live in records.py; naming the
 # set here lets the parser refuse a misspelled validator at import
 # instead of silently skipping a cross-entity floor on update.
-CREATE_VALIDATORS = frozenset({
-    "bom_line_unique", "bundle_matrix", "bundle_plan_cap",
-    "chemical_substance_unique", "cost_actual_order", "defect_record_cap",
-    "finishing_process_cap", "freight_route", "invoice_buyer_match",
-    "invoice_cumulative_cap", "lc_share_cap", "line_operator_unique",
-    "operation_seq_unique", "po_line_unique", "production_entry_bounds",
-    "remnant_roll_cap", "rework_bundle_cap", "subcontract_cap",
-})
+CREATE_VALIDATORS = frozenset(
+    {
+        "bom_line_unique",
+        "bundle_matrix",
+        "bundle_plan_cap",
+        "chemical_substance_unique",
+        "cost_actual_order",
+        "defect_record_cap",
+        "finishing_process_cap",
+        "freight_route",
+        "invoice_buyer_match",
+        "invoice_cumulative_cap",
+        "lc_share_cap",
+        "line_operator_unique",
+        "operation_seq_unique",
+        "po_line_unique",
+        "production_entry_bounds",
+        "remnant_roll_cap",
+        "rework_bundle_cap",
+        "subcontract_cap",
+    }
+)
 
-UPDATE_VALIDATORS = frozenset({
-    "buyer_currency", "bundle_quantity", "carton_reassign", "cutplan_floor",
-    "debit_reassign", "inspection_floor", "invoice_floor", "lc_terms",
-    "last_admin", "line_roster", "penalty_reassign", "po_floor", "po_reassign",
-    "roll_floor", "sample_reassign", "shipment_floor", "subcontract_floor",
-})
+UPDATE_VALIDATORS = frozenset(
+    {
+        "buyer_currency",
+        "bundle_quantity",
+        "carton_reassign",
+        "cutplan_floor",
+        "debit_reassign",
+        "inspection_floor",
+        "invoice_floor",
+        "lc_terms",
+        "last_admin",
+        "line_roster",
+        "penalty_reassign",
+        "po_floor",
+        "po_reassign",
+        "roll_floor",
+        "sample_reassign",
+        "shipment_floor",
+        "subcontract_floor",
+    }
+)
 
 
 @dataclass(frozen=True)

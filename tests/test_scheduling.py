@@ -10,7 +10,8 @@ from stitchledger.engine import run_calc
 
 
 def book(cli: Cli, code: str = "BK-1", **overrides: object) -> dict:
-    fields: dict[str, object] = { "carrier": "Maersk",
+    fields: dict[str, object] = {
+        "carrier": "Maersk",
         "vessel": "MV Aurora",
         "eta": "2026-04-24",
         "cutoff_date": "2026-03-27",
@@ -20,7 +21,8 @@ def book(cli: Cli, code: str = "BK-1", **overrides: object) -> dict:
 
 
 def quote(cli: Cli, code: str, rate: str, transit: int, **overrides: object) -> dict:
-    fields: dict[str, object] = { "carrier": "Maersk",
+    fields: dict[str, object] = {
+        "carrier": "Maersk",
         "method": "sea",
         "origin": "Alexandria",
         "destination": "Hamburg",
@@ -105,7 +107,8 @@ def test_loading_requires_release_and_packing(factory: Cli) -> None:
 
 def test_reschedule_rules(factory: Cli) -> None:
     book(factory)
-    moved = factory.ok( "shipment-booking reschedule",
+    moved = factory.ok(
+        "shipment-booking reschedule",
         key="BK-1",
         etd="2026-04-03",
         eta="2026-04-28",
@@ -113,7 +116,8 @@ def test_reschedule_rules(factory: Cli) -> None:
     )
     assert moved["etd"] == "2026-04-03"
     assert moved["verdict"] == "rescheduled"
-    bad = factory.refused( "shipment-booking reschedule",
+    bad = factory.refused(
+        "shipment-booking reschedule",
         key="BK-1",
         etd="2026-04-03",
         eta="2026-04-28",
@@ -121,7 +125,8 @@ def test_reschedule_rules(factory: Cli) -> None:
     )
     assert bad["error"] == "cutoff_after_etd"
     factory.ok("shipment-booking transition", key="BK-1", to="cancelled")
-    locked = factory.refused( "shipment-booking reschedule",
+    locked = factory.refused(
+        "shipment-booking reschedule",
         key="BK-1",
         etd="2026-04-05",
         eta="2026-04-30",
@@ -206,7 +211,8 @@ def test_booking_reports(factory: Cli) -> None:
 
 
 def test_scheduling_calculators() -> None:
-    demurrage = run_calc( "demurrage-cost",
+    demurrage = run_calc(
+        "demurrage-cost",
         {
             "days_at_terminal": 20,
             "free_days": 7,
@@ -219,11 +225,13 @@ def test_scheduling_calculators() -> None:
     assert demurrage["base_days"] == 7
     assert demurrage["tier_days"] == 6
     assert demurrage["demurrage_cents"] == 7 * 7500 + 6 * 12500
-    free = run_calc( "demurrage-cost",
+    free = run_calc(
+        "demurrage-cost",
         {"days_at_terminal": 5, "base_rate_cents": "75.00", "tier_rate_cents": "125.00"},
     )
     assert free["verdict"] == "within_free_time"
-    buffer_result = run_calc( "transit-buffer",
+    buffer_result = run_calc(
+        "transit-buffer",
         {"transit_days": 24, "customs_days": 3, "buffer_days": 2, "days_until_instore": 35},
     )
     assert buffer_result["required_lead_days"] == 29
@@ -240,13 +248,15 @@ def test_scheduling_calculators() -> None:
     assert fill["containers"] == 1
     assert fill["lcl_cents"] == 340000
     assert fill["verdict"] == "fcl_cheaper"
-    readiness = run_calc( "cutoff-readiness",
+    readiness = run_calc(
+        "cutoff-readiness",
         {"quantity": 1000, "packed": 600, "days_to_cutoff": 2, "demonstrated_daily_packing": "250"},
     )
     assert readiness["remaining"] == 400
     assert readiness["required_daily_packing"] == Decimal("200.00")
     assert readiness["verdict"] == "on_pace"
-    refused_call( run_calc,
+    refused_call(
+        run_calc,
         "cutoff-readiness",
         {"quantity": 100, "packed": 101, "days_to_cutoff": 2, "demonstrated_daily_packing": "50"},
     )

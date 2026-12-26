@@ -58,7 +58,8 @@ def test_bundle_import_clean_records_zero_rate(factory: Cli, tmp_path: Path) -> 
 
 
 def test_legacy_pipeline_run_without_lineage_reads_blank(factory: Cli) -> None:
-    legacy_row( factory,
+    legacy_row(
+        factory,
         "INSERT INTO pipeline_runs (kind, status, started_at, finished_at, summary)"
         " VALUES ('due_work', 'completed', '2026-01-01', '2026-01-01', '{}')",
     )

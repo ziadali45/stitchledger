@@ -54,16 +54,17 @@ def test_migration_v15_frozen_and_latest() -> None:
 
 def test_canonical_hash_vector_and_field_boundaries() -> None:
     fields = {
-        "prev_hash": AUDIT_GENESIS_HASH, "actor": "amina", "action": "buyer.create",
-        "entity": "buyers", "entity_id": 1,
+        "prev_hash": AUDIT_GENESIS_HASH,
+        "actor": "amina",
+        "action": "buyer.create",
+        "entity": "buyers",
+        "entity_id": 1,
     }
     digest = audit_entry_hash(**fields, detail="B-1", created_at="2026-01-01T00:00:00Z")
     assert digest == "2673b384653746f52fc65f00f2a8e06d13507c1be969c56652f9f9fec68b4dea"
     # Separator-bearing content cannot shift a field boundary: the
     # same characters split differently across fields hash apart.
-    shifted = audit_entry_hash(
-        **fields, detail='B-1", "2026-01-01T00:00:00Z', created_at=""
-    )
+    shifted = audit_entry_hash(**fields, detail='B-1", "2026-01-01T00:00:00Z', created_at="")
     assert shifted != digest
 
 
@@ -71,9 +72,7 @@ def test_chain_links_and_verify(northwind: Cli) -> None:
     cli = northwind
     listed = cli.ok("audit list", verify=True, limit=50)
     verification = listed["verification"]
-    assert_verification(
-        verification, valid=True, legacy_rows=0, chained_rows=listed["total"]
-    )
+    assert_verification(verification, valid=True, legacy_rows=0, chained_rows=listed["total"])
     assert verification["broken_link"] is None
     rows = sorted(listed["rows"], key=lambda row: row["id"])
     assert rows[0]["prev_hash"] == AUDIT_GENESIS_HASH
@@ -138,9 +137,7 @@ def test_verify_reports_first_broken_link_on_tamper(northwind: Cli) -> None:
     listed = cli.negative("audit list", verify=True, limit=50)
     verification = listed["verification"]
     assert verification["valid"] is False
-    assert_fields(
-        verification["broken_link"], id=target["id"], reason="entry_hash_mismatch"
-    )
+    assert_fields(verification["broken_link"], id=target["id"], reason="entry_hash_mismatch")
     assert verification["chained_rows"] == 1
 
 
@@ -240,9 +237,7 @@ def test_audit_list_filters_offset_and_bounds(northwind: Cli) -> None:
     assert cli.refused("audit list", offset=-1, expect=2)["error"] == "out_of_range"
 
 
-def test_audit_export_same_filters_hash_columns_and_mode(
-    northwind: Cli, tmp_path: Path
-) -> None:
+def test_audit_export_same_filters_hash_columns_and_mode(northwind: Cli, tmp_path: Path) -> None:
     cli = northwind
     cli.buyer("B-02", name="Southwind")
     target = tmp_path / "audit.csv"

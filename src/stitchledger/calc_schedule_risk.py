@@ -17,7 +17,8 @@ from stitchledger.engine import planning as C
 from stitchledger.errors import fail
 
 
-@C( "normal_duration_days:i crash_duration_days:i normal_cost_cents:i"
+@C(
+    "normal_duration_days:i crash_duration_days:i normal_cost_cents:i"
     " crash_cost_cents:i late_penalty_cents_per_day:i=0"
 )
 def schedule_crashing_cost(values: Values) -> CalcResult:
@@ -101,7 +102,8 @@ def milestone_risk_score(values: Values) -> CalcResult:
     packed = values.bp_frac("packed_bp")
     if overdue > open_tasks or blocked > open_tasks:
         fail("bad_task_counts", "overdue and blocked tasks cannot exceed open tasks")
-    components = { "overdue_deduction": Decimal(min(overdue * 10, 40)),
+    components = {
+        "overdue_deduction": Decimal(min(overdue * 10, 40)),
         "blocked_deduction": Decimal(min(blocked * 15, 30)),
         "packing_deduction": v.quantize((1 - packed) * 20),
         "time_deduction": Decimal(10 if days_to_ship <= 7 and open_tasks else 0),
@@ -124,7 +126,8 @@ def milestone_risk_score(values: Values) -> CalcResult:
     }
 
 
-@C( "old_quantity:i new_quantity:i unit_price_cents:i produced_pieces:i=0"
+@C(
+    "old_quantity:i new_quantity:i unit_price_cents:i produced_pieces:i=0"
     " stranded_cost_cents_per_piece:i=0"
 )
 def amendment_impact_cost(values: Values) -> CalcResult:

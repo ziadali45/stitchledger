@@ -41,14 +41,16 @@ def colour_rub_fastness_grade(values: Values) -> CalcResult:
     min_wet = _grade(values, "min_wet_grade")
     dry_pass = dry >= min_dry
     wet_pass = wet >= min_wet
-    return ( "rub_fastness_pass"
+    return (
+        "rub_fastness_pass"
         if dry_pass and wet_pass
         else "wet_rub_failed"
         if dry_pass and not wet_pass
         else "dry_rub_failed"
         if wet_pass and not dry_pass
         else "rub_fastness_failed"
-    ), { "dry_grade": v.quantize(dry, "0.1"),
+    ), {
+        "dry_grade": v.quantize(dry, "0.1"),
         "wet_grade": v.quantize(wet, "0.1"),
         "dry_margin_grades": v.quantize(dry - min_dry, "0.1"),
         "wet_margin_grades": v.quantize(wet - min_wet, "0.1"),
@@ -56,9 +58,8 @@ def colour_rub_fastness_grade(values: Values) -> CalcResult:
     }
 
 
-
-
-_LAB_ROWS_1 = model_rows("quality",
+_LAB_ROWS_1 = model_rows(
+    "quality",
     "lab-dip-delta-e|l_standard:s l_batch:s a_standard:s a_batch:s b_standard:s "
     "b_batch:s tolerance=1|l_standard:decimal,l_batch:decimal,a_standard:decimal,"
     "a_batch:decimal,b_standard:decimal,b_batch:decimal,tolerance:positive|"
@@ -129,7 +130,8 @@ _LAB_ROWS_1 = model_rows("quality",
 
 LAB_MODEL_CALCS = calcs_from(__name__) + _LAB_ROWS_1
 
-LAB_TESTING_MODEL_CALCS = model_rows("quality",
+LAB_TESTING_MODEL_CALCS = model_rows(
+    "quality",
     "elastic-recovery-check|stretched_cm original_cm recovery_bp:bp|"
     "stretched_cm:positive,original_cm:positive,recovery_floor:bp_frac|"
     "!2:out_of_range:stretched_cm must exceed original_cm:stretched_cm:stretched_cm <= "

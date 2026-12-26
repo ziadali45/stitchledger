@@ -107,11 +107,15 @@ def _evidence(session: Session, sql: str) -> tuple[list[_Evidence], int]:
     """Non-revoked evidence rows for one declared query, plus revoked count."""
     rows = session.fetchall(sql)
     evidence = [
-        _Evidence(code=str(row["code"]), group=str(row["grp"]),
-                  issued=v.parse_date(row["issued_date"], "issued_date"),
-                  expiry=v.parse_date(row["expiry_date"], "expiry_date"),
-                  live=row["status"] != "expired")
-        for row in rows if row["status"] != "revoked"
+        _Evidence(
+            code=str(row["code"]),
+            group=str(row["grp"]),
+            issued=v.parse_date(row["issued_date"], "issued_date"),
+            expiry=v.parse_date(row["expiry_date"], "expiry_date"),
+            live=row["status"] != "expired",
+        )
+        for row in rows
+        if row["status"] != "revoked"
     ]
     return evidence, count_where(rows, lambda row: row["status"] == "revoked")
 
@@ -122,8 +126,9 @@ def _required(spec: str, allowed: tuple[str, ...], field: str) -> list[str] | No
         return None
     names = [part.strip() for part in spec_entries(spec)]
     if any(not name or name not in allowed for name in names) or len(set(names)) != len(names):
-        refuse_bad_requirement(f"{field} must name each of {', '.join(allowed)} at most once",
-                               **{field: spec})
+        refuse_bad_requirement(
+            f"{field} must name each of {', '.join(allowed)} at most once", **{field: spec}
+        )
     return names
 
 
@@ -165,7 +170,8 @@ def _requirement(
         (renewal_start_by is None, "no_evidence"),
         (renewal_start_by is not None and renewal_start_by < as_of, "start_overdue"),
         (renewal_start_by is not None and renewal_start_by <= audit, "start_by_audit"),
-        default="start_after_audit")
+        default="start_after_audit",
+    )
     return {
         "requirement": name,
         "evidence": len(evidence),
@@ -189,12 +195,18 @@ def _partition(evidence: list[_Evidence], *, as_of: date, horizon_end: date) -> 
     # Categories in precedence order: an invalid window is never
     # also expired, and a dead or past certificate never expiring.
     categories = (
-        ("already_expired", lambda item: item.valid_window
-         and (not item.live or item.expiry < as_of)),
-        ("expiring_in_horizon", lambda item: item.valid_window and item.live
-         and as_of <= item.expiry <= horizon_end),
-        ("beyond_horizon", lambda item: item.valid_window and item.live
-         and item.expiry > horizon_end),
+        (
+            "already_expired",
+            lambda item: item.valid_window and (not item.live or item.expiry < as_of),
+        ),
+        (
+            "expiring_in_horizon",
+            lambda item: item.valid_window and item.live and as_of <= item.expiry <= horizon_end,
+        ),
+        (
+            "beyond_horizon",
+            lambda item: item.valid_window and item.live and item.expiry > horizon_end,
+        ),
         ("invalid_windows", lambda item: not item.valid_window),
     )
     return {name: count_where(evidence, check) for name, check in categories}
@@ -221,7 +233,8 @@ def _due(session: Session, audit: date) -> tuple[list[date], list[date], Payload
         "critical_open": count_where(findings, lambda row: row["severity"] == "critical"),
         "critical_due_by_audit": count_where(
             zip(findings, finding_due, strict=True),
-            lambda pair: pair[0]["severity"] == "critical" and pair[1] <= audit),
+            lambda pair: pair[0]["severity"] == "critical" and pair[1] <= audit,
+        ),
         "findings_due_by_audit": count_where(finding_due, lambda due: due <= audit),
         "findings_overdue_at_audit": count_where(finding_due, lambda due: due < audit),
         "earliest_finding_due": date_text(finding_due[0] if finding_due else None),
@@ -234,8 +247,7 @@ def _due(session: Session, audit: date) -> tuple[list[date], list[date], Payload
 
 
 def _expiring(evidence: list[_Evidence], start: date, end: date) -> int:
-    return count_where(evidence, lambda c: c.live and c.valid_window
-                       and start <= c.expiry <= end)
+    return count_where(evidence, lambda c: c.live and c.valid_window and start <= c.expiry <= end)
 
 
 def _due_between(due_dates: list[date], start: date, end: date) -> int:
@@ -243,8 +255,9 @@ def _due_between(due_dates: list[date], start: date, end: date) -> int:
 
 
 def _covered(groups: list[str], evidence: list[_Evidence], day: date) -> int:
-    return count_where(groups, lambda group: any(
-        c.group == group and c.covers(day) for c in evidence))
+    return count_where(
+        groups, lambda group: any(c.group == group and c.covers(day) for c in evidence)
+    )
 
 
 def compliance_forecast(
@@ -261,15 +274,20 @@ def compliance_forecast(
 ) -> Payload:
     """Expiry timeline and audit readiness at an exact audit date."""
     warn, horizon, bucket, lead = v.int_ranges(
-        warn_days=(warn_days, 1, 730), horizon_days=(horizon_days, 1, 730),
-        bucket_days=(bucket_days, 1, 365), renewal_lead_days=(renewal_lead_days, 0, 365))
+        warn_days=(warn_days, 1, 730),
+        horizon_days=(horizon_days, 1, 730),
+        bucket_days=(bucket_days, 1, 365),
+        renewal_lead_days=(renewal_lead_days, 0, 365),
+    )
     horizon_end = as_of + timedelta(days=horizon)
     audit = v.parse_date(audit_date, "audit_date") if audit_date.strip() else horizon_end
     if audit < as_of or audit > horizon_end:
         refuse_bad_requirement(
             f"audit_date {audit.isoformat()} must fall in the forecast window"
             f" {as_of.isoformat()}..{horizon_end.isoformat()}; widen horizon_days",
-            audit_date=audit.isoformat(), horizon_end=horizon_end.isoformat())
+            audit_date=audit.isoformat(),
+            horizon_end=horizon_end.isoformat(),
+        )
     kinds_stated = _required(required_kinds, KINDS, "required_kinds")
     skills_stated = _required(required_skills, SKILLS, "required_skills")
     certificates, cert_revoked = _evidence(session, _CERT_SQL)
@@ -280,10 +298,14 @@ def compliance_forecast(
     )
     certs_by_kind = grouped(certificates, key=lambda c: c.group)
     certs_by_skill = grouped(operator_certs, key=lambda c: c.group)
-    kind_rows = [_requirement(kind, certs_by_kind.get(kind, []), as_of=as_of,
-                              audit=audit, lead_days=lead) for kind in kinds]
-    skill_rows = [_requirement(skill, certs_by_skill.get(skill, []), as_of=as_of,
-                               audit=audit, lead_days=lead) for skill in skills]
+    kind_rows = [
+        _requirement(kind, certs_by_kind.get(kind, []), as_of=as_of, audit=audit, lead_days=lead)
+        for kind in kinds
+    ]
+    skill_rows = [
+        _requirement(skill, certs_by_skill.get(skill, []), as_of=as_of, audit=audit, lead_days=lead)
+        for skill in skills
+    ]
     finding_due, capa_due, due = _due(session, audit)
 
     bucket_rows: list[Payload] = []
@@ -345,9 +367,12 @@ def compliance_forecast(
     )
     if noncritical_due:
         watch.append(f"finding_due_by_audit:{noncritical_due}")
-    verdict = verdict_of((not kinds and not skills, "compliance_no_evidence"),
-                         (bool(blockers), "compliance_not_ready"),
-                         (bool(watch), "compliance_watch"), default="compliance_ready")
+    verdict = verdict_of(
+        (not kinds and not skills, "compliance_no_evidence"),
+        (bool(blockers), "compliance_not_ready"),
+        (bool(watch), "compliance_watch"),
+        default="compliance_ready",
+    )
 
     # First lapse among requirements covered today, and its binder.
     lapse_candidates = [
@@ -400,7 +425,8 @@ def compliance_forecast(
         ),
         certificates_valid_at_audit=count_where(certificates, lambda c: c.covers(audit)),
         operator_certifications_valid_at_audit=count_where(
-            operator_certs, lambda c: c.covers(audit)),
+            operator_certs, lambda c: c.covers(audit)
+        ),
         next_certificate_expiry=date_text(next_cert),
         next_operator_certification_expiry=date_text(next_op),
         readiness_until=date_text(
@@ -444,9 +470,14 @@ def certificate_expiry_or_forecast(
         "required_skills": required_skills,
     }
     return mode_result(
-        mode, default="expiry", other="forecast", stated=stated, defaults=_FORECAST_DEFAULTS,
+        mode,
+        default="expiry",
+        other="forecast",
+        stated=stated,
+        defaults=_FORECAST_DEFAULTS,
         run_default=lambda: certificate_expiry(session, as_of=as_of, warn_days=warn_days),
-        run_other=lambda: compliance_forecast(session, as_of=as_of, warn_days=warn_days, **stated))
+        run_other=lambda: compliance_forecast(session, as_of=as_of, warn_days=warn_days, **stated),
+    )
 
 
 __all__ = ["certificate_expiry_or_forecast", "compliance_forecast"]

@@ -39,7 +39,8 @@ def wip_value(session: Session, po_id: int) -> BoardResult:
         "SELECT b.stage, b.status, COUNT(*) AS bundles,"
         " COALESCE(SUM(b.quantity), 0) AS pieces"
         " FROM bundles b JOIN cut_plans cp ON cp.id = b.cut_plan_id"
-        " WHERE cp.po_id = ? GROUP BY b.stage, b.status ORDER BY b.stage, b.status", (po_id,),
+        " WHERE cp.po_id = ? GROUP BY b.stage, b.status ORDER BY b.stage, b.status",
+        (po_id,),
     )
     by_stage: dict[str, dict[str, int]] = {
         stage: {"bundles": 0, "pieces": 0, "value_cents": 0} for stage in STAGE_FACTORS
@@ -86,15 +87,19 @@ def wip_board(session: Session, *, limit: int = 50) -> BoardResult:
         f" AS {stage}_pieces"
         for stage in STAGE_FACTORS
     )
-    return declared_rows(session,
-        declared_sql("SELECT po.code AS purchase_order, po.status, po.quantity, po.ship_date,"
-        " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, ", stage_sums,
-        " FROM purchase_orders po"
-        " LEFT JOIN cut_plans cp ON cp.po_id = po.id"
-        " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"
-        " WHERE po.status IN ('confirmed', 'in_production')"
-        " GROUP BY po.id, po.code, po.status, po.quantity, po.ship_date"
-        " ORDER BY po.ship_date, po.code LIMIT ?"),
+    return declared_rows(
+        session,
+        declared_sql(
+            "SELECT po.code AS purchase_order, po.status, po.quantity, po.ship_date,"
+            " COALESCE(SUM(b.quantity), 0) AS bundled_pieces, ",
+            stage_sums,
+            " FROM purchase_orders po"
+            " LEFT JOIN cut_plans cp ON cp.po_id = po.id"
+            " LEFT JOIN bundles b ON b.cut_plan_id = cp.id"
+            " WHERE po.status IN ('confirmed', 'in_production')"
+            " GROUP BY po.id, po.code, po.status, po.quantity, po.ship_date"
+            " ORDER BY po.ship_date, po.code LIMIT ?",
+        ),
         (cap,),
         "purchase_order;status;quantity;ship_date;bundled_pieces;"
         "bundled_pct=pct_text(bundled_pieces, quantity);"

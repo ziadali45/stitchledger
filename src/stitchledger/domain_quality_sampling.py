@@ -148,8 +148,7 @@ def parse_defect_rates(text: str) -> list[Decimal]:
     if len(entries) > _MAX_DEFECT_RATES:
         fail("bad_defect_rates", f"defect_rates_pct lists at most {_MAX_DEFECT_RATES} rates")
     rates = [
-        v.decimal_range(entry, "defect_rates_pct", "0", "100", allow_zero=True)
-        for entry in entries
+        v.decimal_range(entry, "defect_rates_pct", "0", "100", allow_zero=True) for entry in entries
     ]
     if len(set(rates)) != len(rates):
         fail("duplicate_defect_rate", "defect_rates_pct states a rate more than once")
@@ -263,18 +262,14 @@ def oc_point(lot_size: int, plan: SamplingPlan, rate_pct: Decimal, model: str) -
     """
     sample, accept = plan.sample_size, plan.accept_no
     accepted = [
-        (k, probability)
-        for k, probability in pmf(model, lot_size, sample, rate_pct)
-        if k <= accept
+        (k, probability) for k, probability in pmf(model, lot_size, sample, rate_pct) if k <= accept
     ]
     acceptance = sum((probability for _, probability in accepted), Fraction(0))
     if model == "binomial":
         escaped = acceptance * Fraction(rate_pct) / 100 * (lot_size - sample)
     else:
         defectives = lot_defectives(lot_size, rate_pct)
-        escaped = sum(
-            (probability * (defectives - k) for k, probability in accepted), Fraction(0)
-        )
+        escaped = sum((probability * (defectives - k) for k, probability in accepted), Fraction(0))
     return OcPoint(
         rate_pct=rate_pct,
         acceptance=acceptance,
@@ -313,17 +308,12 @@ def oc_row(point: OcPoint, compare: OcPoint | None) -> Payload:
         row["compare_acceptance_probability"] = render(compare.acceptance, "0.000001")
         row["acceptance_delta"] = render(compare.acceptance - point.acceptance, "0.000001")
         row["compare_aoq_pct"] = render(compare.aoq_pct, "0.000001")
-        row["compare_average_total_inspection"] = render(
-            compare.average_total_inspection, "0.0001"
-        )
+        row["compare_average_total_inspection"] = render(compare.average_total_inspection, "0.0001")
     return row
 
 
 def risk_summary(
-    alt_producer: Fraction,
-    alt_consumer: Fraction,
-    producer_risk: Fraction,
-    consumer_risk: Fraction,
+    alt_producer: Fraction, alt_consumer: Fraction, producer_risk: Fraction, consumer_risk: Fraction
 ) -> Payload:
     """An alternative plan's risks, deltas and dominance vs the single plan.
 
@@ -345,10 +335,7 @@ def risk_summary(
         "producer_risk_delta_pct": render(alt_producer - producer_risk, "0.0001"),
         "consumer_risk_delta_pct": render(alt_consumer - consumer_risk, "0.0001"),
         "balanced": (
-            alt_producer <= PRODUCER_RISK_LIMIT_PCT
-            and alt_consumer <= CONSUMER_RISK_LIMIT_PCT
+            alt_producer <= PRODUCER_RISK_LIMIT_PCT and alt_consumer <= CONSUMER_RISK_LIMIT_PCT
         ),
         "risk_dominance": dominance,
     }
-
-

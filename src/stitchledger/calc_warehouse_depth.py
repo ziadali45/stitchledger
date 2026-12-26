@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-WAREHOUSE_DEPTH_CALCS = model_rows("planning",
+WAREHOUSE_DEPTH_CALCS = model_rows(
+    "planning",
     "bin-slot-utilisation|slot_capacities:t slot_used:t|"
     "capacities:int_list:slot_capacities,used:int_list:slot_used|"
     "slots=paired_lengths(capacities, used, 'slot_capacities/slot_used');"

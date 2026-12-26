@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_SEWING_ROWS_1 = model_rows("production", "marker-length|"
+_SEWING_ROWS_1 = model_rows(
+    "production",
+    "marker-length|"
     "consumption_m_per_garment garments_per_lay:i marker_efficiency_bp:bp end_loss_m=0.1|"
     "consumption:positive:consumption_m_per_garment,"
     "garments_per_lay:positive_int:garments_per_lay,"
@@ -61,7 +63,7 @@ _SEWING_ROWS_1 = model_rows("production", "marker-length|"
     "* (1 + wastage);lay_fabric_garments=garments_per_marker * plies;cost=demand * price|-|"
     "demand_m=v.quantize(demand);garments=int(lay_fabric_garments);"
     "lay_cost_cents=int(v.quantize(cost, '1'));cost_per_garment_cents=v.quantize(cost / "
-    "lay_fabric_garments)|Fabric cost of one lay and per garment, wastage included.."
+    "lay_fabric_garments)|Fabric cost of one lay and per garment, wastage included..",
 )
 
 SEWING_CALCS = calcs_from(__name__) + _SEWING_ROWS_1

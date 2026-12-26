@@ -39,7 +39,7 @@ def test_batch6_cases() -> None:
 
 BATCH6_REFUSALS = refusal_rows(
     "pallet-pattern|pallet_length_cm=120;pallet_width_cm=100;carton_length_cm=130;"
-    "carton_width_cm=110;layers=5|carton_exceeds_pallet",
+    "carton_width_cm=110;layers=5|carton_exceeds_pallet"
 )
 
 

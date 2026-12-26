@@ -29,15 +29,36 @@ BRANCHING = (
 @pytest.mark.parametrize(
     ("deadline", "expected"),
     [
-        (8, {"A": (0, 3, 0, 3, 0, True), "B": (3, 5, 5, 7, 2, False),
-             "C": (3, 7, 3, 7, 0, True), "D": (7, 8, 7, 8, 0, True)}),
+        (
+            8,
+            {
+                "A": (0, 3, 0, 3, 0, True),
+                "B": (3, 5, 5, 7, 2, False),
+                "C": (3, 7, 3, 7, 0, True),
+                "D": (7, 8, 7, 8, 0, True),
+            },
+        ),
         # A deadline two days past the projected finish adds two days of
         # float everywhere; the driving path is unchanged.
-        (10, {"A": (0, 3, 2, 5, 2, True), "B": (3, 5, 7, 9, 4, False),
-              "C": (3, 7, 5, 9, 2, True), "D": (7, 8, 9, 10, 2, True)}),
+        (
+            10,
+            {
+                "A": (0, 3, 2, 5, 2, True),
+                "B": (3, 5, 7, 9, 4, False),
+                "C": (3, 7, 5, 9, 2, True),
+                "D": (7, 8, 9, 10, 2, True),
+            },
+        ),
         # A deadline before the projected finish drives float negative.
-        (6, {"A": (0, 3, -2, 1, -2, True), "B": (3, 5, 3, 5, 0, False),
-             "C": (3, 7, 1, 5, -2, True), "D": (7, 8, 5, 6, -2, True)}),
+        (
+            6,
+            {
+                "A": (0, 3, -2, 1, -2, True),
+                "B": (3, 5, 3, 5, 0, False),
+                "C": (3, 7, 1, 5, -2, True),
+                "D": (7, 8, 5, 6, -2, True),
+            },
+        ),
     ],
 )
 def test_critical_path_branching_network_oracle(deadline: int, expected: dict) -> None:
@@ -58,11 +79,12 @@ def test_critical_path_release_floor_shifts_start_with_finish() -> None:
     # A needs 2 days but cannot finish before day 5, so it runs 3-5;
     # B follows for 3 days to the day-8 deadline. Both are critical.
     schedule = critical_path(
-        (MilestoneNode("A", 2, release_finish_day=5), MilestoneNode("B", 3, ("A",))),
-        deadline_day=8,
+        (MilestoneNode("A", 2, release_finish_day=5), MilestoneNode("B", 3, ("A",))), deadline_day=8
     )
-    assert [(s.earliest_start_day, s.earliest_finish_day, s.total_float_days, s.critical)
-            for s in schedule] == [(3, 5, 0, True), (5, 8, 0, True)]
+    assert [
+        (s.earliest_start_day, s.earliest_finish_day, s.total_float_days, s.critical)
+        for s in schedule
+    ] == [(3, 5, 0, True), (5, 8, 0, True)]
 
 
 @pytest.mark.parametrize(
@@ -72,8 +94,10 @@ def test_critical_path_release_floor_shifts_start_with_finish() -> None:
         ((MilestoneNode("A", 1, ("ghost",)),), "cpm_unknown_predecessor"),
         ((MilestoneNode("A", 1), MilestoneNode("A", 2)), "cpm_duplicate_milestone"),
         ((MilestoneNode("A", -1),), "out_of_range"),
-        ((MilestoneNode("A", 1, release_finish_day=2, fixed_finish_day=3),),
-         "cpm_conflicting_finish"),
+        (
+            (MilestoneNode("A", 1, release_finish_day=2, fixed_finish_day=3),),
+            "cpm_conflicting_finish",
+        ),
     ],
 )
 def test_critical_path_refuses_malformed_networks(nodes: tuple, code: str) -> None:
@@ -94,7 +118,7 @@ def _chain(factory: Cli, *rows: dict) -> None:
         created = factory.tna_task(**fields)
         if status is not None:
             factory.ok("tna-task transition", key=str(created["id"]), to=status)
-    for default in defaults[len(rows):]:
+    for default in defaults[len(rows) :]:
         factory.tna_task(**default)
 
 
@@ -116,14 +140,14 @@ def test_generated_tna_on_plan_has_zero_float_and_names_every_milestone(factory:
 
 def test_custom_chain_float_is_the_buffer_to_ship(factory: Cli) -> None:
     _chain(factory)
-    board = factory.ok("purchase-order tna-status", key="PO-1", as_of="2026-02-01")[
-        "critical_path"
-    ]
+    board = factory.ok("purchase-order tna-status", key="PO-1", as_of="2026-02-01")["critical_path"]
     assert board["projected_finish"] == "2026-03-22"
     assert board["buffer_days"] == 10
     assert board["critical_milestones"] == ["alpha", "beta", "gamma"]
-    assert [(m["name"], m["lead_days"], m["total_float_days"], m["latest_finish"])
-            for m in board["milestones"]] == [
+    assert [
+        (m["name"], m["lead_days"], m["total_float_days"], m["latest_finish"])
+        for m in board["milestones"]
+    ] == [
         ("alpha", 0, 10, "2026-03-12"),
         ("beta", 10, 10, "2026-03-22"),
         ("gamma", 10, 10, "2026-04-01"),
@@ -143,8 +167,11 @@ def test_delay_simulation_slips_successors_and_judges_ship_date(
     _chain(factory)
     before = factory.ok("tna-task list", limit=50)["rows"]
     status = factory.ok(
-        "purchase-order tna-status", key="PO-1", as_of="2026-02-01",
-        delay_milestone="beta", delay_days=delay_days,
+        "purchase-order tna-status",
+        key="PO-1",
+        as_of="2026-02-01",
+        delay_milestone="beta",
+        delay_days=delay_days,
     )
     simulation = status["critical_path"]["simulation"]
     assert simulation["delay_milestone"] == "beta"
@@ -154,8 +181,9 @@ def test_delay_simulation_slips_successors_and_judges_ship_date(
     assert simulation["buffer_days"] == buffer
     assert simulation["ship_date_breaks"] is breaks
     assert simulation["absorbed_days"] == 0
-    assert [(s["name"], s["projected_finish"], s["slip_days"])
-            for s in simulation["slipped_milestones"]] == slipped
+    assert [
+        (s["name"], s["projected_finish"], s["slip_days"]) for s in simulation["slipped_milestones"]
+    ] == slipped
     # The simulation writes nothing: stored milestones are untouched.
     assert factory.ok("tna-task list", limit=50)["rows"] == before
 
@@ -163,16 +191,26 @@ def test_delay_simulation_slips_successors_and_judges_ship_date(
 def test_delay_on_generated_tna_breaks_ship_date(factory: Cli) -> None:
     factory.ok("purchase-order tna-generate", key="PO-1")
     status = factory.ok(
-        "purchase-order tna-status", key="PO-1", as_of="2025-11-01",
-        delay_milestone="fabric_inhouse", delay_days=5,
+        "purchase-order tna-status",
+        key="PO-1",
+        as_of="2025-11-01",
+        delay_milestone="fabric_inhouse",
+        delay_days=5,
     )
     simulation = status["critical_path"]["simulation"]
     assert simulation["projected_finish"] == "2026-04-06"
     assert simulation["buffer_days"] == -5
     assert simulation["ship_date_breaks"] is True
     assert [s["name"] for s in simulation["slipped_milestones"]] == [
-        "fabric_inhouse", "trim_inhouse", "pp_sample_approval", "cutting_start",
-        "sewing_start", "inline_inspection", "finishing_complete", "final_audit", "shipment",
+        "fabric_inhouse",
+        "trim_inhouse",
+        "pp_sample_approval",
+        "cutting_start",
+        "sewing_start",
+        "inline_inspection",
+        "finishing_complete",
+        "final_audit",
+        "shipment",
     ]
     assert {s["slip_days"] for s in simulation["slipped_milestones"]} == {5}
 
@@ -182,8 +220,13 @@ def test_delay_on_generated_tna_breaks_ship_date(factory: Cli) -> None:
     [
         # Alpha done five days late pushes beta and gamma five days out;
         # the remaining float is the surviving buffer, alpha is not named.
-        (({"status": "done", "done_date": "2026-03-07"},), "2026-03-08",
-         "2026-03-27", 5, ["beta", "gamma"]),
+        (
+            ({"status": "done", "done_date": "2026-03-07"},),
+            "2026-03-08",
+            "2026-03-27",
+            5,
+            ["beta", "gamma"],
+        ),
         # Alpha still open three days past plan cannot finish in the past,
         # so the chain re-projects from as_of.
         ((), "2026-03-05", "2026-03-25", 7, ["alpha", "beta", "gamma"]),
@@ -207,8 +250,12 @@ def test_no_tna_board_is_none_and_delay_refuses(factory: Cli) -> None:
     status = factory.ok("purchase-order tna-status", key="PO-1", as_of="2026-02-01")
     assert status["critical_path"] is None
     factory.refused(
-        "purchase-order tna-status", key="PO-1", as_of="2026-02-01",
-        delay_milestone="beta", delay_days=3, error="unknown_milestone",
+        "purchase-order tna-status",
+        key="PO-1",
+        as_of="2026-02-01",
+        delay_milestone="beta",
+        delay_days=3,
+        error="unknown_milestone",
     )
 
 
@@ -225,8 +272,12 @@ def test_no_tna_board_is_none_and_delay_refuses(factory: Cli) -> None:
 def test_delay_flag_refusals(factory: Cli, fields: dict, expect: int, code: str) -> None:
     _chain(factory)
     factory.refused(
-        "purchase-order tna-status", key="PO-1", as_of="2026-02-01",
-        expect=expect, error=code, **fields,
+        "purchase-order tna-status",
+        key="PO-1",
+        as_of="2026-02-01",
+        expect=expect,
+        error=code,
+        **fields,
     )
 
 
@@ -234,7 +285,11 @@ def test_delay_flag_refusals(factory: Cli, fields: dict, expect: int, code: str)
 def test_delaying_a_closed_milestone_refuses(factory: Cli, status: str) -> None:
     _chain(factory, {"status": status})
     payload = factory.refused(
-        "purchase-order tna-status", key="PO-1", as_of="2026-02-01",
-        delay_milestone="alpha", delay_days=3, error="milestone_not_delayable",
+        "purchase-order tna-status",
+        key="PO-1",
+        as_of="2026-02-01",
+        delay_milestone="alpha",
+        delay_days=3,
+        error="milestone_not_delayable",
     )
     assert payload["details"]["status"] == status

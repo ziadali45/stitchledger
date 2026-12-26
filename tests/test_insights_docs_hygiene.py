@@ -30,22 +30,19 @@ def seed_rich(factory: Cli, roll_inspected: Cli) -> Cli:
     factory.line_operator(operator_code="OP-01", name="Mona", efficiency_bp=9200)
     factory.production_entry(produced=500, defects=10, operators_present=25)
     inspection = factory.inspection()
-    factory.defect_record( inspection_id=str(inspection["id"]),
-        count=12,
-    )
-    factory.ok("inspection result",
+    factory.defect_record(inspection_id=str(inspection["id"]), count=12)
+    factory.ok(
+        "inspection result",
         key="INS-1",
         defects_found=3,
         inspector="Nadia",
         inspected_date="2026-03-28",
     )
-    factory.rework_order( bundle_id=str(bundle["id"]),
-        quantity=5,
-        opened_date="2026-03-10",
-    )
+    factory.rework_order(bundle_id=str(bundle["id"]), quantity=5, opened_date="2026-03-10")
     factory.carton(quantity=500, gross_weight_kg="210")
     factory.invoice(amount_cents="3125.00")
-    factory.certificate( kind="social_audit",
+    factory.certificate(
+        kind="social_audit",
         issuer="Example Assurance",
         scope="Factory site",
         issued_date="2025-06-01",
@@ -60,11 +57,11 @@ def report(factory: Cli, name: str, as_of: str = "2026-04-10") -> dict:
     return factory.ok("report run", name=name, as_of=as_of, limit=50)
 
 
-
 @pytest.fixture()
 def rich_seeded(factory: Cli, roll_inspected: Cli) -> Cli:
     """Seeded factory enriched across every report area."""
     return seed_rich(factory, roll_inspected)
+
 
 def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -> None:
     listing = factory.ok("report list")
@@ -82,8 +79,13 @@ def test_every_report_runs_over_seeded_factory(factory: Cli, rich_seeded: Cli) -
 def test_order_and_buyer_reports(factory: Cli, rich_seeded: Cli) -> None:
     by_status = report(factory, "orders-by-status")["rows"]
     assert by_status == [
-        {"currency": "USD", "status": "confirmed", "orders": 1, "pieces": 1000,
-         "value_cents": 625000}
+        {
+            "currency": "USD",
+            "status": "confirmed",
+            "orders": 1,
+            "pieces": 1000,
+            "value_cents": 625000,
+        }
     ]
     book = report(factory, "buyer-order-book")["rows"]
     assert book[0]["buyer"] == "B-01"
@@ -256,7 +258,8 @@ def test_gitignore_covers_internal_and_secret_patterns() -> None:
         "TODO.md",
         "PLAN.md",
         "NOTES.md",
-        "SCRATCH.md", ):
+        "SCRATCH.md",
+    ):
         assert pattern in ignore, pattern
 
 
@@ -279,13 +282,9 @@ def test_lockfile_matches_declared_runtime_dependencies() -> None:
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     block = re.search(r"^dependencies = \[(.*?)\]", pyproject, re.M | re.S)
     assert block is not None
-    declared = dict(
-        re.findall(r'"([a-z0-9-]+)([^"]*)"', block.group(1))
-    )
+    declared = dict(re.findall(r'"([a-z0-9-]+)([^"]*)"', block.group(1)))
     lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    locked = dict(
-        re.findall(r'\{ name = "([a-z0-9-]+)", specifier = "([^"]+)" \}', lock)
-    )
+    locked = dict(re.findall(r'\{ name = "([a-z0-9-]+)", specifier = "([^"]+)" \}', lock))
     runtime = {name: locked[name] for name in declared if name in locked}
     assert runtime == declared
     for name, specifier in declared.items():

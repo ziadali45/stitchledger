@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "roster-gap-ladder|required,present",
+CASES = calc_rows(
+    "roster-gap-ladder|required,present",
     "25,25,24,25;24,25,24,20|days=4;required_total=99;present_total=93;"
     "shortfall_operator_days=6;worst_gap=5;covered_days=2;fill_pct=93.94;"
     "verdict=roster_short",
-    "20,20;20,21|shortfall_operator_days=0;covered_days=2;fill_pct=102.50;"
-    "verdict=roster_covered",
+    "20,20;20,21|shortfall_operator_days=0;covered_days=2;fill_pct=102.50;verdict=roster_covered",
     "tenure-mix-profile|tenure_months,headcount",
     "2,4,8,14,40,50;6|mean_tenure_months=19.67;median_tenure_months=11.00;"
     "new_joiners_under_6m=2;new_joiner_share_pct=33.33;veterans_36m_plus=2;"
@@ -31,7 +31,8 @@ CASES = calc_rows( "roster-gap-ladder|required,present",
     "1,2,2;25;2000|peak_absent_pct=8.00;weeks_over_ceiling=0;verdict=leave_spread",
 )
 
-MORE_CASES = calc_rows( "overtime-spread-equity|overtime_hours",
+MORE_CASES = calc_rows(
+    "overtime-spread-equity|overtime_hours",
     "10,12,8,30,0|operators=5;total_overtime_hours=60.00;"
     "mean_overtime_hours=12.00;largest_hours=30.00;largest_share_pct=50.00;"
     "operators_past_150pct_mean=1;operators_with_none=1;"
@@ -48,8 +49,7 @@ MORE_CASES = calc_rows( "overtime-spread-equity|overtime_hours",
     "200;80;40;12;9|screen_yield_pct=40.00;interview_yield_pct=50.00;"
     "offer_yield_pct=30.00;join_yield_pct=75.00;overall_yield_pct=4.50;"
     "applicants_per_joiner=22.22;verdict=funnel_workable",
-    "100;60;30;20;15|overall_yield_pct=15.00;applicants_per_joiner=6.67;"
-    "verdict=funnel_strong",
+    "100;60;30;20;15|overall_yield_pct=15.00;applicants_per_joiner=6.67;verdict=funnel_strong",
     "wage-advance-exposure|advances_cents,monthly_wage_cents,cap_bp",
     "20000,45000,10000,60000;100000;3000|advances=4;total_advances_cents=135000;"
     "mean_advance_cents=33750;ceiling_cents=30000;advances_over_ceiling=2;"
@@ -63,20 +63,18 @@ MORE_CASES = calc_rows( "overtime-spread-equity|overtime_hours",
     "400;7500;2;5;800;500|capacity_use_pct=78.75;verdict=kitchen_covered",
 )
 
-REFUSALS = refusal_rows( "roster-gap-ladder|required=25,0;present=24,20",
+REFUSALS = refusal_rows(
+    "roster-gap-ladder|required=25,0;present=24,20",
     "roster-gap-ladder|required=25,25;present=24|length_mismatch",
     "tenure-mix-profile|tenure_months=2,4,8;headcount=4",
-    "training-seat-plan|trainees=0;seats_per_session=12;sessions_per_week=2;"
-    "weeks_available=2",
+    "training-seat-plan|trainees=0;seats_per_session=12;sessions_per_week=2;weeks_available=2",
     "buddy-pairing-cover|new_starters=13;experienced_operators=9;max_new_per_buddy=0",
     "leave-clash-window|leave_per_week=2,26;team_size=25",
     "overtime-spread-equity|overtime_hours=0,0,0",
     "skill-matrix-depth|skills_per_operator=1,5;operations=4",
-    "interview-funnel-yield|applicants=100;screened=120;interviewed=40;"
-    "offers=12;joined=9",
+    "interview-funnel-yield|applicants=100;screened=120;interviewed=40;offers=12;joined=9",
     "wage-advance-exposure|advances_cents=10000;monthly_wage_cents=0",
-    "canteen-meal-plan|headcount=400;uptake_bp=7500;meals_per_day=2;days=5;"
-    "kitchen_capacity=0",
+    "canteen-meal-plan|headcount=400;uptake_bp=7500;meals_per_day=2;days=5;kitchen_capacity=0",
 )
 
 

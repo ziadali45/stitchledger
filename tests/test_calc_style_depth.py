@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "bom-line-cost-ladder|line_costs_cents,target_cost_cents",
+CASES = calc_rows(
+    "bom-line-cost-ladder|line_costs_cents,target_cost_cents",
     "240,60,30,20;450|bom_lines=4;material_cost_cents=350;target_cost_cents=450;"
     "headroom_cents=100;material_share_of_target_pct=77.78;"
     "largest_line_cost_cents=240;largest_line_share_pct=68.57;"
     "mean_line_cost_cents=88;verdict=bom_cost_tight",
-    "100,50;450|material_cost_cents=150;material_share_of_target_pct=33.33;"
-    "verdict=bom_cost_light",
+    "100,50;450|material_cost_cents=150;material_share_of_target_pct=33.33;verdict=bom_cost_light",
     "bom-wastage-load|consumptions,wastage_bp",
     "1.20,0.50,2.00;800,500,300|bom_lines=3;net_consumption=3.7000;"
     "gross_consumption=3.8810;wastage_quantity=0.1810;weighted_wastage_bp=489;"
@@ -39,7 +39,8 @@ CASES = calc_rows( "bom-line-cost-ladder|line_costs_cents,target_cost_cents",
     "verdict=measurement_ladder_broken",
 )
 
-REFUSALS = refusal_rows( "bom-line-cost-ladder|line_costs_cents=240,60;target_cost_cents=0",
+REFUSALS = refusal_rows(
+    "bom-line-cost-ladder|line_costs_cents=240,60;target_cost_cents=0",
     "bom-wastage-load|consumptions=1.20,0.50;wastage_bp=800|length_mismatch",
     "operation-bulletin-balance|operation_smv=2.5,4;header_smv=0",
     "grade-step-consistency|grade_steps=2,2.5;tolerance=0",
@@ -57,18 +58,17 @@ def test_style_depth_refusals() -> None:
     pass
 
 
-MORE_CASES = calc_rows( "sample-round-burden|rounds_per_style,sample_cost_cents,heavy_rounds",
+MORE_CASES = calc_rows(
+    "sample-round-burden|rounds_per_style,sample_cost_cents,heavy_rounds",
     "1,2,4,3;15000;3|styles=4;total_sample_rounds=10;mean_rounds_per_style=2.50;"
     "heavy_round_styles=1;heavy_round_share_pct=25.00;first_pass_styles=1;"
     "sample_cost_total_cents=150000;verdict=sample_burden_heavy",
-    "1,1,2;15000;3|mean_rounds_per_style=1.33;heavy_round_styles=0;"
-    "verdict=sample_burden_light",
+    "1,1,2;15000;3|mean_rounds_per_style=1.33;heavy_round_styles=0;verdict=sample_burden_light",
     "fit-comment-closure-load|open_comments,critical_comments",
     "5,3,0,2;2,0,0,1|styles=4;total_open_comments=10;total_critical_comments=3;"
     "critical_share_pct=30.00;styles_with_critical=2;mean_open_per_style=2.50;"
     "largest_open_load=5;verdict=fit_critical_heavy",
-    "2,1;0,0|total_open_comments=3;critical_share_pct=0.00;"
-    "verdict=fit_comments_clear",
+    "2,1;0,0|total_open_comments=3;critical_share_pct=0.00;verdict=fit_comments_clear",
     "techpack-completeness-score|section_weights,present_flags",
     "30,25,20,15,10;1,1,0,1,0|sections=5;total_section_weight=100;"
     "present_section_weight=70;missing_section_weight=30;missing_sections=2;"
@@ -89,12 +89,12 @@ MORE_CASES = calc_rows( "sample-round-burden|rounds_per_style,sample_cost_cents,
     "worst_overrun_pct=0;verdict=style_target_covered",
 )
 
-MORE_REFUSALS = refusal_rows( "sample-round-burden|rounds_per_style=1,2;sample_cost_cents=0",
+MORE_REFUSALS = refusal_rows(
+    "sample-round-burden|rounds_per_style=1,2;sample_cost_cents=0",
     "fit-comment-closure-load|open_comments=2,1;critical_comments=3,0",
     "techpack-completeness-score|section_weights=30,25;present_flags=1,2",
     "style-smv-spread|style_smv=8,0,16",
-    "style-target-headroom|estimated_costs_cents=400,500;target_costs_cents=450"
-    "|length_mismatch",
+    "style-target-headroom|estimated_costs_cents=400,500;target_costs_cents=450|length_mismatch",
 )
 
 
@@ -125,14 +125,12 @@ LATER_CASES = calc_rows(
     "12,8,20;12,6,15|styles=3;total_skus=40;barcoded_skus=33;"
     "missing_barcodes=7;barcode_coverage_pct=82.50;fully_covered_styles=1;"
     "styles_with_gaps=2;verdict=barcode_gaps",
-    "10,10;10,10|barcode_coverage_pct=100.00;missing_barcodes=0;"
-    "verdict=barcode_complete",
+    "10,10;10,10|barcode_coverage_pct=100.00;missing_barcodes=0;verdict=barcode_complete",
     "sku-depth-profile|units_per_sku,min_sku_depth",
     "100,250,40,60,500;80|skus=5;total_units=950;mean_sku_depth=190.00;"
     "shallow_skus=2;shallow_units=100;shallow_unit_share_pct=10.53;"
     "deepest_sku_units=500;verdict=sku_depth_shallow_heavy",
-    "100,200;80|shallow_skus=0;shallow_unit_share_pct=0.00;"
-    "verdict=sku_depth_deep",
+    "100,200;80|shallow_skus=0;shallow_unit_share_pct=0.00;verdict=sku_depth_deep",
     "style-development-ageing|days_in_development,stage_limit_days",
     "20,45,90,130;60|styles=4;mean_development_days=71.25;oldest_style_days=130;"
     "styles_over_limit=2;over_limit_share_pct=50.00;total_style_days=285;"
@@ -140,7 +138,8 @@ LATER_CASES = calc_rows(
     "10,20,30;60|styles_over_limit=0;verdict=development_fresh",
 )
 
-LATER_REFUSALS = refusal_rows( "consumption-variance-ladder|planned_consumption=1.20,0.50;"
+LATER_REFUSALS = refusal_rows(
+    "consumption-variance-ladder|planned_consumption=1.20,0.50;"
     "actual_consumption=1.32|length_mismatch",
     "trim-line-load|trim_lines_per_style=4,7;max_trim_lines=0",
     "barcode-coverage-ladder|skus_per_style=12,8;barcoded_per_style=12,9",

@@ -6,11 +6,13 @@ from tests.conftest import Cli, machine
 
 
 def breakdown(
-    factory: Cli, code: str, machine_code: str, downtime: int, cost: str = "100.00") -> None:
+    factory: Cli, code: str, machine_code: str, downtime: int, cost: str = "100.00"
+) -> None:
     factory.maintenance_job(
         code, machine_id=machine_code, kind="breakdown", scheduled_date="2026-03-01"
     )
-    factory.ok("maintenance-job complete",
+    factory.ok(
+        "maintenance-job complete",
         key=code,
         completed_date="2026-03-02",
         downtime_minutes=downtime,
@@ -26,9 +28,11 @@ def test_downtime_pareto_concentrated(factory: Cli) -> None:
     assert downtime_pareto_payload["verdict"] == "concentrated_downtime"
     assert downtime_pareto_payload["total_downtime_minutes"] == 1000
     assert downtime_pareto_payload["vital_few"] == ["M-1", "M-2"]
-    assert [ (row["machine"], row["share_pct"], row["cumulative_pct"], row["vital_few"])
+    assert [
+        (row["machine"], row["share_pct"], row["cumulative_pct"], row["vital_few"])
         for row in downtime_pareto_payload["rows"]
-    ] == [ ("M-1", "60.00", "60.00", True),
+    ] == [
+        ("M-1", "60.00", "60.00", True),
         ("M-2", "20.00", "80.00", True),
         ("M-3", "10.00", "90.00", False),
         ("M-4", "10.00", "100.00", False),
@@ -60,7 +64,8 @@ def test_maintenance_backlog_ageing(factory: Cli) -> None:
         ("JOB-OLD", "preventive", "2026-02-15"),
         ("JOB-MID", "breakdown", "2026-03-20"),
         ("JOB-NEW", "inspection", "2026-03-29"),
-        ("JOB-FUTURE", "preventive", "2026-04-05"), ):
+        ("JOB-FUTURE", "preventive", "2026-04-05"),
+    ):
         factory.maintenance_job(maintenance_backlog_code, kind=kind, scheduled_date=scheduled)
     maintenance_backlog_payload = factory.negative("maintenance backlog", as_of="2026-03-31")
     assert maintenance_backlog_payload["verdict"] == "backlog_stale"
@@ -146,11 +151,10 @@ def test_reliability_reports(factory: Cli) -> None:
     breakdown(factory, "JOB-DOWN", "M-OLD", 600)
     for reliability_reports_code, kind, scheduled in (
         ("JOB-PREV", "preventive", "2026-02-15"),
-        ("JOB-BREAK", "breakdown", "2026-03-20"), ):
-        factory.maintenance_job( reliability_reports_code,
-            machine_id="M-OLD",
-            kind=kind,
-            scheduled_date=scheduled,
+        ("JOB-BREAK", "breakdown", "2026-03-20"),
+    ):
+        factory.maintenance_job(
+            reliability_reports_code, machine_id="M-OLD", kind=kind, scheduled_date=scheduled
         )
     downtime = factory.ok("report run", name="downtime-by-machine-month", as_of="2026-03-31")
     (reliability_reports_row,) = downtime["rows"]
@@ -161,7 +165,9 @@ def test_reliability_reports(factory: Cli) -> None:
     assert reliability_reports_row["downtime_hours"] == 10.0
     assert reliability_reports_row["cost_cents"] == 10000
     backlog = factory.ok("report run", name="maintenance-backlog-by-kind", as_of="2026-03-31")
-    assert [ ( reliability_reports_row["kind"],
+    assert [
+        (
+            reliability_reports_row["kind"],
             reliability_reports_row["open_jobs"],
             reliability_reports_row["overdue_jobs"],
             reliability_reports_row["avg_age_days"],
@@ -170,7 +176,8 @@ def test_reliability_reports(factory: Cli) -> None:
     ] == [("breakdown", 1, 1, "11.0"), ("preventive", 1, 1, "44.0")]
     assert backlog["rows"][1]["oldest_scheduled"] == "2026-02-15"
     bands = factory.ok("report run", name="machines-by-age-band", as_of="2026-03-31")
-    assert [ (reliability_reports_row["age_band"], reliability_reports_row["machines"])
+    assert [
+        (reliability_reports_row["age_band"], reliability_reports_row["machines"])
         for reliability_reports_row in bands["rows"]
     ] == [("under_2_years", 1), ("5_to_10_years", 1)]
     assert bands["rows"][1]["oldest_installed"] == "2016-04-01"

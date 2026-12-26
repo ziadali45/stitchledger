@@ -57,9 +57,7 @@ def test_size_curve_history_quantity_largest_remainder(factory: Cli) -> None:
 
 def test_size_curve_demand_simulation_writes_nothing(factory: Cli) -> None:
     seed_rules(factory)
-    curve = factory.ok(
-        "style size-curve", key="ST-100", demand="S:100,M:100,L:400", quantity=600
-    )
+    curve = factory.ok("style size-curve", key="ST-100", demand="S:100,M:100,L:400", quantity=600)
     assert curve["source"] == "demand"
     assert curve["simulated"] is True
     assert curve["proposed_ratio"] == "S:100,M:100,L:400"
@@ -84,9 +82,7 @@ def test_size_curve_demand_quantity_bounds(
     factory: Cli, quantity: int, ratio: str, leftover: str, shortage: str
 ) -> None:
     seed_rules(factory)
-    curve = factory.ok(
-        "style size-curve", key="ST-100", demand="S:30,M:70", quantity=quantity
-    )
+    curve = factory.ok("style size-curve", key="ST-100", demand="S:30,M:70", quantity=quantity)
     # A graded size with no stated demand is proposed at zero, and a
     # short run leaves no leftover while a long run leaves no shortage:
     # both bounds are the unavoidable |quantity - demand|.
@@ -107,9 +103,7 @@ def test_size_curve_grade_inconsistencies(factory: Cli) -> None:
         factory.grade_rule(
             size=size, measurement="length", base_value="70", grade_step="1", tolerance="2"
         )
-    curve = factory.negative(
-        "style size-curve", key="ST-100", demand="S:10,M:10,L:10,XL:10"
-    )
+    curve = factory.negative("style size-curve", key="ST-100", demand="S:10,M:10,L:10,XL:10")
     assert curve["verdict"] == "inconsistent"
     kinds = {issue["kind"] for issue in curve["grade_issues"]}
     assert kinds == {"inconsistent_grade_step", "size_set_mismatch", "ungraded_size"}
@@ -142,17 +136,12 @@ def test_size_curve_no_history_needs_demand(factory: Cli) -> None:
     assert refused["error"] == "no_size_history"
     curve = factory.negative("style size-curve", key="ST-200", demand="S:5,M:5")
     assert curve["proposed_ratio"] == "S:5,M:5"
-    assert {issue["kind"] for issue in curve["grade_issues"]} == {
-        "no_grade_rules",
-        "ungraded_size",
-    }
+    assert {issue["kind"] for issue in curve["grade_issues"]} == {"no_grade_rules", "ungraded_size"}
 
 
 def test_size_curve_refusals(factory: Cli) -> None:
     seed_rules(factory)
-    bad = factory.refused(
-        "style size-curve", key="ST-100", demand="S:0,M:0", expect=2
-    )
+    bad = factory.refused("style size-curve", key="ST-100", demand="S:0,M:0", expect=2)
     assert bad["error"] == "bad_demand"
     zero = factory.refused("style size-curve", key="ST-100", quantity=0, expect=2)
     assert zero["error"] == "out_of_range"

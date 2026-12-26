@@ -67,8 +67,7 @@ def _first_fit_decreasing(
     """
     volume_share = caps.carton_cbm / caps.container_cbm
     ordered = sorted(
-        cartons,
-        key=lambda item: (-max(item.weight_kg / caps.payload_kg, volume_share), item.code),
+        cartons, key=lambda item: (-max(item.weight_kg / caps.payload_kg, volume_share), item.code)
     )
     bins: list[list[StowCarton]] = []
     unplaced: list[StowCarton] = []
@@ -105,8 +104,11 @@ def _empty_container(
     while stack:
         state, depth = stack.pop()
         if not state[target]:
-            return [[by_code[code] for code in load] for index, load in enumerate(state)
-                    if index != target]
+            return [
+                [by_code[code] for code in load]
+                for index, load in enumerate(state)
+                if index != target
+            ]
         if depth >= 12 or expansions >= budget:
             continue
         expansions += 1
@@ -180,8 +182,9 @@ def _balance_bins(bins: list[list[StowCarton]], caps: StowCaps) -> None:
                 if swapped is None and not caps.fits(bins[light], moving):
                     continue
                 # Other containers bound the new spread too.
-                others = [weight for index, weight in enumerate(weights)
-                          if index not in (heavy, light)]
+                others = [
+                    weight for index, weight in enumerate(weights) if index not in (heavy, light)
+                ]
                 new_spread = max([heavy_after, light_after, *others]) - min(
                     [heavy_after, light_after, *others]
                 )
@@ -204,9 +207,13 @@ def stowage_plan(
     """Loading plan: first-fit decreasing, local search, balancing."""
     placeable = [item for item in cartons if item.weight_kg <= caps.payload_kg]
     unplaced: list[Payload] = [
-        {"carton": item.code, "reason": "exceeds_payload",
-         "gross_kg": str(v.quantize(item.weight_kg, "0.001"))}
-        for item in cartons if item.weight_kg > caps.payload_kg
+        {
+            "carton": item.code,
+            "reason": "exceeds_payload",
+            "gross_kg": str(v.quantize(item.weight_kg, "0.001")),
+        }
+        for item in cartons
+        if item.weight_kg > caps.payload_kg
     ]
     bins, overflow = _first_fit_decreasing(placeable, caps, container_cap)
     ffd_containers = len(bins)
@@ -251,8 +258,11 @@ def stowage_plan(
         if not placed_retry and not improved:
             break
     unplaced += [
-        {"carton": item.code, "reason": "container_cap_reached",
-         "gross_kg": str(v.quantize(item.weight_kg, "0.001"))}
+        {
+            "carton": item.code,
+            "reason": "container_cap_reached",
+            "gross_kg": str(v.quantize(item.weight_kg, "0.001")),
+        }
         for item in sorted(overflow, key=lambda item: item.code)
     ]
     _balance_bins(bins, caps)
@@ -271,16 +281,18 @@ def stowage_plan(
     for index, load in enumerate(bins, start=1):
         weight = bin_weight(load)
         volume = Decimal(len(load)) * caps.carton_cbm
-        rows.append({
-            "container": index,
-            "cartons": sorted(item.code for item in load),
-            "carton_count": len(load),
-            "pieces": sum(item.pieces for item in load),
-            "gross_kg": str(v.quantize(weight, "0.001")),
-            "weight_utilisation_pct": str(v.quantize(weight * 100 / caps.payload_kg)),
-            "volume_cbm": str(v.quantize(volume, "0.001")),
-            "volume_utilisation_pct": str(v.quantize(volume * 100 / caps.container_cbm)),
-        })
+        rows.append(
+            {
+                "container": index,
+                "cartons": sorted(item.code for item in load),
+                "carton_count": len(load),
+                "pieces": sum(item.pieces for item in load),
+                "gross_kg": str(v.quantize(weight, "0.001")),
+                "weight_utilisation_pct": str(v.quantize(weight * 100 / caps.payload_kg)),
+                "volume_cbm": str(v.quantize(volume, "0.001")),
+                "volume_utilisation_pct": str(v.quantize(volume * 100 / caps.container_cbm)),
+            }
+        )
     mean_weight = bin_weight(placed) / len(bins) if bins else Decimal(0)
     spread = max(weights) - min(weights) if weights else Decimal(0)
     return {
@@ -300,12 +312,20 @@ def stowage_plan(
             "mean_kg": str(v.quantize(mean_weight, "0.001")) if bins else None,
             "spread_kg": str(v.quantize(spread, "0.001")),
             "spread_pct_of_mean": str(v.quantize(spread * 100 / mean_weight))
-            if mean_weight else "0.00",
+            if mean_weight
+            else "0.00",
         },
-        "mean_weight_utilisation_pct": str(v.quantize(
-            bin_weight(placed) * 100 / (caps.payload_kg * len(bins)))) if bins else "0.00",
-        "mean_volume_utilisation_pct": str(v.quantize(
-            Decimal(len(placed)) * caps.carton_cbm * 100 / (caps.container_cbm * len(bins))
-        )) if bins else "0.00",
+        "mean_weight_utilisation_pct": str(
+            v.quantize(bin_weight(placed) * 100 / (caps.payload_kg * len(bins)))
+        )
+        if bins
+        else "0.00",
+        "mean_volume_utilisation_pct": str(
+            v.quantize(
+                Decimal(len(placed)) * caps.carton_cbm * 100 / (caps.container_cbm * len(bins))
+            )
+        )
+        if bins
+        else "0.00",
         "stowage_rows": rows,
     }

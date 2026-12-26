@@ -27,8 +27,12 @@ def allocate(factory: Cli, required_m: str, *, outcome: str = "ok", **fields: ob
     unknown-mode refusal requires.
     """
     runners = {"ok": factory.ok, "negative": factory.negative, "unusable": factory.unusable}
-    base = {"fabric_code": "FAB-1", "colour": "navy", "required_m": required_m,
-            "mode": "allocation"}
+    base = {
+        "fabric_code": "FAB-1",
+        "colour": "navy",
+        "required_m": required_m,
+        "mode": "allocation",
+    }
     return runners[outcome]("fabric shade-plan", **{**base, **fields})  # type: ignore[return-value]
 
 
@@ -46,9 +50,7 @@ def write_snapshot(factory: Cli) -> tuple[int, int, tuple[tuple[str, str], ...]]
     return reservations, audit_rows, statuses
 
 
-def test_allocation_prefers_exact_fit_over_wasteful_roll(
-    factory: Cli, roll_inspected: Cli
-) -> None:
+def test_allocation_prefers_exact_fit_over_wasteful_roll(factory: Cli, roll_inspected: Cli) -> None:
     for code, metres in (("R-2", "400"), ("R-3", "450")):
         add_roll(factory, code, "S1", metres)
     before = write_snapshot(factory)
@@ -61,8 +63,16 @@ def test_allocation_prefers_exact_fit_over_wasteful_roll(
     assert [
         (row["roll"], row["taken_m"], row["remaining_m"], row["reason"]) for row in plan["plan"]
     ] == [("R-2", "400", "0", "exact_fit")]
-    assert_fields(plan, allocated_m="400", unmet_m="0", rolls_opened=1, exact_fit_rolls=1,
-                  projected_remnant_count=0, projected_remnant_m="0", waste_m="0")
+    assert_fields(
+        plan,
+        allocated_m="400",
+        unmet_m="0",
+        rolls_opened=1,
+        exact_fit_rolls=1,
+        projected_remnant_count=0,
+        projected_remnant_m="0",
+        waste_m="0",
+    )
     rows = roll_rows(plan)
     assert rows["R-2"]["decision"] == "chosen"
     # The 1500 m and 450 m rolls stay whole: a tighter fit existed.
@@ -112,9 +122,7 @@ def test_allocation_honours_shade_lot_constraint(factory: Cli, roll_inspected: C
     assert mixed["unmet_m"] == "0"
 
 
-def test_allocation_respects_reservations_and_inspection(
-    factory: Cli, roll_inspected: Cli
-) -> None:
+def test_allocation_respects_reservations_and_inspection(factory: Cli, roll_inspected: Cli) -> None:
     reserve(factory, "RSV-1", "1500")  # R-1 fully held
     add_roll(factory, "R-2", "S1", "300")
     add_roll(factory, "R-3", "S1", "500", inspect=False)  # still received
@@ -151,9 +159,7 @@ def test_allocation_respects_reservations_and_inspection(
     assert bigger["projected_remnant_count"] == 1
 
 
-def test_allocation_states_unmet_demand_and_exits_one(
-    factory: Cli, roll_inspected: Cli
-) -> None:
+def test_allocation_states_unmet_demand_and_exits_one(factory: Cli, roll_inspected: Cli) -> None:
     add_roll(factory, "R-2", "S2", "400")
     before = write_snapshot(factory)
 
@@ -176,15 +182,9 @@ def test_allocation_refuses_bad_demand(factory: Cli, roll_inspected: Cli) -> Non
     for fields, expect, error in (
         ({"required_m": "0"}, 2, "out_of_range"),
         ({"required_m": "abc"}, 2, "bad_decimal"),
-        (
-            {"required_m": "100", "shade_lot": "S1", "allow_mixed_shade": True},
-            1,
-            "bad_requirement",
-        ),
+        ({"required_m": "100", "shade_lot": "S1", "allow_mixed_shade": True}, 1, "bad_requirement"),
         ({"colour": "", "required_m": "100"}, 1, "bad_requirement"),
     ):
-        factory.refused(
-            "fabric shade-plan", expect=expect, error=error, **{**base, **fields}
-        )
+        factory.refused("fabric shade-plan", expect=expect, error=error, **{**base, **fields})
     # An unknown mode is a usage error, never a silent shade plan.
     allocate(factory, "100", outcome="unusable", mode="optimal")

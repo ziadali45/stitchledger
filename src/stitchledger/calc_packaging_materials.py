@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_PACKAGING_MATERIALS_ROWS_1 = model_rows("planning",
+_PACKAGING_MATERIALS_ROWS_1 = model_rows(
+    "planning",
     "polybag-film-weight|"
     "length_cm width_cm thickness_micron pieces:i density_g_cm3=0.92 film_cost_cents_per_kg:i|"
     "length:positive:length_cm,width:positive:width_cm,thickness:positive:thickness_micron,"
@@ -99,7 +100,7 @@ _PACKAGING_MATERIALS_ROWS_1 = model_rows("planning",
     "garment)|Void volume and fill weight inside a packed carton.~A carton ships its whole "
     "cube whether garments fill it or air does. Void is carton volume less garment volume, "
     "fill weight follows stated fill density, and utilisation states whether the answer is "
-    "fill, a smaller carton, or more pieces per carton."
+    "fill, a smaller carton, or more pieces per carton.",
 )
 
 PACKAGING_MATERIAL_CALCS = calcs_from(__name__) + _PACKAGING_MATERIALS_ROWS_1

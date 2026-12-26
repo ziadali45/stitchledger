@@ -6,7 +6,8 @@ from stitchledger.calc_operations import OPERATIONS_CALCS
 from stitchledger.calc_sewing import SEWING_CALCS
 from stitchledger.engine import calcs_from, model_rows
 
-_CUTTING_ROWS_1 = model_rows("production",
+_CUTTING_ROWS_1 = model_rows(
+    "production",
     "cutting-waste|marker_length_m fabric_width_m pattern_area_m2 garments_in_marker:i|"
     "marker_length:positive:marker_length_m,fabric_width:positive:fabric_width_m,"
     "pattern_area_each:positive:pattern_area_m2,garments:integer+dec:garments_in_marker|"
@@ -28,7 +29,8 @@ _CUTTING_ROWS_1 = model_rows("production",
 )
 
 
-_CUTTING_ROWS_2 = model_rows("production",
+_CUTTING_ROWS_2 = model_rows(
+    "production",
     "cut-to-ship|cut_pieces:i shipped_pieces:i allowed_short_bp:bp=100|cut:integer:cut_pieces,"
     "shipped:integer:shipped_pieces,allowed_bp:bp_frac:allowed_short_bp|short=cut - shipped;"
     "short_pct=pct(Decimal(short), Decimal(cut)) if cut else Decimal(0)|within_allowance "
@@ -98,8 +100,5 @@ _CUTTING_ROWS_2 = model_rows("production",
 )
 
 CUTTING_CALCS = (
-    calcs_from(__name__) + _CUTTING_ROWS_1 +
-    _CUTTING_ROWS_2 +
-    SEWING_CALCS +
-    OPERATIONS_CALCS
+    calcs_from(__name__) + _CUTTING_ROWS_1 + _CUTTING_ROWS_2 + SEWING_CALCS + OPERATIONS_CALCS
 )

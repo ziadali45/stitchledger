@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-SAFETY_DEPTH_CALCS = model_rows("quality",
+SAFETY_DEPTH_CALCS = model_rows(
+    "quality",
     "incident-rate-trend|incidents:t hours_worked:t|"
     "incidents:int_list:incidents,hours:decimal_list:hours_worked|"
     "periods=paired_lengths(incidents, hours, 'incidents/hours_worked');"

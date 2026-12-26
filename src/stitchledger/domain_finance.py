@@ -28,12 +28,14 @@ def pay_invoice(session: Session, key: object, *, amount: object, actor: str) ->
         paid = paid_before + cents
         pay_invoice_total = row_int(invoice, "amount_cents")
         if paid > pay_invoice_total:
-            refuse("overpayment",
+            refuse(
+                "overpayment",
                 f"payment exceeds outstanding {v.format_money(pay_invoice_total - paid_before)}",
                 outstanding_cents=pay_invoice_total - paid_before,
             )
         status = "paid" if paid == pay_invoice_total else "part_paid"
-        session.update("invoices",
+        session.update(
+            "invoices",
             row_int(invoice, "id"),
             {"paid_cents": paid, "status": status},
             action="invoice.pay",
@@ -51,8 +53,7 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
         require_releasable(session, po_id)
         shipment_quantity = v.positive_int(raw.get("quantity"), "quantity")
         packed = session.scalar_int(
-            rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')",
-            (po_id,),
+            rt.CARTON_QTY_SELECT + " WHERE po_id = ? AND status IN ('packed', 'labelled')", (po_id,)
         )
         already = session.scalar_int(
             declared_sql(
@@ -61,7 +62,8 @@ def create_shipment(session: Session, raw: dict[str, object], *, actor: str) -> 
             (po_id,),
         )
         if shipment_quantity > packed - already:
-            refuse("insufficient_packed",
+            refuse(
+                "insufficient_packed",
                 f"shipment of {shipment_quantity} exceeds packed and unshipped {packed - already}",
                 packed=packed,
                 already_shipped=already,
@@ -119,21 +121,23 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
     """
     exposure_buyer = fetch_record(session, "buyer", buyer_id)
     buyer_exposure_row = session.fetch_aggregate(
-        "SELECT" + rt.ORDER_VALUE_SUBQUERY +
-        "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
-        + rt.OUTSTANDING_SUBQUERY +
-        "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
+        "SELECT"
+        + rt.ORDER_VALUE_SUBQUERY
+        + "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
+        + rt.OUTSTANDING_SUBQUERY
+        + "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
         (buyer_id, buyer_id),
     )
     open_orders = row_int(buyer_exposure_row, "open_orders")
     outstanding = row_int(buyer_exposure_row, "outstanding")
-    return {"buyer": exposure_buyer["code"], "currency": exposure_buyer["currency"],
+    return {
+        "buyer": exposure_buyer["code"],
+        "currency": exposure_buyer["currency"],
         "open_order_value_cents": open_orders,
         "outstanding_invoice_cents": outstanding,
         "total_exposure_cents": open_orders + outstanding,
         "total_exposure_amount": v.format_money(open_orders + outstanding),
     }
-
 
 
 def _dunning_thresholds(
@@ -199,4 +203,3 @@ invoice_dunning_board = board_row(
     presence-based, never a mixed-currency magnitude.
     """,
 )
-

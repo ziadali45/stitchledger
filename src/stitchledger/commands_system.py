@@ -26,9 +26,15 @@ from stitchledger.store_audit import AUDIT_SELECT, audit_filter
 
 # Settings the factory may tune; values validate on write so a bad
 # threshold never reaches the domain rule that reads it.
-SETTING_RULES = ("factory_name", "four_point_limit", "aql_default",
-    "overhead_bp_default", "certificate_warn_days", "penalty_cap_bp",
-    "require_pp_approval")
+SETTING_RULES = (
+    "factory_name",
+    "four_point_limit",
+    "aql_default",
+    "overhead_bp_default",
+    "certificate_warn_days",
+    "penalty_cap_bp",
+    "require_pp_approval",
+)
 
 # Value validator per tunable setting, keyed by setting name; a
 # setting with no row (factory_name) stores its text as stated.
@@ -39,7 +45,8 @@ _SETTING_VALIDATORS: dict[str, Callable[[str, str], str]] = {
     "penalty_cap_bp": lambda value, key: str(v.bp_range(value, key)),
     "require_pp_approval": lambda value, key: v.require_choice(value, key, ("on", "off")),
     "certificate_warn_days": lambda value, key: str(
-        v.require_range(v.parse_int(value, key), key, 1, 365)),
+        v.require_range(v.parse_int(value, key), key, 1, 365)
+    ),
 }
 
 
@@ -63,7 +70,8 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
             # Init bootstraps an admin; naming an existing non-admin (or
             # suspended admin) must not report success while leaving the
             # factory without the administrator the caller asked for.
-            refuse( "actor_not_admin",
+            refuse(
+                "actor_not_admin",
                 f"actor {actor!r} already exists as {existing['role']}"
                 f" ({existing['status']}), not an active admin",
                 actor=actor,
@@ -75,14 +83,16 @@ def _init(ctx: Context, values: dict[str, object]) -> Payload:
             # database an unknown actor name must not mint another
             # admin: new admins are created by an existing admin
             # through actor create, under the last-admin rules.
-            refuse("bootstrap_closed",
+            refuse(
+                "bootstrap_closed",
                 f"actor {actor!r} is not registered and bootstrap is closed:"
                 " the database already has actors",
                 actor=actor,
             )
         created = False
         if existing is None:
-            session.insert( "actors",
+            session.insert(
+                "actors",
                 {
                     "code": actor,
                     "name": v.require_text(values.get("name") or actor, "name"),
@@ -131,7 +141,8 @@ def _metrics(ctx: Context, values: dict[str, object]) -> Payload:
 def _known_setting(key: str) -> str:
     """A setting key, refused unless it names a tunable setting."""
     if key not in SETTING_RULES:
-        fail( "unknown_setting",
+        fail(
+            "unknown_setting",
             f"setting {key!r} is not tunable; known: {', '.join(SETTING_RULES)}",
             key=key,
         )
@@ -162,24 +173,26 @@ def _audit_list(ctx: Context, values: dict[str, object]) -> tuple[Payload, int]:
     entity_id = (
         None
         if values.get("entity_id") is None
-        else v.require_range(
-            v.parse_int(values["entity_id"], "entity_id"), "entity_id", 0, 10**15
-        )
+        else v.require_range(v.parse_int(values["entity_id"], "entity_id"), "entity_id", 0, 10**15)
     )
     # Optional text filters: filter name, values key, length bound.
-    text_filters = {name: v.optional_text(values.get(source), source, max_len=bound)
-        for name, source, bound in (("actor", "actor_filter", 100), ("entity", "entity", 100),
-            ("action", "action", 100), ("since", "since", 20), ("until", "until", 20))}
+    text_filters = {
+        name: v.optional_text(values.get(source), source, max_len=bound)
+        for name, source, bound in (
+            ("actor", "actor_filter", 100),
+            ("entity", "entity", 100),
+            ("action", "action", 100),
+            ("since", "since", 20),
+            ("until", "until", 20),
+        )
+    }
     where, params = audit_filter(entity_id=entity_id, **text_filters)
     rows = ctx.db().fetchall(
         declared_sql(AUDIT_SELECT, where, " ORDER BY id DESC LIMIT ? OFFSET ?"),
         (*params, limit, offset),
     )
     # Real matching count, not the limited page size.
-    total = ctx.db().scalar_int(
-        declared_sql("SELECT COUNT(*) AS n FROM audit_log", where),
-        params,
-    )
+    total = ctx.db().scalar_int(declared_sql("SELECT COUNT(*) AS n FROM audit_log", where), params)
     payload: Payload = {
         "total": total,
         "returned": len(rows),
@@ -211,14 +224,17 @@ def _pipeline_run(ctx: Context, values: dict[str, object]) -> tuple[Payload, int
     with session.transaction():
         warn_days = session.setting_int("certificate_warn_days", 90)
         params: dict[str, str | int | None] = {
-            "as_of": as_of_date.isoformat(), "warn_days": warn_days}
+            "as_of": as_of_date.isoformat(),
+            "warn_days": warn_days,
+        }
         violations = session.scalar_int(sql, params)
         summary: dict[str, object] = {summary_key: violations}
         summary["as_of"] = as_of_date.isoformat()
         failed = kind in DQ_KINDS and summary[summary_key] != 0
         if kind in DQ_KINDS:
             summary["assertion"] = "fail" if failed else "pass"
-        run_id = session.insert( "pipeline_runs",
+        run_id = session.insert(
+            "pipeline_runs",
             {
                 "kind": kind,
                 "status": "completed",
@@ -249,8 +265,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
     session = ctx.db()
     as_of_date = as_of(values)
     max_age = v.require_range(
-        v.parse_int(values.get("max_age_days", 7), "max_age_days"),
-        "max_age_days", 0, 3650,
+        v.parse_int(values.get("max_age_days", 7), "max_age_days"), "max_age_days", 0, 3650
     )
     latest = session.fetchall(
         "SELECT kind, finished_at AS last_finished, actor AS last_actor,"
@@ -286,10 +301,7 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         last = seen.get(kind)
         runs = history.get(kind, [])
         assertions = [str(r["assertion"]) for r in runs if r["assertion"]]
-        transitions = sum(
-            1 for before, after in itertools.pairwise(assertions)
-            if before != after
-        )
+        transitions = sum(1 for before, after in itertools.pairwise(assertions) if before != after)
         age_days = None
         if last is not None:
             finished = v.parse_date(str(last["last_finished"])[:10], "last_finished")
@@ -309,28 +321,33 @@ def _pipeline_health(ctx: Context, values: dict[str, object]) -> tuple[Payload, 
         if last is not None and previous is not None:
             delta = int(str(last["last_violations"])) - int(str(previous))
             trend = "rising" if delta > 0 else "falling" if delta < 0 else "flat"
-        out.append({
-            "kind": kind,
-            "state": "completed" if last is not None else "never_run",
-            "verdict": verdict,
-            "age_days": age_days,
-            "transitions": transitions,
-            "violation_trend": trend,
-            "last_finished": last["last_finished"] if last is not None else None,
-            "last_actor": last["last_actor"] if last is not None else None,
-            "last_assertion": last["last_assertion"] if last is not None else None,
-            "last_violations": last["last_violations"] if last is not None else None,
-            "runs": counted[kind]["runs"] if kind in counted else 0,
-            "failures": counted[kind]["failures"] if kind in counted else 0,
-            "total_violations": counted[kind]["total_violations"] if kind in counted else 0,
-        })
+        out.append(
+            {
+                "kind": kind,
+                "state": "completed" if last is not None else "never_run",
+                "verdict": verdict,
+                "age_days": age_days,
+                "transitions": transitions,
+                "violation_trend": trend,
+                "last_finished": last["last_finished"] if last is not None else None,
+                "last_actor": last["last_actor"] if last is not None else None,
+                "last_assertion": last["last_assertion"] if last is not None else None,
+                "last_violations": last["last_violations"] if last is not None else None,
+                "runs": counted[kind]["runs"] if kind in counted else 0,
+                "failures": counted[kind]["failures"] if kind in counted else 0,
+                "total_violations": counted[kind]["total_violations"] if kind in counted else 0,
+            }
+        )
     by_verdict = {
         verdict: [r["kind"] for r in out if r["verdict"] == verdict]
         for verdict in ("never_run", "stale", "failing", "flapping")
     }
     payload: Payload = {
-        "as_of": as_of_date.isoformat(), "max_age_days": max_age, "kinds": out,
-        **by_verdict, "dq_assertions": len(DQ_KINDS),
+        "as_of": as_of_date.isoformat(),
+        "max_age_days": max_age,
+        "kinds": out,
+        **by_verdict,
+        "dq_assertions": len(DQ_KINDS),
         "dq_failing": sum(1 for r in out if r["last_assertion"] == "fail"),
         "dq_never_run": sum(1 for kind in by_verdict["never_run"] if kind in DQ_KINDS),
     }
@@ -343,10 +360,15 @@ def _version(ctx: Context, values: dict[str, object]) -> Payload:
 
 
 def system_commands() -> list[Command]:
-    return [ admin( "init",
+    return [
+        admin(
+            "init",
             _init,
-            (Arg("actor_name", required=True, help="bootstrap admin actor code"), opt("name"),
-                opt("factory_name")),
+            (
+                Arg("actor_name", required=True, help="bootstrap admin actor code"),
+                opt("name"),
+                opt("factory_name"),
+            ),
             mutation=True,
             needs_actor=False,
             help="create the database and bootstrap admin actor",
@@ -355,18 +377,39 @@ def system_commands() -> list[Command]:
         query("metrics", _metrics, needs_actor=False, help="Prometheus metrics text"),
         query("version", _version, needs_db=False, needs_actor=False, help="show version"),
         admin("settings get", _settings_get, (req("key"),), help="read a setting (admin only)"),
-        admin("settings set", _settings_set, (req("key"), req("value")), mutation=True,
-            help="write a setting (audited)"),
-        admin( "audit list",
+        admin(
+            "settings set",
+            _settings_set,
+            (req("key"), req("value")),
+            mutation=True,
+            help="write a setting (audited)",
+        ),
+        admin(
+            "audit list",
             _audit_list,
-            (opt("actor_filter"), opt("entity"), opt("action"), opt_num("entity_id"), opt("since"),
-                opt("until"), num("limit", 50), num("offset", 0),
-                Arg("verify", kind="bool", help="verify the whole hash chain")),
+            (
+                opt("actor_filter"),
+                opt("entity"),
+                opt("action"),
+                opt_num("entity_id"),
+                opt("since"),
+                opt("until"),
+                num("limit", 50),
+                num("offset", 0),
+                Arg("verify", kind="bool", help="verify the whole hash chain"),
+            ),
             help="recent audit trail rows (admin only)",
         ),
-        write("pipeline run", _pipeline_run,
+        write(
+            "pipeline run",
+            _pipeline_run,
             (Arg("kind", required=True, choices=PIPELINE_KINDS), opt("as_of")),
-            help="run and record a pipeline check"),
-        query("pipeline health", _pipeline_health, (opt("as_of"), num("max_age_days", 7)),
-            help="pipeline run freshness, failure and flapping verdicts"),
+            help="run and record a pipeline check",
+        ),
+        query(
+            "pipeline health",
+            _pipeline_health,
+            (opt("as_of"), num("max_age_days", 7)),
+            help="pipeline run freshness, failure and flapping verdicts",
+        ),
     ]

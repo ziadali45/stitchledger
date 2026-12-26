@@ -13,7 +13,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-PRINTING_MODEL_CALCS = model_rows("production",
+PRINTING_MODEL_CALCS = model_rows(
+    "production",
     "screen-print-ink-usage|garments:i colours:i ink_grams_per_garment_colour "
     "waste_bp:bp=1000 ink_cost_cents_per_kg:i|garments:positive_int,"
     "colours:positive_int,grams:positive,waste:bp_frac,cost_per_kg:positive_int|"
@@ -89,10 +90,11 @@ PRINTING_MODEL_CALCS = model_rows("production",
     "the belt delivers against the dwell ink requires.~Throughput is pieces per metre "
     "times belt speed, dwell is belt length over speed. Speeding the belt raises "
     "output and cuts cure in the same motion, so an under-cured verdict names the "
-    "trade instead of letting wash-fastness find it later."
+    "trade instead of letting wash-fastness find it later.",
 )
 
-DTG_PRINTING_MODELS_CALCS = model_rows("production",
+DTG_PRINTING_MODELS_CALCS = model_rows(
+    "production",
     "dtg-ink-coverage|print_area_cm2 ink_ml|area:positive,ink:positive|per_100=ink / "
     "area * 100|dtg_ink_heavy dtg_ink_lean per_100 > 4|ink_ml_per_100cm2~0.001=per_100;"
     "ink_ml~0.001=ink|Ink volume per print area for DTG coverage planning..",
@@ -163,7 +165,8 @@ DTG_PRINTING_MODELS_CALCS = model_rows("production",
     "fleet..",
 )
 
-SUBLIMATION_MODELS_CALCS = model_rows("production",
+SUBLIMATION_MODELS_CALCS = model_rows(
+    "production",
     "sublimation-transfer-yield|paper_area_m2 garment_area_m2|paper:positive,"
     "garment:positive|yield_share=garment / paper * 100|paper_efficient paper_wasteful "
     "yield_share >= 80|paper_yield_pct~=yield_share;waste_area_m2~0.001=paper - "

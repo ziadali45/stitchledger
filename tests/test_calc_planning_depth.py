@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from tests.conftest import calc_cases, calc_refusals, calc_rows, refusal_rows
 
-CASES = calc_rows( "critical-chain-slack|durations,deadline_days,buffer_days",
+CASES = calc_rows(
+    "critical-chain-slack|durations,deadline_days,buffer_days",
     "5,3,7,4;25;2|tasks=4;chain_days=19.00;longest_task_days=7.00;"
     "longest_share_pct=36.84;slack_days=4.00;verdict=chain_covered",
     "5,3,7,4;18;0|chain_days=19.00;slack_days=-1.00;verdict=chain_late",
@@ -47,7 +48,8 @@ CASES = calc_rows( "critical-chain-slack|durations,deadline_days,buffer_days",
     "18;1;0;1|health_index=91.25;verdict=schedule_healthy",
 )
 
-REFUSALS = refusal_rows( "critical-chain-slack|durations=5,0,3;deadline_days=20",
+REFUSALS = refusal_rows(
+    "critical-chain-slack|durations=5,0,3;deadline_days=20",
     "parallel-path-merge|path_a_days=4,0;path_b_days=3;merge_days=1;deadline_days=9",
     "milestone-slip-ladder|planned_days=5,10;actual_days=6|length_mismatch",
     "tna-completion-forecast|tasks_total=40;tasks_done=0;elapsed_days=8;planned_days=18",

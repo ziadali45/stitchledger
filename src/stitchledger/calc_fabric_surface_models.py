@@ -10,7 +10,8 @@ from stitchledger.engine import CalcResult, Values, calcs_from, model_rows
 from stitchledger.engine import quality as C
 from stitchledger.errors import out_of_range
 
-_FABRIC_SURFACE_ROWS_1 = model_rows("quality",
+_FABRIC_SURFACE_ROWS_1 = model_rows(
+    "quality",
     "air-permeability-convert|air_permeability_cm3_cm2_s|value:decimal|"
     "!2:out_of_range:air permeability must not be negative::value < 0;"
     "mm_per_second=value * 10;cfm=value * Decimal('1.9685')|='breathable' if "
@@ -42,13 +43,15 @@ def water_repellency_spray(values: Values) -> CalcResult:
         grade, verdict = "ISO 2", "poor"
     else:
         grade, verdict = "ISO 1", "not_repellent"
-    return verdict, { "spray_rating": v.quantize(rating, "0.1"),
+    return verdict, {
+        "spray_rating": v.quantize(rating, "0.1"),
         "iso_grade": grade,
         "wetting_pct": v.quantize(Decimal(100) - rating, "0.1"),
     }
 
 
-@C( "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
+@C(
+    "label_cotton_pct measured_cotton_pct label_polyester_pct measured_polyester_pct "
     "label_elastane_pct=0 measured_elastane_pct=0 tolerance_pct=3"
 )
 def fibre_composition_check(values: Values) -> CalcResult:
@@ -89,7 +92,8 @@ def fibre_composition_check(values: Values) -> CalcResult:
     }
 
 
-_FABRIC_SURFACE_ROWS_2 = model_rows("quality",
+_FABRIC_SURFACE_ROWS_2 = model_rows(
+    "quality",
     "flammability-burn-rate|burn_length_mm burn_time_s max_rate_mm_s=40|"
     "length:positive,seconds:positive,maximum:positive|rate=length / seconds|pass fail "
     "rate <= maximum|burn_rate_mm_s~0.001=rate;burn_rate_inch_s~0.001=rate / "
@@ -116,10 +120,7 @@ _FABRIC_SURFACE_ROWS_2 = model_rows("quality",
     "minimum)|Hydrostatic head in mm water column to pressure, with minimum.~One metre "
     "of water column is 9.80665 kPa. Rainwear claims start around 1000 mm, serious "
     "waterproof-breathable laminates state 10000 mm and up, so the margin against the "
-    "stated minimum is the comparable figure across supplier sheets."
+    "stated minimum is the comparable figure across supplier sheets.",
 )
 
-FABRIC_SURFACE_CALCS = (
-    calcs_from(__name__) + _FABRIC_SURFACE_ROWS_1 +
-    _FABRIC_SURFACE_ROWS_2
-)
+FABRIC_SURFACE_CALCS = calcs_from(__name__) + _FABRIC_SURFACE_ROWS_1 + _FABRIC_SURFACE_ROWS_2

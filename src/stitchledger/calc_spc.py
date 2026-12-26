@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_SPC_ROWS_1 = model_rows("quality",
+_SPC_ROWS_1 = model_rows(
+    "quality",
     "np-chart-limits|subgroup_size:i total_defectives:i subgroups:i|"
     "subgroup:positive_int:subgroup_size,defectives:integer:total_defectives,"
     "subgroups:positive_int:subgroups|"
@@ -99,7 +100,7 @@ _SPC_ROWS_1 = model_rows("quality",
     "cost_per_escape);escapes_per_thousand=v.quantize(escapes / shipped * 1000, '0.01')|"
     "Expected cost of defects escaping final inspection to the buyer.~Escapes are shipped "
     "pieces times defect rate times the share inspection misses, each escape is priced at "
-    "chargeback plus replacement, which is what makes tighter AQL pay."
+    "chargeback plus replacement, which is what makes tighter AQL pay.",
 )
 
 SPC_CALCS = calcs_from(__name__) + _SPC_ROWS_1

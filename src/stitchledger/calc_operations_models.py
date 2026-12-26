@@ -30,7 +30,8 @@ def bundle_flow_time(values: Values) -> CalcResult:
     station_counts = values.decimal_list("stations")
     stages = paired_lengths(stage_minutes, station_counts, "stage_minutes/stations")
     if any(minutes <= 0 for minutes in stage_minutes) or any(
-        count <= 0 or count != count.to_integral_value() for count in station_counts ):
+        count <= 0 or count != count.to_integral_value() for count in station_counts
+    ):
         raise out_of_range("stage minutes and station counts must be positive")
     bundle_count = values.positive_int("bundles")
     effective_cycles = [stage_minutes[slot] / station_counts[slot] for slot in range(stages)]
@@ -38,10 +39,12 @@ def bundle_flow_time(values: Values) -> CalcResult:
     bottleneck_stage = effective_cycles.index(bottleneck_cycle)
     first_bundle_minutes = sum(stage_minutes, Decimal(0))
     makespan = first_bundle_minutes + bottleneck_cycle * (bundle_count - 1)
-    return ( "stage_imbalanced"
+    return (
+        "stage_imbalanced"
         if bottleneck_cycle > sum(effective_cycles, Decimal(0)) / stages * Decimal("1.5")
         else "flow_balanced"
-    ), { "stages": stages,
+    ), {
+        "stages": stages,
         "bundles": bundle_count,
         "bottleneck_stage_index": bottleneck_stage,
         "bottleneck_cycle_minutes": v.quantize(bottleneck_cycle, "0.0001"),
@@ -88,7 +91,8 @@ def sewing_line_ramp_plan(values: Values) -> CalcResult:
     }
 
 
-_OPERATIONS_ROWS_1 = model_rows("production",
+_OPERATIONS_ROWS_1 = model_rows(
+    "production",
     "press-capacity-plan|pieces:i cycle_seconds stations:i efficiency_bp:bp "
     "shift_minutes=480|piece_count:positive_int,cycle_seconds:positive,"
     "station_count:positive_int,efficiency:bp_frac,shift_minutes:positive|"
@@ -118,7 +122,8 @@ def finishing_line_balance(values: Values) -> CalcResult:
     operator_counts = values.decimal_list("operators")
     operations = paired_lengths(operation_minutes, operator_counts, "operation_minutes/operators")
     if any(minutes <= 0 for minutes in operation_minutes) or any(
-        count <= 0 or count != count.to_integral_value() for count in operator_counts ):
+        count <= 0 or count != count.to_integral_value() for count in operator_counts
+    ):
         raise out_of_range("operation minutes and operators must be positive")
     target_pitch = values.positive("target_pitch_minutes")
     effective_pitches = [
@@ -156,10 +161,12 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
         completion_times.append(machine_free_at[earliest_machine])
     makespan = max(machine_free_at)
     total_cycle = sum(cycle_minutes, Decimal(0))
-    return ( "dyehouse_balanced"
+    return (
+        "dyehouse_balanced"
         if total_cycle / (makespan * machine_count) >= Decimal("0.85")
         else "dyehouse_imbalanced"
-    ), { "batches": len(cycle_minutes),
+    ), {
+        "batches": len(cycle_minutes),
         "machines": machine_count,
         "makespan_minutes": v.quantize(makespan),
         "makespan_hours": v.quantize(makespan / 60, "0.0001"),
@@ -170,7 +177,8 @@ def dye_machine_scheduling(values: Values) -> CalcResult:
     }
 
 
-_OPERATIONS_ROWS_2 = model_rows("production",
+_OPERATIONS_ROWS_2 = model_rows(
+    "production",
     "print-table-repeat|pieces:i colours:i setup_minutes_per_colour "
     "speed_pieces_per_hour tables:i efficiency_bp:bp|piece_count:positive_int,"
     "colour_count:positive_int,setup_minutes:positive,speed:positive,"
@@ -209,10 +217,7 @@ _OPERATIONS_ROWS_2 = model_rows("production",
     "cycle_minutes) / 60)|Wash load factor and underloaded cycles against machine "
     "capacity.~Underloading a wash machine wastes water, chemical and cycle time per "
     "garment, overloading ruins wash effect. Load factor per cycle is averaged, and "
-    "cycles under seventy percent are counted as the consolidation opportunity."
+    "cycles under seventy percent are counted as the consolidation opportunity.",
 )
 
-OPERATIONS_MODEL_CALCS = (
-    calcs_from(__name__) + _OPERATIONS_ROWS_1 +
-    _OPERATIONS_ROWS_2
-)
+OPERATIONS_MODEL_CALCS = calcs_from(__name__) + _OPERATIONS_ROWS_1 + _OPERATIONS_ROWS_2

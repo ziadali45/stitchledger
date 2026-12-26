@@ -6,7 +6,8 @@ from tests.conftest import Cli
 
 
 def restriction(factory: Cli) -> None:
-    factory.create( "chemical-restriction",
+    factory.create(
+        "chemical-restriction",
         "CHEM-1",
         substance="formaldehyde",
         limit_value="75",
@@ -45,7 +46,8 @@ def test_chemical_check_superseded_restriction_ignored(factory: Cli) -> None:
 
 
 def test_composition_label_printable(factory: Cli) -> None:
-    composition_label_result = factory.ok( "style composition-label",
+    composition_label_result = factory.ok(
+        "style composition-label",
         key="ST-100",
         components="cotton:60,polyester:40",
         origin="Bangladesh",
@@ -57,7 +59,8 @@ def test_composition_label_printable(factory: Cli) -> None:
 
 
 def test_composition_label_problems_listed(factory: Cli) -> None:
-    composition_label_payload = factory.negative( "style composition-label",
+    composition_label_payload = factory.negative(
+        "style composition-label",
         key="ST-100",
         components="polyester:30,cotton:60",
         origin="",
@@ -69,7 +72,6 @@ def test_composition_label_problems_listed(factory: Cli) -> None:
     assert "descending" in problems
     assert "origin" in problems
     assert "microwave" in problems
-
 
 
 def test_capa_status_and_closure_guard(factory: Cli, capa_finding: Cli) -> None:
@@ -98,7 +100,8 @@ def test_capa_status_and_closure_guard(factory: Cli, capa_finding: Cli) -> None:
 
 
 def test_capa_overdue_worst_first(factory: Cli, capa_finding: Cli) -> None:
-    factory.audit_finding( "FND-2",
+    factory.audit_finding(
+        "FND-2",
         category="documentation",
         severity="minor",
         description="Missing training record",

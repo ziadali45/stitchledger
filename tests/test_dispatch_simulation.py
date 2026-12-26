@@ -25,9 +25,14 @@ def test_plain_sequence_is_the_baseline_unflagged(factory: Cli) -> None:
     assert_fields(payload, verdict="on_time")
     assert payload["simulated"] is False
     assert_fields(
-        payload, extra_operators=0, overtime_minutes=0, exclude_line="",
-        baseline_daily_capacity_minutes="9600.00", simulated_daily_capacity_minutes="9600.00",
-        daily_capacity_minutes="9600.00", baseline_verdict="on_time",
+        payload,
+        extra_operators=0,
+        overtime_minutes=0,
+        exclude_line="",
+        baseline_daily_capacity_minutes="9600.00",
+        simulated_daily_capacity_minutes="9600.00",
+        daily_capacity_minutes="9600.00",
+        baseline_verdict="on_time",
         simulated_verdict="on_time",
     )
     assert payload["verdict_changed"] is False
@@ -35,8 +40,12 @@ def test_plain_sequence_is_the_baseline_unflagged(factory: Cli) -> None:
     (row,) = payload["rows"]
     assert row["simulated"] is False
     assert_fields(
-        row, baseline_finish_date="2026-04-01", simulated_finish_date="2026-04-01",
-        finish_date="2026-04-01", baseline_state="on_time", simulated_state="on_time",
+        row,
+        baseline_finish_date="2026-04-01",
+        simulated_finish_date="2026-04-01",
+        finish_date="2026-04-01",
+        baseline_state="on_time",
+        simulated_state="on_time",
         state_change="unchanged",
     )
 
@@ -51,22 +60,36 @@ def test_extra_operators_rescue_a_late_order(factory: Cli) -> None:
     assert_fields(payload, verdict="on_time")
     assert payload["simulated"] is True
     assert_fields(
-        payload, extra_operators=25, baseline_daily_capacity_minutes="9600.00",
-        simulated_daily_capacity_minutes="19200.00", daily_capacity_minutes="19200.00",
-        baseline_verdict="late", simulated_verdict="on_time",
+        payload,
+        extra_operators=25,
+        baseline_daily_capacity_minutes="9600.00",
+        simulated_daily_capacity_minutes="19200.00",
+        daily_capacity_minutes="19200.00",
+        baseline_verdict="late",
+        simulated_verdict="on_time",
     )
     assert payload["verdict_changed"] is True
     assert_fields(
-        payload, baseline_late_orders=["PO-1"], simulated_late_orders=[], late_orders=[],
-        rescued_orders=["PO-1"], newly_late_orders=[],
-        baseline_total_tardiness_business_days=1, simulated_total_tardiness_business_days=0,
+        payload,
+        baseline_late_orders=["PO-1"],
+        simulated_late_orders=[],
+        late_orders=[],
+        rescued_orders=["PO-1"],
+        newly_late_orders=[],
+        baseline_total_tardiness_business_days=1,
+        simulated_total_tardiness_business_days=0,
     )
     (row,) = payload["rows"]
     assert row["simulated"] is True
     assert_fields(
-        row, baseline_finish_date="2026-04-02", baseline_tardiness_business_days=1,
-        baseline_state="late", simulated_finish_date="2026-04-01", finish_date="2026-04-01",
-        simulated_tardiness_business_days=0, simulated_state="on_time",
+        row,
+        baseline_finish_date="2026-04-02",
+        baseline_tardiness_business_days=1,
+        baseline_state="late",
+        simulated_finish_date="2026-04-01",
+        finish_date="2026-04-01",
+        simulated_tardiness_business_days=0,
+        simulated_state="on_time",
         state_change="late_to_on_time",
     )
 
@@ -77,8 +100,7 @@ def test_overtime_minutes_lengthen_every_operators_day(factory: Cli) -> None:
     # the verdict honestly does not move.
     short = sequence(factory, "2026-03-31", outcome="negative", overtime_minutes=120)
     assert_fields(
-        short, simulated_daily_capacity_minutes="12000.00", verdict="late",
-        baseline_verdict="late",
+        short, simulated_daily_capacity_minutes="12000.00", verdict="late", baseline_verdict="late"
     )
     assert short["verdict_changed"] is False
     assert short["rescued_orders"] == []
@@ -98,7 +120,9 @@ def test_extra_operators_and_overtime_combine_exactly(factory: Cli) -> None:
     # 16200, capacity 16200 * 0.8 = 12960, just over the 12500 left.
     payload = sequence(factory, "2026-03-31", extra_operators=5, overtime_minutes=60)
     assert_fields(
-        payload, simulated_daily_capacity_minutes="12960.00", verdict="on_time",
+        payload,
+        simulated_daily_capacity_minutes="12960.00",
+        verdict="on_time",
         rescued_orders=["PO-1"],
     )
 
@@ -111,8 +135,11 @@ def test_extra_operators_work_the_floors_average_shift(factory: Cli) -> None:
     factory.sewing_line("L-2", name="Line 2", operators=25, shift_minutes=240)
     payload = sequence(factory, "2026-03-31", extra_operators=10)
     assert_fields(
-        payload, baseline_daily_capacity_minutes="14400.00",
-        simulated_daily_capacity_minutes="17280.00", active_lines=2, simulated_active_lines=2,
+        payload,
+        baseline_daily_capacity_minutes="14400.00",
+        simulated_daily_capacity_minutes="17280.00",
+        active_lines=2,
+        simulated_active_lines=2,
     )
 
 
@@ -127,20 +154,29 @@ def test_exclude_line_makes_an_on_time_order_late(factory: Cli) -> None:
     assert_fields(payload, verdict="late")
     assert payload["simulated"] is True
     assert_fields(
-        payload, exclude_line="L-2", active_lines=2, simulated_active_lines=1,
+        payload,
+        exclude_line="L-2",
+        active_lines=2,
+        simulated_active_lines=1,
         baseline_daily_capacity_minutes="19200.00",
-        simulated_daily_capacity_minutes="9600.00", baseline_verdict="on_time",
+        simulated_daily_capacity_minutes="9600.00",
+        baseline_verdict="on_time",
         simulated_verdict="late",
     )
     assert payload["verdict_changed"] is True
     assert_fields(
-        payload, baseline_late_orders=[], simulated_late_orders=["PO-1"], rescued_orders=[],
+        payload,
+        baseline_late_orders=[],
+        simulated_late_orders=["PO-1"],
+        rescued_orders=[],
         newly_late_orders=["PO-1"],
     )
     (row,) = payload["rows"]
     assert row["simulated"] is True
     assert_fields(
-        row, baseline_finish_date="2026-04-01", simulated_finish_date="2026-04-02",
+        row,
+        baseline_finish_date="2026-04-01",
+        simulated_finish_date="2026-04-02",
         state_change="on_time_to_late",
     )
 
@@ -153,7 +189,10 @@ def test_simulation_keeps_sequence_order_and_moves_one_order(factory: Cli) -> No
     factory.purchase_order("PO-2", quantity=2000, ship_date="2026-04-08")
     payload = sequence(factory, "2026-03-30", rule="largest_work", extra_operators=25)
     assert_fields(
-        payload, verdict="on_time", baseline_verdict="late", rescued_orders=["PO-1"],
+        payload,
+        verdict="on_time",
+        baseline_verdict="late",
+        rescued_orders=["PO-1"],
         newly_late_orders=[],
     )
     first, second = payload["rows"]
@@ -161,13 +200,18 @@ def test_simulation_keeps_sequence_order_and_moves_one_order(factory: Cli) -> No
     assert [first["position"], second["position"]] == [1, 2]
     # ceil(25000 / 19200) = 2 business days; baseline ceil(/9600) = 3.
     assert_fields(
-        first, baseline_finish_date="2026-04-02", simulated_finish_date="2026-04-01",
+        first,
+        baseline_finish_date="2026-04-02",
+        simulated_finish_date="2026-04-01",
         state_change="unchanged",
     )
     # Cumulative 37500: ceil(/19200) = 2, baseline ceil(/9600) = 4.
     assert_fields(
-        second, baseline_finish_date="2026-04-03", baseline_tardiness_business_days=2,
-        simulated_finish_date="2026-04-01", state_change="late_to_on_time",
+        second,
+        baseline_finish_date="2026-04-03",
+        baseline_tardiness_business_days=2,
+        simulated_finish_date="2026-04-01",
+        state_change="late_to_on_time",
     )
 
 
@@ -177,8 +221,12 @@ def test_efficiency_applies_to_baseline_and_simulation_alike(factory: Cli) -> No
     # the simulated floor 24000, both at that same efficiency.
     payload = sequence(factory, "2026-03-31", efficiency_bp=10000, extra_operators=25)
     assert_fields(
-        payload, efficiency_bp=10000, baseline_daily_capacity_minutes="12000.00",
-        simulated_daily_capacity_minutes="24000.00", baseline_verdict="late", verdict="on_time",
+        payload,
+        efficiency_bp=10000,
+        baseline_daily_capacity_minutes="12000.00",
+        simulated_daily_capacity_minutes="24000.00",
+        baseline_verdict="late",
+        verdict="on_time",
     )
 
 

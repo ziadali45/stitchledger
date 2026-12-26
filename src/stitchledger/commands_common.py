@@ -53,7 +53,8 @@ def int_param(values: dict[str, object], name: str, default: int) -> int:
 
 
 def adapt(
-    fn: Callable[..., BoardResult], *,
+    fn: Callable[..., BoardResult],
+    *,
     table: str = "",
     actor: bool = False,
     fields: tuple[str, ...] = (),
@@ -170,7 +171,8 @@ def domain_row(
     binder: CommandRow,
     name: str,
     fn: Callable[..., BoardResult],
-    args: tuple[Arg, ...] | None = None, *,
+    args: tuple[Arg, ...] | None = None,
+    *,
     table: str = "",
     fields: tuple[str, ...] = (),
     date_field: str = "",
@@ -209,7 +211,8 @@ def domain_row(
     if not help:
         doc = (fn.__doc__ or "").strip()
         help = doc.splitlines()[0].rstrip(".") if doc else name
-    handler = adapt( fn,
+    handler = adapt(
+        fn,
         table=table,
         fields=fields,
         date_field=date_field,

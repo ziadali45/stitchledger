@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from stitchledger.engine import calcs_from, model_rows
 
-_PEOPLE_ROWS_1 = model_rows("production",
+_PEOPLE_ROWS_1 = model_rows(
+    "production",
     "fatigue-factor|shift_hours base_efficiency_bp:bp fatigue_bp_per_hour:bp=150|"
     "hours:decimal:shift_hours,base:integer:base_efficiency_bp,"
     "fatigue:integer:fatigue_bp_per_hour|"

@@ -45,8 +45,9 @@ def _oracle(
     }
 
 
-def _risk(factory: Cli, *, outcome: str = "negative", as_of: str = "2026-03-25",
-          **fields: object) -> dict:
+def _risk(
+    factory: Cli, *, outcome: str = "negative", as_of: str = "2026-03-25", **fields: object
+) -> dict:
     """The order-risk leaf at a stated as-of, in the stated outcome."""
     return outcome_run(factory, outcome)("planning order-risk", as_of=as_of, **fields)
 
@@ -59,10 +60,17 @@ def _seed_risky(factory: Cli) -> None:
     produce(factory, 400, defects=20)
     for code, defects in (("INS-1", 20), ("INS-2", 0)):
         factory.inspection(code, aql="2.5")
-        factory.ok("inspection result", key=code, defects_found=defects,
-                   inspector="Nadia", inspected_date="2026-03-22")
-    for code, amount, issued, due in (("INV-1", "1000.00", "2026-02-01", "2026-03-01"),
-                                      ("INV-2", "3000.00", "2026-03-05", "2026-04-05")):
+        factory.ok(
+            "inspection result",
+            key=code,
+            defects_found=defects,
+            inspector="Nadia",
+            inspected_date="2026-03-22",
+        )
+    for code, amount, issued, due in (
+        ("INV-1", "1000.00", "2026-02-01", "2026-03-01"),
+        ("INV-2", "3000.00", "2026-03-05", "2026-04-05"),
+    ):
         factory.invoice(code, amount_cents=amount, issued_date=issued, due_date=due)
     factory.lc_milestone("LC-1", name="sight", pct_bp=2000, due_date="2026-03-01")
 
@@ -79,17 +87,29 @@ def test_risk_simulation_matches_oracle_under_shock(factory: Cli) -> None:
     (row,) = sim["rows"]
     assert row["po"] == "PO-1"
     assert row["days_to_ship"] == 7
-    seeded = {"produced": 400, "quantity": 1000, "billed_cents": 400_000,
-              "defects": 20, "rejected": 1, "closed": 2}
-    assert row["baseline"] == _oracle(days_to_ship=7, overdue_cents=100_000,
-                                      lc_overdue_bp=2000, **seeded)
-    assert row["baseline"] == {"late": "24.33", "payment": "7.00",
-                               "quality": "12.50", "composite": "43.83"}
+    seeded = {
+        "produced": 400,
+        "quantity": 1000,
+        "billed_cents": 400_000,
+        "defects": 20,
+        "rejected": 1,
+        "closed": 2,
+    }
+    assert row["baseline"] == _oracle(
+        days_to_ship=7, overdue_cents=100_000, lc_overdue_bp=2000, **seeded
+    )
+    assert row["baseline"] == {
+        "late": "24.33",
+        "payment": "7.00",
+        "quality": "12.50",
+        "composite": "43.83",
+    }
     assert row["baseline_band"] == "steady"
     # Fourteen days on: ship date passed, INV-2 overdue too, defect
     # rate shocked from 5% to 7.5%.
-    assert row["simulated"] == _oracle(days_to_ship=-7, overdue_cents=400_000,
-                                       lc_overdue_bp=2000, shock_bp=250, **seeded)
+    assert row["simulated"] == _oracle(
+        days_to_ship=-7, overdue_cents=400_000, lc_overdue_bp=2000, shock_bp=250, **seeded
+    )
     assert row["simulated"]["composite"] == "67.25"
     assert row["simulated_band"] == "watch"
     assert row["delta"] == "23.42"
@@ -116,8 +136,12 @@ def test_risk_simulation_steady_without_payment_evidence(factory: Cli) -> None:
     payload = _risk(factory, outcome="ok", as_of="2026-02-01", risk=True)
     sim = payload["risk_simulation"]
     (row,) = sim["rows"]
-    assert row["simulated"] == {"late": "0.00", "payment": "0.00",
-                                "quality": "0.00", "composite": "0.00"}
+    assert row["simulated"] == {
+        "late": "0.00",
+        "payment": "0.00",
+        "quality": "0.00",
+        "composite": "0.00",
+    }
     assert row["driver"] == "none"
     # No invoice or LC record: zero payment points are absence of
     # evidence, and the row says so instead of implying promptness.
@@ -130,7 +154,9 @@ def test_risk_simulation_steady_without_payment_evidence(factory: Cli) -> None:
 def test_risk_terms_refuse_without_switch_and_out_of_range(factory: Cli) -> None:
     plain = _risk(factory, as_of="2026-02-01")
     assert "risk_simulation" not in plain
-    for fields, error in (({"delay_days": 7}, "risk_terms_without_risk"),
-                          ({"risk": True, "defect_rate_shock_bp": 10_001}, "out_of_range")):
+    for fields, error in (
+        ({"delay_days": 7}, "risk_terms_without_risk"),
+        ({"risk": True, "defect_rate_shock_bp": 10_001}, "out_of_range"),
+    ):
         refused = _risk(factory, outcome="refused", expect=2, **fields)
         assert refused["error"] == error

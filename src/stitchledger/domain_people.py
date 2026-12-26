@@ -24,10 +24,14 @@ from stitchledger.store import Session, row_int
 GRADES = ("A", "B", "C", "D")
 
 
-def line_output(session: Session, line_id: int, *,
+def line_output(
+    session: Session,
+    line_id: int,
+    *,
     from_date: object,
     to_date: object,
-    defect_limit_bp: int = 500) -> BoardResult:
+    defect_limit_bp: int = 500,
+) -> BoardResult:
     """Daily produced/defects for one line over a bounded date range."""
     output_line = fetch_record(session, "sewing-line", line_id)
     start = v.parse_date(from_date, "from_date")
@@ -74,12 +78,14 @@ def line_output(session: Session, line_id: int, *,
     defect_rate_bp = (
         int(Decimal(defects_total * 10000) / Decimal(produced_total)) if produced_total else 0
     )
-    return ( "no_entries"
+    return (
+        "no_entries"
         if not line_output_days
         else "defects_over_limit"
         if defect_rate_bp > limit_bp
         else "within_limit"
-    ), { "sewing_line": output_line["code"],
+    ), {
+        "sewing_line": output_line["code"],
         "from_date": start.isoformat(),
         "to_date": end.isoformat(),
         "days_worked": len(line_output_days),
@@ -132,7 +138,8 @@ def operator_roster(session: Session, line_id: int) -> BoardResult:
         operator_roster_verdict = "high_absence"
     else:
         operator_roster_verdict = "staffed"
-    return operator_roster_verdict, { "sewing_line": roster_line["code"],
+    return operator_roster_verdict, {
+        "sewing_line": roster_line["code"],
         "declared_operators": declared,
         "active_operators": active,
         "absent_operators": absent,
@@ -151,7 +158,8 @@ def cover_plan(session: Session, line_id: int, *, absent: int) -> BoardResult:
     shift = row_int(cover_line, "shift_minutes")
     absent_count = v.nonnegative_int(absent, "absent")
     if absent_count > cover_plan_operators:
-        refuse("absent_exceeds_operators",
+        refuse(
+            "absent_exceeds_operators",
             f"absent {absent_count} exceeds declared operators {cover_plan_operators}",
             absent=absent_count,
             operators=cover_plan_operators,

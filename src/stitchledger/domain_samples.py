@@ -48,7 +48,8 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Pa
         sample_style = fetch_record(session, "style", raw.get("style_id"))
         prerequisite = PREREQUISITE.get(kind)
         if prerequisite and not _approved(session, row_int(sample_style, "id"), prerequisite):
-            refuse("sample_stage_order",
+            refuse(
+                "sample_stage_order",
                 f"{kind} sample needs an approved {prerequisite} sample first",
                 prerequisite=prerequisite,
             )
@@ -58,12 +59,15 @@ def submit_sample(session: Session, raw: dict[str, object], *, actor: str) -> Pa
         return record
 
 
-def decide_sample(session: Session,
-    sample_id: int, *,
+def decide_sample(
+    session: Session,
+    sample_id: int,
+    *,
     decision: str,
     decided_by: str,
     decision_date: str,
-    actor: str) -> Payload:
+    actor: str,
+) -> Payload:
     """Record the buyer decision on a sent sample.
 
     Approval refuses while critical fit comments are still open: an
@@ -85,11 +89,13 @@ def decide_sample(session: Session,
                 (sample_id,),
             )
             if critical:
-                refuse("critical_comments_open",
+                refuse(
+                    "critical_comments_open",
                     f"{critical} critical fit comment(s) not verified; cannot approve",
                     critical_open=critical,
                 )
-        session.update("samples",
+        session.update(
+            "samples",
             sample_id,
             {
                 "status": decision,
@@ -106,7 +112,8 @@ def decide_sample(session: Session,
 
 
 def resubmit_sample(
-    session: Session, sample_id: int, *, sent_date: str, due_date: str, actor: str) -> Payload:
+    session: Session, sample_id: int, *, sent_date: str, due_date: str, actor: str
+) -> Payload:
     """Resubmit a revise/rejected sample as the next round."""
     sent = v.parse_date(sent_date, "sent_date")
     due = v.parse_date(due_date, "due_date")
@@ -116,7 +123,8 @@ def resubmit_sample(
         sample = fetch_record(session, "sample", sample_id)
         if sample["status"] not in ("revise", "rejected"):
             raise bad_transition(f"sample is {sample['status']}; only revise/rejected can resubmit")
-        session.update("samples",
+        session.update(
+            "samples",
             sample_id,
             {
                 "status": "sent",
@@ -140,8 +148,12 @@ def verify_comment(session: Session, comment_id: int, *, actor: str) -> Payload:
         comment = fetch_record(session, "fit-comment", comment_id)
         if comment["status"] != "addressed":
             raise bad_transition(f"fit comment is {comment['status']}; only addressed can verify")
-        session.transition("fit_comments", comment_id, "verified",
-            action="fit-comment.verify", expect_status="addressed",
+        session.transition(
+            "fit_comments",
+            comment_id,
+            "verified",
+            action="fit-comment.verify",
+            expect_status="addressed",
         )
         verified = fetch_record(session, "fit-comment", comment_id)
         verified["verdict"] = "verified"
@@ -188,7 +200,8 @@ def approval_gate(session: Session, style_id: int, *, as_of: date) -> BoardResul
         )
     pp_approved = _approved(session, style_id, "pp")
     pending = [stage["kind"] for stage in stages if stage["status"] != "approved"]
-    return ("approved" if pp_approved else "blocked"), dated_payload( as_of,
+    return ("approved" if pp_approved else "blocked"), dated_payload(
+        as_of,
         style_code=gate_style["code"],
         stages=stages,
         pending_stages=pending,
@@ -208,10 +221,8 @@ sample_ageing = board_row(
     "code; style_code; kind; round_no; sent_date; due_date;"
     " days_waiting=days_since(sent_date);"
     " days_overdue=max(days_since(due_date), 0); critical_open",
-    "'overdue' if sum(1 for entry in entries if entry['days_overdue'] > 0)"
-    " else 'clear'",
-    "awaiting=len(entries);"
-    " overdue=int(sum(1 for entry in entries if entry['days_overdue'] > 0))",
+    "'overdue' if sum(1 for entry in entries if entry['days_overdue'] > 0) else 'clear'",
+    "awaiting=len(entries); overdue=int(sum(1 for entry in entries if entry['days_overdue'] > 0))",
     doc="Sent samples awaiting a buyer decision, oldest due date first.",
 )
 
@@ -221,7 +232,8 @@ def create_cut_plan(session: Session, raw: dict[str, object], *, actor: str) -> 
     if session.get_setting("require_pp_approval") == "on":
         create_cut_order = fetch_record(session, "purchase-order", raw.get("po_id"))
         if not _approved(session, row_int(create_cut_order, "style_id"), "pp"):
-            refuse("pp_not_approved",
+            refuse(
+                "pp_not_approved",
                 "PP sample is not approved for this style; cutting is gated",
                 po_code=str(create_cut_order["code"]),
             )

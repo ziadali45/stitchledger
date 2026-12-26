@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-CLOTH_FINISHING_MODEL_CALCS = model_rows("production",
+CLOTH_FINISHING_MODEL_CALCS = model_rows(
+    "production",
     "sanforize-residual-shrinkage|initial_shrinkage_bp:bp sanforize_reduction_bp:bp "
     "tolerance_bp:bp=300|initial:bp_frac,reduction:bp_frac,tolerance:bp_frac|"
     "residual=initial * (1 - reduction)|shrinkage_claim_risk within_tolerance residual "

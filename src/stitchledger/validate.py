@@ -54,7 +54,8 @@ def optional_text(value: object, field: str, *, max_len: int = 200) -> str:
 def require_code(value: object, field: str = "code") -> str:
     text = require_text(value, field, max_len=64)
     if not _CODE_RE.match(text):
-        fail("bad_code",
+        fail(
+            "bad_code",
             f"{field} {text!r} must use letters, digits, '.', '_', '-' or '/'",
             field=field,
         )
@@ -104,8 +105,7 @@ def int_ranges(**specs: tuple[object, int, int]) -> tuple[int, ...]:
     is the one the sequential checks would have raised, with the
     same code, message and field.
     """
-    return tuple(int_range(value, field, low, high)
-                 for field, (value, low, high) in specs.items())
+    return tuple(int_range(value, field, low, high) for field, (value, low, high) in specs.items())
 
 
 def positive_int(value: object, field: str, *, high: int = 10_000_000) -> int:
@@ -124,9 +124,11 @@ def parse_decimal(value: object, field: str) -> Decimal:
     elif isinstance(value, str) and _DECIMAL_RE.match(value.strip()):
         digits = value.strip().lstrip("+-").replace(".", "").lstrip("0")
         if len(digits) > _MAX_DECIMAL_DIGITS:
-            fail("bad_decimal",
-                 f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
-                 field=field)
+            fail(
+                "bad_decimal",
+                f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
+                field=field,
+            )
         result = Decimal(value.strip())
     elif isinstance(value, str):
         raise unusable(
@@ -137,9 +139,9 @@ def parse_decimal(value: object, field: str) -> Decimal:
     if not result.is_finite():
         fail("bad_decimal", f"{field} must be finite", field=field)
     if len(result.as_tuple().digits) > _MAX_DECIMAL_DIGITS:
-        fail("bad_decimal",
-             f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits",
-             field=field)
+        fail(
+            "bad_decimal", f"{field} exceeds {_MAX_DECIMAL_DIGITS} significant digits", field=field
+        )
     return result
 
 
@@ -167,8 +169,9 @@ def decimal_ranges(
     checked: list[Decimal] = []
     for field, spec in specs.items():
         value, low, high = spec[0], spec[1], spec[2]
-        checked.append(decimal_range(value, field, low, high,
-                                     allow_zero=len(spec) > 3 and bool(spec[3])))
+        checked.append(
+            decimal_range(value, field, low, high, allow_zero=len(spec) > 3 and bool(spec[3]))
+        )
     return tuple(checked)
 
 
@@ -219,9 +222,9 @@ def parse_date(value: object, field: str) -> date:
         parsed = None
     if parsed is not None:
         if not _MIN_YEAR <= parsed.year <= _MAX_YEAR:
-            fail("bad_date",
-                 f"{field} year must be between {_MIN_YEAR} and {_MAX_YEAR}",
-                 field=field)
+            fail(
+                "bad_date", f"{field} year must be between {_MIN_YEAR} and {_MAX_YEAR}", field=field
+            )
         return parsed
     fail("bad_date", f"{field} must be an ISO date (YYYY-MM-DD)", field=field)
 
@@ -229,7 +232,8 @@ def parse_date(value: object, field: str) -> date:
 def require_choice(value: object, field: str, choices: tuple[str, ...]) -> str:
     text = require_text(value, field, max_len=64)
     if text not in choices:
-        fail("bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
+        fail(
+            "bad_choice", f"{field} must be one of {', '.join(choices)}, got {text!r}", field=field
         )
     return text
 

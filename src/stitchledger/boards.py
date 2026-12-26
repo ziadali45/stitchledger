@@ -73,12 +73,21 @@ def _bound_value(value: object) -> Value:
     fail("bad_board_row", f"board parameter {value!r} cannot bind exactly")
 
 
-def _board_env(helpers: dict[str, object], extra: dict[str, object] | None,
-               entries: list[Payload], intermediates: list[Payload],
-               **named: object) -> dict[str, object]:
+def _board_env(
+    helpers: dict[str, object],
+    extra: dict[str, object] | None,
+    entries: list[Payload],
+    intermediates: list[Payload],
+    **named: object,
+) -> dict[str, object]:
     """Expression environment verdict and count rules share."""
-    return {**helpers, **(extra or {}), **_entry_helpers(entries),
-            "intermediates": intermediates, **named}
+    return {
+        **helpers,
+        **(extra or {}),
+        **_entry_helpers(entries),
+        "intermediates": intermediates,
+        **named,
+    }
 
 
 def _verdict_and_counts(
@@ -90,12 +99,22 @@ def _verdict_and_counts(
     }
 
 
-def _run_board(session: Session, sql: str, params: tuple[Value, ...], fields: str,
-               verdict: str, counts: str, *, shape_helpers: dict[str, object],
-               expr_helpers: dict[str, object], extra: dict[str, object] | None,
-               limit: int | None, sort_by: str = "", keep: str = "",
-               named: dict[str, object] | None = None
-               ) -> tuple[str, list[Payload], dict[str, object], Payload]:
+def _run_board(
+    session: Session,
+    sql: str,
+    params: tuple[Value, ...],
+    fields: str,
+    verdict: str,
+    counts: str,
+    *,
+    shape_helpers: dict[str, object],
+    expr_helpers: dict[str, object],
+    extra: dict[str, object] | None,
+    limit: int | None,
+    sort_by: str = "",
+    keep: str = "",
+    named: dict[str, object] | None = None,
+) -> tuple[str, list[Payload], dict[str, object], Payload]:
     """The fetch/shape/verdict/count/cap loop both board kinds share.
 
     ``shape_helpers`` shape each row (dated boards add ``as_of``);
@@ -117,23 +136,39 @@ def _run_board(session: Session, sql: str, params: tuple[Value, ...], fields: st
     if sort_by:
         # Field expressions are pure, so shaping again in sorted
         # order keeps `prior` cumulative over the emitted order.
-        paired = sorted(zip(rows, entries, intermediates, strict=True),
-            key=lambda triple: cast(_SortKey, model_expr(sort_by,
-                {**expr_helpers, **(extra or {}), **triple[1], **triple[2]})))
+        paired = sorted(
+            zip(rows, entries, intermediates, strict=True),
+            key=lambda triple: cast(
+                _SortKey,
+                model_expr(sort_by, {**expr_helpers, **(extra or {}), **triple[1], **triple[2]}),
+            ),
+        )
         entries, intermediates = shape([row for row, _, _ in paired])
     board_env = _board_env(expr_helpers, extra, entries, intermediates, **(named or {}))
     verdict_value, count_values = _verdict_and_counts(verdict, counts, board_env)
-    shown = ([entry for entry in entries
-              if model_expr(keep, {**expr_helpers, **(extra or {}), **entry})]
-             if keep else entries)
+    shown = (
+        [entry for entry in entries if model_expr(keep, {**expr_helpers, **(extra or {}), **entry})]
+        if keep
+        else entries
+    )
     page, cap_values = _cap_rows(shown, limit)
     return verdict_value, page, count_values, cap_values
 
 
-def declared_board(session: Session, as_of: date, sql: str, params: tuple[Value, ...],
-                   fields: str, verdict: str, counts: str = "", *, sort_by: str = "",
-                   keep: str = "", extra: dict[str, object] | None = None,
-                   limit: int | None = None) -> Payload:
+def declared_board(
+    session: Session,
+    as_of: date,
+    sql: str,
+    params: tuple[Value, ...],
+    fields: str,
+    verdict: str,
+    counts: str = "",
+    *,
+    sort_by: str = "",
+    keep: str = "",
+    extra: dict[str, object] | None = None,
+    limit: int | None = None,
+) -> Payload:
     """Run one declared board: query, shape entries, verdict, counts.
 
     ``fields`` and ``counts`` are ``name=expr;...`` assignments (a
@@ -158,16 +193,34 @@ def declared_board(session: Session, as_of: date, sql: str, params: tuple[Value,
     """
     helpers = _helpers(as_of)
     verdict_value, page, count_values, cap_values = _run_board(
-        session, sql, params, fields, verdict, counts,
-        shape_helpers={**helpers, "as_of": as_of}, expr_helpers=helpers,
-        extra=extra, limit=limit, sort_by=sort_by, keep=keep, named={"as_of": as_of})
+        session,
+        sql,
+        params,
+        fields,
+        verdict,
+        counts,
+        shape_helpers={**helpers, "as_of": as_of},
+        expr_helpers=helpers,
+        extra=extra,
+        limit=limit,
+        sort_by=sort_by,
+        keep=keep,
+        named={"as_of": as_of},
+    )
     return board_payload(as_of, page, verdict_value, **count_values, **cap_values)
 
 
-def declared_rows(session: Session, sql: str, bound: tuple[Value, ...], fields: str,
-                  verdict: str, counts: str = "", *,
-                  extra: dict[str, object] | None = None,
-                  limit: int | None = None) -> BoardResult:
+def declared_rows(
+    session: Session,
+    sql: str,
+    bound: tuple[Value, ...],
+    fields: str,
+    verdict: str,
+    counts: str = "",
+    *,
+    extra: dict[str, object] | None = None,
+    limit: int | None = None,
+) -> BoardResult:
     """Run one undated declared board: query, shape entries, verdict.
 
     The tuple-board counterpart of :func:`declared_board` for domain
@@ -185,14 +238,26 @@ def declared_rows(session: Session, sql: str, bound: tuple[Value, ...], fields: 
     """
     helpers = _row_helpers()
     verdict_value, page, count_values, cap_values = _run_board(
-        session, sql, bound, fields, verdict, counts, shape_helpers=helpers,
-        expr_helpers=helpers, extra=extra, limit=limit)
+        session,
+        sql,
+        bound,
+        fields,
+        verdict,
+        counts,
+        shape_helpers=helpers,
+        expr_helpers=helpers,
+        extra=extra,
+        limit=limit,
+    )
     return verdict_value, {"rows": page, **count_values, **cap_values}
 
 
-def board( sql: str, fields: str,
+def board(
+    sql: str,
+    fields: str,
     verdict: str,
-    counts: str = "", *,
+    counts: str = "",
+    *,
     params: tuple[Value, ...] | None = None,
     sort_by: str = "",
     keep: str = "",
@@ -223,9 +288,11 @@ def board( sql: str, fields: str,
     def decorate(fn: Callable[..., object]) -> Callable[..., Payload]:
         def run(session: Session, *, as_of: date, **kwargs: object) -> Payload:
             for name, param in signature(fn).parameters.items():
-                if ( name not in ("session", "as_of")
+                if (
+                    name not in ("session", "as_of")
                     and name not in kwargs
-                    and param.default is not param.empty ):
+                    and param.default is not param.empty
+                ):
                     kwargs[name] = param.default
             derived = fn(session, as_of=as_of, **kwargs)
             if isinstance(derived, dict):
@@ -241,8 +308,16 @@ def board( sql: str, fields: str,
                 for param in declared_params
             )
             return declared_board(
-                session, as_of, sql, bound, fields, verdict, counts,
-                sort_by=sort_by, keep=keep, extra=dict(kwargs),
+                session,
+                as_of,
+                sql,
+                bound,
+                fields,
+                verdict,
+                counts,
+                sort_by=sort_by,
+                keep=keep,
+                extra=dict(kwargs),
                 limit=cast("int | None", kwargs.get("limit")),
             )
 
@@ -302,23 +377,27 @@ def _parse_board_params(spec: str) -> list[tuple[str, str, str | None, str, str]
         kind_default, range_sep, bounds = rest.partition(":")
         kind, default_sep, default = kind_default.partition("=")
         low, dots, high = bounds.partition("..")
-        if ( not sep
+        if (
+            not sep
             or not name.isidentifier()
             or name in seen
             or name in ("session", "as_of")
             or kind not in ("int", "decimal", "str")
-            or (range_sep and (kind == "str" or not dots or not low or not high)) ):
+            or (range_sep and (kind == "str" or not dots or not low or not high))
+        ):
             fail("bad_board_row", f"board parameter {item!r} is malformed or repeated")
         seen.add(name)
         parsed.append((name, kind, default if default_sep else None, low, high))
     return parsed
 
 
-def board_row( name: str,
+def board_row(
+    name: str,
     query: str,
     entry_fields: str,
     verdict_rule: str,
-    count_rules: str = "", *,
+    count_rules: str = "",
+    *,
     params: tuple[Value, ...] | None = None,
     sort_by: str = "",
     keep: str = "",
@@ -366,7 +445,8 @@ def board_row( name: str,
                     number = v.require_range(number, param_name, int(low), int(high))
                 values[param_name] = number
             elif kind == "decimal":
-                values[param_name] = ( v.decimal_range(raw, param_name, low, high)
+                values[param_name] = (
+                    v.decimal_range(raw, param_name, low, high)
                     if low
                     else v.parse_decimal(raw, param_name)
                 )
@@ -393,18 +473,12 @@ def board_row( name: str,
             stated_default = int(default) if kind == "int" else default
         signature_params.append(
             Parameter(
-                param_name,
-                Parameter.KEYWORD_ONLY,
-                annotation=annotation,
-                default=stated_default,
+                param_name, Parameter.KEYWORD_ONLY, annotation=annotation, default=stated_default
             )
         )
-    vars(declared)["__signature__"] = Signature(
-        signature_params, return_annotation=Payload
-    )
+    vars(declared)["__signature__"] = Signature(signature_params, return_annotation=Payload)
     decorate = board(
-        query, entry_fields, verdict_rule, count_rules,
-        params=params, sort_by=sort_by, keep=keep,
+        query, entry_fields, verdict_rule, count_rules, params=params, sort_by=sort_by, keep=keep
     )
     run = decorate(declared)
     run.__name__ = name

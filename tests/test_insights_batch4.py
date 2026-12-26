@@ -15,7 +15,8 @@ from tests.conftest import (
     ship,
 )
 
-NEW_REPORTS = [ "supplier-rejection",
+NEW_REPORTS = [
+    "supplier-rejection",
     "inventory-by-status",
     "remnant-stock-by-colour",
     "lc-by-status",

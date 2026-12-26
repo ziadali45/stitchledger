@@ -81,5 +81,3 @@ def test_fastness_exact_outcomes() -> None:
 @calc_refusals(FASTNESS_REFUSALS)
 def test_fastness_refusals() -> None:
     """Fastness refusal table above carries the typed codes."""
-
-

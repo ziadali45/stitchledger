@@ -43,7 +43,8 @@ certificate_expiry = board_row(
 def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardResult:
     """Audit readiness for one buyer: findings, CAPA and certificates."""
     compliance_buyer = fetch_record(session, "buyer", buyer_id)
-    findings = session.fetchall( "SELECT severity, status, COUNT(*) AS findings,"
+    findings = session.fetchall(
+        "SELECT severity, status, COUNT(*) AS findings,"
         " SUM(CASE WHEN due_date < ? THEN 1 ELSE 0 END) AS overdue"
         " FROM audit_findings WHERE buyer_id = ?"
         " AND status IN ('open', 'corrective_action')"
@@ -55,10 +56,11 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         row_int(row, "findings") for row in findings if row["severity"] == "critical"
     )
     overdue_findings = sum(row_int(row, "overdue") for row in findings)
-    capa = session.fetch_aggregate( "SELECT COUNT(*) AS open_actions,"
+    capa = session.fetch_aggregate(
+        "SELECT COUNT(*) AS open_actions,"
         " COALESCE(SUM(CASE WHEN c.due_date < ? THEN 1 ELSE 0 END), 0) AS overdue_actions"
-        + rt.CAPA_FINDING_FROM +
-        " WHERE f.buyer_id = ? AND c.status NOT IN ('done', 'verified')",
+        + rt.CAPA_FINDING_FROM
+        + " WHERE f.buyer_id = ? AND c.status NOT IN ('done', 'verified')",
         (as_of.isoformat(), buyer_id),
     )
     certificates = certificate_expiry(session, as_of=as_of)
@@ -73,7 +75,9 @@ def buyer_compliance(session: Session, buyer_id: int, *, as_of: date) -> BoardRe
         buyer_compliance_verdict = "attention"
     else:
         buyer_compliance_verdict = "audit_ready"
-    return buyer_compliance_verdict, dated_payload( as_of, buyer=compliance_buyer["code"],
+    return buyer_compliance_verdict, dated_payload(
+        as_of,
+        buyer=compliance_buyer["code"],
         open_orders=open_orders,
         open_findings=open_findings,
         critical_open=critical_open,
@@ -109,9 +113,7 @@ _CASH_ITEMS = (
     " JOIN buyers b ON b.id = po.buyer_id"
     " WHERE m.status IN ('pending', 'due', 'overdue')"
 )
-_WEEK_OF = ( "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) + 6) % 7)"
-    " || ' days')"
-)
+_WEEK_OF = "date(due_date, '-' || ((CAST(strftime('%w', due_date) AS INTEGER) + 6) % 7) || ' days')"
 
 
 def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> dict[str, object]:
@@ -119,18 +121,29 @@ def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> 
     week_count = v.int_range(weeks, "weeks", 1, 52)
     monday = as_of - timedelta(days=as_of.weekday())
     horizon_end = monday + timedelta(weeks=week_count)
-    edge_rows = session.fetchall(declared_sql("WITH items AS (", _CASH_ITEMS, ")",
-        " SELECT currency,",
-        "  COALESCE(SUM(CASE WHEN ", _WEEK_OF, " < ? THEN amount END), 0)",
-        "    AS overdue_cents,",
-        "  COALESCE(SUM(CASE WHEN ", _WEEK_OF, " >= ? THEN amount END), 0)",
-        "    AS beyond_cents",
-        " FROM items GROUP BY currency ORDER BY currency"),
+    edge_rows = session.fetchall(
+        declared_sql(
+            "WITH items AS (",
+            _CASH_ITEMS,
+            ")",
+            " SELECT currency,",
+            "  COALESCE(SUM(CASE WHEN ",
+            _WEEK_OF,
+            " < ? THEN amount END), 0)",
+            "    AS overdue_cents,",
+            "  COALESCE(SUM(CASE WHEN ",
+            _WEEK_OF,
+            " >= ? THEN amount END), 0)",
+            "    AS beyond_cents",
+            " FROM items GROUP BY currency ORDER BY currency",
+        ),
         (monday.isoformat(), horizon_end.isoformat()),
     )
     overdue = {str(row["currency"]): row_int(row, "overdue_cents") for row in edge_rows}
     beyond = {str(row["currency"]): row_int(row, "beyond_cents") for row in edge_rows}
-    return {"week_count": week_count, "monday": monday.isoformat(),
+    return {
+        "week_count": week_count,
+        "monday": monday.isoformat(),
         "horizon_end": horizon_end.isoformat(),
         "overdue_cents_by_currency": overdue,
         "beyond_cents_by_currency": beyond,
@@ -141,28 +154,36 @@ def _cash_forecast_derived(session: Session, *, as_of: date, weeks: int = 8) -> 
 
 _cash_forecast_board = board_row(
     "cash_forecast",
-    declared_sql("WITH RECURSIVE slots(week_start) AS (",
-    " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots",
-    " WHERE week_start < date(?, '-7 days')),",
-    " items AS (", _CASH_ITEMS, "),",
-    " currencies AS (SELECT DISTINCT currency FROM items),",
-    " grouped AS (",
-    "  SELECT MAX(", _WEEK_OF, ", ?) AS week_start, currency,",
-    "   SUM(CASE WHEN kind = 'invoice' THEN amount ELSE 0 END) AS invoices_cents,",
-    "   SUM(CASE WHEN kind = 'lc' THEN amount ELSE 0 END) AS lc_cents,",
-    "   COUNT(*) AS items",
-    "  FROM items",
-    "  WHERE ", _WEEK_OF, " < ?",
-    "  GROUP BY 1, currency)",
-    " SELECT s.week_start, c.currency,",
-    "  COALESCE(g.invoices_cents, 0) AS invoices_cents,",
-    "  COALESCE(g.lc_cents, 0) AS lc_cents,",
-    "  COALESCE(g.items, 0) AS items,",
-    "  SUM(COALESCE(g.invoices_cents, 0) + COALESCE(g.lc_cents, 0))",
-    "    OVER (PARTITION BY c.currency ORDER BY s.week_start) AS cumulative_cents",
-    " FROM slots s CROSS JOIN currencies c"
-    " LEFT JOIN grouped g ON g.week_start = s.week_start AND g.currency = c.currency",
-    " ORDER BY s.week_start, c.currency"),
+    declared_sql(
+        "WITH RECURSIVE slots(week_start) AS (",
+        " SELECT ? UNION ALL SELECT date(week_start, '+7 days') FROM slots",
+        " WHERE week_start < date(?, '-7 days')),",
+        " items AS (",
+        _CASH_ITEMS,
+        "),",
+        " currencies AS (SELECT DISTINCT currency FROM items),",
+        " grouped AS (",
+        "  SELECT MAX(",
+        _WEEK_OF,
+        ", ?) AS week_start, currency,",
+        "   SUM(CASE WHEN kind = 'invoice' THEN amount ELSE 0 END) AS invoices_cents,",
+        "   SUM(CASE WHEN kind = 'lc' THEN amount ELSE 0 END) AS lc_cents,",
+        "   COUNT(*) AS items",
+        "  FROM items",
+        "  WHERE ",
+        _WEEK_OF,
+        " < ?",
+        "  GROUP BY 1, currency)",
+        " SELECT s.week_start, c.currency,",
+        "  COALESCE(g.invoices_cents, 0) AS invoices_cents,",
+        "  COALESCE(g.lc_cents, 0) AS lc_cents,",
+        "  COALESCE(g.items, 0) AS items,",
+        "  SUM(COALESCE(g.invoices_cents, 0) + COALESCE(g.lc_cents, 0))",
+        "    OVER (PARTITION BY c.currency ORDER BY s.week_start) AS cumulative_cents",
+        " FROM slots s CROSS JOIN currencies c"
+        " LEFT JOIN grouped g ON g.week_start = s.week_start AND g.currency = c.currency",
+        " ORDER BY s.week_start, c.currency",
+    ),
     "week_start; currency; invoices_cents; lc_cents;"
     " total_cents=invoices_cents + lc_cents; cumulative_cents; items",
     "'overdue_receivables' if overdue_present else 'scheduled'",

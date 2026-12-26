@@ -25,8 +25,7 @@ QUALITY_ANALYTICS_CASES = calc_rows(
     "verdict=high_escape_risk",
     "500;50;100;5|lambda=0.5000;acceptance_probability_pct=100.00;expected_escaped_defects=4.50;"
     "verdict=escape_expected",
-    "100;80;100;2|acceptance_probability_pct=95.26;expected_escaped_defects=0.19;"
-    "verdict=contained",
+    "100;80;100;2|acceptance_probability_pct=95.26;expected_escaped_defects=0.19;verdict=contained",
     "rework-capacity-plan|open_pieces,minutes_per_piece,operators,target_days",
     "600;12;2;5|work_minutes=7200;effective_minutes_per_operator_day=384;"
     "capacity_pieces_per_day=64.00;days_to_clear=9.38;operators_required_for_target=4;"

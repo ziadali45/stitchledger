@@ -175,5 +175,3 @@ def test_style_category_sold_value(factory: Cli) -> None:
     (row,) = _report(factory, "style-category-sold-value")["rows"]
     assert row["pieces"] == 1000
     assert row["value_cents"] == 625000
-
-

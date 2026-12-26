@@ -63,15 +63,11 @@ def test_create_permission_gates_by_role(cli: Cli) -> None:
     assert denied["error"] == "permission_denied"
     # Storekeeper owns fabric, not finance or quality.
     roll = cli.fabric_roll(
-        "R-9",
-        fabric_code="FAB-9",
-        colour="black",
-        width_cm="160",
-        gsm="200",
-        actor="sam",
+        "R-9", fabric_code="FAB-9", colour="black", width_cm="160", gsm="200", actor="sam"
     )
     assert roll["status"] == "received"
-    denied_invoice = cli.refused_create( "invoice",
+    denied_invoice = cli.refused_create(
+        "invoice",
         actor="sam",
         code="INV-9",
         buyer_id="1",
@@ -114,7 +110,8 @@ def test_admin_only_commands_refuse_other_roles(cli: Cli, tmp_path: Path) -> Non
         ("settings set", {"key": "factory_name", "value": "Hijack"}),
         ("backup create", {"path": str(tmp_path / "x.db")}),
         ("bundle export", {"path": str(tmp_path / "x.json")}),
-        ("actor create", {"code": "evil", "name": "Evil", "role": "admin"}), ):
+        ("actor create", {"code": "evil", "name": "Evil", "role": "admin"}),
+    ):
         admin_only_refused = cli.refused(args, actor="mgr", **fields)
         assert admin_only_refused["error"] == "permission_denied", args
     assert cli.ok("settings get", key="factory_name")["value"] == "Test Factory"
@@ -135,13 +132,15 @@ def test_cli_global_flags_and_usage_errors(cli: Cli) -> None:
 
 
 def test_calc_param_kinds_money_and_bp(cli: Cli) -> None:
-    calc_param_result = cli.ok( "calc run",
+    calc_param_result = cli.ok(
+        "calc run",
         name="late-penalty",
         params="order_value_cents=100000,weeks_late=2,penalty_bp_per_week=100,cap_bp=500",
         actor=None,
     )
     assert calc_param_result["penalty_cents"] == 2000
-    bad_bp = cli.refused( "calc run",
+    bad_bp = cli.refused(
+        "calc run",
         name="late-penalty",
         params="order_value_cents=100000,weeks_late=2,penalty_bp_per_week=10001",
         actor=None,
@@ -180,9 +179,12 @@ def test_read_permission_gates_by_role(factory: Cli) -> None:
     assert factory.ok("buyer list", actor="vera")["total"] == 1
     assert factory.ok("purchase-order show", key="PO-1", actor="vera")["code"] == "PO-1"
     for args, fields in (
-        ("invoice list", {}), ("invoice show", {"key": "INV-1"}),
-        ("fabric-roll list", {}), ("actor list", {}),
-        ("audit list", {}), ("settings get", {"key": "factory_name"}),
+        ("invoice list", {}),
+        ("invoice show", {"key": "INV-1"}),
+        ("fabric-roll list", {}),
+        ("actor list", {}),
+        ("audit list", {}),
+        ("settings get", {"key": "factory_name"}),
         ("report run", {"name": "buyer-payment-behaviour"}),
         ("report run", {"name": "orders-by-status"}),
         ("report run", {"name": "audit-activity"}),
@@ -193,9 +195,7 @@ def test_read_permission_gates_by_role(factory: Cli) -> None:
     assert factory.ok("invoice list", actor="merch")["total"] == 1
     assert factory.ok("fabric-roll list", actor="sam")["total"] == 1
     assert factory.ok("report run", name="buyer-payment-behaviour", actor="merch")["total"] == 1
-    denied_fabric_report = factory.refused(
-        "report run", name="trim-stock-value", actor="merch"
-    )
+    denied_fabric_report = factory.refused("report run", name="trim-stock-value", actor="merch")
     assert denied_fabric_report["error"] == "permission_denied"
     # Search is per-entity: INV-1 exists but is invisible to vera,
     # while the buyer code she may read still surfaces.

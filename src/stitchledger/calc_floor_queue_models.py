@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from stitchledger.engine import model_rows
 
-FLOOR_QUEUE_CALCS = model_rows("production",
+FLOOR_QUEUE_CALCS = model_rows(
+    "production",
     "bundle-queue-wait|bundles_ahead:i bundle_size:i hourly_output max_wait_hours|"
     "bundles:nonnegative_int,size:positive_int,hourly:positive,max_wait:positive|"
     "pieces_ahead=bundles * size;wait=Decimal(pieces_ahead) / hourly|queue_long "
