@@ -31,7 +31,17 @@ def receive(factory: Cli, code: str, received: int, rejected: int = 0) -> None:
     factory.ok("subcontract-order receive", key=code, received=received, rejected=rejected)
 
 
+def _expand_po(factory: Cli, qty: int = 5000) -> None:
+    """Increase PO-1 quantity so subcontract orders fit."""
+    factory.ok(
+        "order-amendment create", code="AMD-CAP", po_id="PO-1", kind="quantity", new_quantity=qty
+    )
+    factory.ok("order-amendment approve", key="AMD-CAP")
+    factory.ok("order-amendment apply", key="AMD-CAP")
+
+
 def test_vendor_scorecard_preferred_and_probation(factory: Cli) -> None:
+    _expand_po(factory)
     empty = factory.ok("subcontract vendor-scorecard", as_of="2026-03-31")
     assert empty["verdict"] == "no_vendors"
     assert empty["rows"] == []
@@ -88,6 +98,7 @@ def test_vendor_scorecard_unproven_vendor(factory: Cli) -> None:
 
 
 def test_subcontract_exposure_overdue_value(factory: Cli) -> None:
+    _expand_po(factory)
     empty = factory.ok("subcontract exposure", as_of="2026-03-31")
     assert empty["verdict"] == "no_exposure"
     assert empty["total_outstanding"] == 0
@@ -116,6 +127,7 @@ def test_subcontract_exposure_overdue_value(factory: Cli) -> None:
 
 
 def test_subcontract_exposure_concentration_then_spread(factory: Cli) -> None:
+    _expand_po(factory)
     order(factory, "SUB-A", "Alpha", "sewing", 800, "0.50", due="2026-04-10")
     order(factory, "SUB-B", "Beta", "sewing", 200, "0.50", due="2026-04-10")
     subcontract_exposure_payload = factory.negative("subcontract exposure", as_of="2026-03-31")
@@ -132,6 +144,7 @@ def test_subcontract_exposure_concentration_then_spread(factory: Cli) -> None:
 
 
 def test_process_yield_effective_cost(factory: Cli) -> None:
+    _expand_po(factory)
     empty = factory.ok("subcontract process-yield", period="2026-02")
     assert empty["verdict"] == "no_orders"
     assert empty["rows"] == []
@@ -170,6 +183,7 @@ def test_process_yield_effective_cost(factory: Cli) -> None:
 
 
 def test_outsourcing_reports(factory: Cli) -> None:
+    _expand_po(factory)
     order(factory, "SUB-GOOD", "GoodCo", "printing", 500, "0.80")
     receive(factory, "SUB-GOOD", 490, 10)
     order(factory, "SUB-BAD", "BadCo", "embroidery", 500, "1.00", due="2026-03-10")
@@ -195,9 +209,9 @@ def test_outsourcing_reports(factory: Cli) -> None:
         )
         for outsourcing_reports_row in yields["rows"]
     ] == [
-        ("BadCo", "2026-03", 60.0, 25.0),
-        ("GoodCo", "2026-03", 98.0, 2.0),
-        ("BadCo", "2026-02", 90.0, 10.0),
+        ("BadCo", "2026-03", "60.00", "25.00"),
+        ("GoodCo", "2026-03", "98.00", "2.00"),
+        ("BadCo", "2026-02", "90.00", "10.00"),
     ]
     overdue = factory.ok("report run", name="subcontract-overdue-by-vendor", as_of="2026-03-31")
     (outsourcing_reports_row,) = overdue["rows"]
