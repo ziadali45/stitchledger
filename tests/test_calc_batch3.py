@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import calc_rows, refused_call
 
 from stitchledger.engine import registry, run_calc
+from tests.conftest import calc_rows, refused_call
 
 BATCH3_CASES = calc_rows(
     "needle-break-rate|breaks,pieces,operator_hours",

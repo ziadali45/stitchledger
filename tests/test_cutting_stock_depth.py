@@ -17,12 +17,11 @@ import random
 import sqlite3
 from decimal import Decimal
 
-from tests.conftest import Cli, inspect_roll_ok, refused_call
-
 from stitchledger.domain_cutting_stock import plan_cutting_stock
 from stitchledger.domain_cutting_stock_analysis import cutting_stock_analysis
 from stitchledger.domain_cutting_stock_pooled import OrderDemand, parse_pooled_orders
 from stitchledger.domain_cutting_stock_pooled_simulation import pooled_cutting_simulation
+from tests.conftest import Cli, inspect_roll_ok, refused_call
 
 BOARD = "fabric cutting-stock-plan"
 

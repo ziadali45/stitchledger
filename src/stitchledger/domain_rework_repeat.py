@@ -291,8 +291,8 @@ def rework_repeat_or_recurrence(
         stated=recurrence_stated,
         defaults=_RECURRENCE_DEFAULTS,
         run_default=lambda: rework_repeat_board(session, as_of=as_of),
-        run_other=lambda: recurrence_forecast(session, as_of=as_of, **recurrence_stated),
-    )  # type: ignore[arg-type]
+        run_other=lambda: recurrence_forecast(session, as_of=as_of, **recurrence_stated),  # type: ignore[arg-type]
+    )
 
 
 __all__ = ["recurrence_forecast", "rework_repeat_board", "rework_repeat_or_recurrence"]

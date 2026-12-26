@@ -13,9 +13,8 @@ import sqlite3
 import stat
 from pathlib import Path
 
-from tests.conftest import Cli, assert_fields, outcome_run
-
 from stitchledger.migrations import LATEST_VERSION
+from tests.conftest import Cli, assert_fields, outcome_run
 
 
 def make_backup(factory: Cli, tmp_path: Path, name: str = "backup.db") -> Path:

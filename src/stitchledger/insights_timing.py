@@ -14,7 +14,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     "substr(i.due_date, 1, 7) AS due_month, COUNT(*) AS invoices, "
     "SUM(i.amount_cents) AS billed_cents, SUM(i.paid_cents) AS paid_cents, "
     + rt.OUTSTANDING_SUM
-    + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id WHERE i.status != 'void' AND i.paid_cents < "
+    + "FROM invoices i JOIN buyers b ON b.id=i.buyer_id"
+    + " WHERE i.status != 'void' AND i.paid_cents < "
     "i.amount_cents " + "GROUP BY b.currency, due_month ORDER BY due_month",
     "inspection-defect-rate-by-kind | Defects per sampled piece by inspection kind | SELECT "
     "kind, COUNT(*) AS inspections, SUM(sample_size) AS sampled, "
@@ -56,7 +57,8 @@ TIMING_REPORTS: tuple[Report, ...] = reports(
     + "SUM(po.quantity) AS pieces, SUM(po.quantity * po.unit_price_cents) "
     "AS value_cents "
     + STYLE_ORDER_FROM
-    + "JOIN buyers b ON b.id=po.buyer_id GROUP BY b.currency, s.category ORDER BY value_cents DESC, "
+    + "JOIN buyers b ON b.id=po.buyer_id"
+    + " GROUP BY b.currency, s.category ORDER BY value_cents DESC, "
     "s.category",
     "fabric-roll-gsm-spread-by-fabric | GSM range across rolls by fabric | SELECT "
     "fabric_code, COUNT(*) AS rolls, MIN(gsm) AS min_gsm, MAX(gsm) AS max_gsm, "

@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, make_invoice, produce
-
 from stitchledger import validate as v
 from stitchledger.report_types import bp, pct
+from tests.conftest import Cli, make_invoice, produce
 
 
 def test_quantize_and_percent_text_round_half_up() -> None:

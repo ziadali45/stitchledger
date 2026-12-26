@@ -5,10 +5,10 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import refused_call
 
 from stitchledger.calc_expr import atan_degrees, normal_quantile
 from stitchledger.calc_model_expr import model_expr
+from tests.conftest import refused_call
 
 EXACT_CASES = [
     # Int/int division is Decimal, never binary float.

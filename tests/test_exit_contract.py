@@ -14,6 +14,7 @@ import json
 import sqlite3
 
 import pytest
+
 from tests.conftest import Cli, inspect_roll_ok
 
 

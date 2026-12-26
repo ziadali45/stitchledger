@@ -8,10 +8,10 @@ major action 120 days late is 4 * 5 = 20.00.
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger.board_helpers import ageing_bucket
 from stitchledger.domain_capa_analytics import severity_exposure
+from tests.conftest import Cli
 
 
 def finding(factory: Cli, code: str, category: str, severity: str, due: str = "2026-04-15") -> None:

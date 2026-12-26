@@ -8,6 +8,7 @@ half-up once per order leg, projection legs rounded once each.
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, assert_fields, buyer_profit, column, eur_buyer_order, ship_order
 
 

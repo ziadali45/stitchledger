@@ -5,9 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli, inspect_roll_ok, reserve
 
 from stitchledger.domain_materials import test_verdict as verdict_of
+from tests.conftest import Cli, inspect_roll_ok, reserve
 
 
 @pytest.mark.parametrize(

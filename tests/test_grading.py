@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli, refused_call
 
 from stitchledger.domain_grading import allocate_ratio, parse_ratio_spec
+from tests.conftest import Cli, refused_call
 
 
 def seed_rules(factory: Cli, *, drift_l: bool = False) -> None:

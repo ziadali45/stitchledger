@@ -6,9 +6,9 @@ from fractions import Fraction
 from itertools import product
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger.domain_grading import propose_size_ratio
+from tests.conftest import Cli
 
 
 def seed_rules(factory: Cli) -> None:

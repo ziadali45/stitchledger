@@ -355,7 +355,7 @@ def utility_cost_or_carbon(
         stated=stated,
         defaults=_CARBON_DEFAULTS,
         run_default=lambda: utility_cost_board(session, as_of=as_of, days=days),
-        run_other=lambda: carbon_plan(session, as_of=as_of, days=days, **stated),
+        run_other=lambda: carbon_plan(session, as_of=as_of, days=days, **stated),  # type: ignore[arg-type]
     )
 
 

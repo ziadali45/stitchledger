@@ -5,11 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger import __version__
 from stitchledger.cli import all_commands
 from stitchledger.specs import BY_NAME, ENTITIES
+from tests.conftest import Cli
 
 ENTITY_NAMES = [spec.name for spec in ENTITIES]
 

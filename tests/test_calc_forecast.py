@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from tests.conftest import assert_calc_refusal
-
 from stitchledger.engine import run_calc
+from tests.conftest import assert_calc_refusal
 
 
 def test_exponential_smoothing_level_and_error() -> None:

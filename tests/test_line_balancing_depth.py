@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli
-
 from stitchledger.domain_balancing_optimise import (
     BalancingOperation,
     BalancingOperator,
     propose_assignment,
 )
+from tests.conftest import Cli
 
 
 def add_operator(factory: Cli, code: str, grade: str) -> None:

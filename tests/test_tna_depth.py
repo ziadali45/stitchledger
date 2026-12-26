@@ -14,9 +14,9 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli, refused_call, second_order
 
 from stitchledger.domain_tna_schedule import CapacityJob, resource_constrained_schedule
+from tests.conftest import Cli, refused_call, second_order
 
 JAN = date(2026, 1, 1)
 

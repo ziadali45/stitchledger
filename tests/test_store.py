@@ -11,12 +11,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, migration_digest, refused_call
 
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS, TABLES, check_contiguous
 from stitchledger.sql_fragments import declared_sql, table_sql
 from stitchledger.store import Session, now_iso
 from stitchledger.store_ident import check_column, check_table
+from tests.conftest import Cli, migration_digest, refused_call
 
 # Frozen DDL pin: editing shipped statements must fail here first.
 MIGRATION_PINS = (

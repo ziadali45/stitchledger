@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import assert_calc_refusal, calc_cases, calc_rows, refused_call
 
 MORE_CASES = calc_rows(

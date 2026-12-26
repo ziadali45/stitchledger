@@ -14,6 +14,7 @@ from fractions import Fraction
 from math import comb
 
 import pytest
+
 from tests.conftest import Cli, outcome_run
 
 

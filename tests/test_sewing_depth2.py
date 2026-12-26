@@ -10,10 +10,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli
-
 from stitchledger.domain_balancing import wip_queueing_payload
 from stitchledger.domain_balancing_optimise import BalancingOperation
+from tests.conftest import Cli
 
 
 def test_queueing_oracle_unstable_release() -> None:

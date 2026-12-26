@@ -373,8 +373,8 @@ def tna_owner_load_or_rebalance(
         stated=rebalance_stated,
         defaults=_REBALANCE_DEFAULTS,
         run_default=lambda: tna_owner_load_board(session, as_of=as_of),
-        run_other=lambda: owner_rebalance_plan(session, as_of=as_of, **rebalance_stated),
-    )  # type: ignore[arg-type]
+        run_other=lambda: owner_rebalance_plan(session, as_of=as_of, **rebalance_stated),  # type: ignore[arg-type]
+    )
 
 
 __all__ = ["owner_rebalance_plan", "tna_owner_load_board", "tna_owner_load_or_rebalance"]

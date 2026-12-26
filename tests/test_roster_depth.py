@@ -6,7 +6,6 @@ import random
 from functools import cache
 
 import pytest
-from tests.conftest import Cli, assert_fields
 
 from stitchledger.domain_attendance_roster import (
     RosterLine,
@@ -16,6 +15,7 @@ from stitchledger.domain_attendance_roster import (
     roster_optimisation,
 )
 from stitchledger.errors import StitchError
+from tests.conftest import Cli, assert_fields
 
 
 def _line(cli: Cli, code: str, operators: int) -> None:

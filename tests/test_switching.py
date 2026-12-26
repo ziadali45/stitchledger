@@ -10,9 +10,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
-from tests.conftest import Cli, close, open_final
 
 from stitchledger.domain_switching import LotResult, SwitchingReplay
+from tests.conftest import Cli, close, open_final
 
 
 def replay(sequence: str) -> SwitchingReplay:

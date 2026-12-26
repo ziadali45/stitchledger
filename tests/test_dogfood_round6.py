@@ -13,9 +13,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, accept_final, inspect_roll_ok, pack, produce
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, accept_final, inspect_roll_ok, pack, produce
 
 
 def _half_produced_order(factory: Cli) -> None:

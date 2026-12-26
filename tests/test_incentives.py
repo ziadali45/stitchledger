@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, produce, refused_call
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, produce, refused_call
 
 
 def scheme(cli: Cli, code: str = "INC-STD", **overrides: object) -> dict:

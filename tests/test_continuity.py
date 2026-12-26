@@ -9,9 +9,9 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
-from tests.conftest import Cli, inspect_roll_ok, only_row
 
 from stitchledger.domain_continuity import choose_rolls
+from tests.conftest import Cli, inspect_roll_ok, only_row
 
 
 def rolls(*pairs: tuple[str, str]) -> list[tuple[str, Decimal]]:

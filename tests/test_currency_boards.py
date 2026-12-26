@@ -10,6 +10,7 @@ number in no currency at all.
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, assert_fields, index_by
 
 

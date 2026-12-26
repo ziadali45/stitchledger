@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from tests.conftest import PIPELINE_KINDS, Cli, refused_call
-
 from stitchledger import dates as dt
 from stitchledger import validate as v
 from stitchledger.records import list_records
 from stitchledger.specs import entity
 from stitchledger.store import Session
+from tests.conftest import PIPELINE_KINDS, Cli, refused_call
 
 
 def test_po_and_style_transition_paths(factory: Cli) -> None:

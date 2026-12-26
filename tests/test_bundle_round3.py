@@ -5,10 +5,9 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from tests.conftest import Cli, produce
-
 from stitchledger.migrations import LATEST_VERSION, MIGRATIONS
 from stitchledger.store import Session, now_iso
+from tests.conftest import Cli, produce
 
 # Tables the round-3 migration added, in bundle dependency order.
 NEW_TABLES = [

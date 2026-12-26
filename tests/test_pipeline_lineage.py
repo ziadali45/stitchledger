@@ -5,10 +5,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from stitchledger.pipeline_watches import DQ_KINDS
 from tests.conftest import Cli
 from tests.test_pipeline_dq import legacy_row
-
-from stitchledger.pipeline_watches import DQ_KINDS
 
 
 def test_pipeline_run_records_actor_and_assertion(factory: Cli) -> None:

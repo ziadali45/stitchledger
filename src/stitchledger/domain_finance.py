@@ -125,7 +125,8 @@ def buyer_exposure(session: Session, buyer_id: int) -> Payload:
         + rt.ORDER_VALUE_SUBQUERY
         + "   WHERE buyer_id = ? AND status IN ('confirmed','in_production')), 0) AS open_orders,"
         + rt.OUTSTANDING_SUBQUERY
-        + "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')), 0) AS outstanding",
+        + "   WHERE buyer_id = ? AND status IN ('issued','part_paid','overdue')),"
+        + " 0) AS outstanding",
         (buyer_id, buyer_id),
     )
     open_orders = row_int(buyer_exposure_row, "open_orders")

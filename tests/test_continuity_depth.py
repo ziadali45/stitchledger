@@ -17,6 +17,7 @@ import sqlite3
 from decimal import Decimal
 
 import pytest
+
 from tests.conftest import Cli, fabric_roll, inspect_roll_ok, second_order
 
 BOARD = "fabric reservation-continuity"

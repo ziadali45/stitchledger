@@ -8,6 +8,7 @@ the buyer/status/month groupings foot to each currency total.
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli
 
 

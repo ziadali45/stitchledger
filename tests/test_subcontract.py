@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, report
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, report
 
 
 def subcontract(cli: Cli, code: str = "SUB-1", quantity: int = 500) -> dict:

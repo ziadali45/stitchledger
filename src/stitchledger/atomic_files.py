@@ -78,7 +78,8 @@ def atomic_private_file(
         # a single byte. Producers reopen the temp path, which
         # truncates it in place and keeps the mode.
         try:
-            os.fchmod(fd, 0o600)
+            if hasattr(os, "fchmod"):
+                os.fchmod(fd, 0o600)
         finally:
             os.close(fd)
         produce(tmp)

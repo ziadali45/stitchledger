@@ -11,6 +11,7 @@ every scenario expectation below is that book transformed by hand.
 from __future__ import annotations
 
 import pytest
+
 from tests.conftest import Cli, assert_fields, outcome_run
 
 AS_OF = "2026-03-20"

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import refused_call
 
 from stitchledger.boards import board, board_row
 from stitchledger.engine import grouped, model_rows
 from stitchledger.errors import StitchError
+from tests.conftest import refused_call
 
 GOOD_ROW = (
     "probe-row|pieces:i rate|count:positive_int:pieces,rate:positive:rate|"

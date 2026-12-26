@@ -205,7 +205,7 @@ def workforce_plan(
         productive = week + training
         if productive < horizon:
             for _ in range(trainers):
-                skill = pick(productive, needs_candidate=True)
+                skill = pick(productive, needs_candidate=True)  # type: ignore[assignment]
                 if skill is None:
                     break
                 operator = candidates(skill)[0]
@@ -217,7 +217,7 @@ def workforce_plan(
         productive = week + lead
         if productive < horizon:
             for _ in range(hires_cap):
-                skill = pick(productive, needs_candidate=False)
+                skill = pick(productive, needs_candidate=False)  # type: ignore[assignment]
                 if skill is None:
                     break
                 scheduled[skill][productive] += 1
@@ -252,7 +252,7 @@ def workforce_plan(
                 "closure_week": closure,
             }
         )
-    rows.sort(key=lambda row: (-int(row["operator_weeks_short"]), str(row["skill"])))  # type: ignore[arg-type]
+    rows.sort(key=lambda row: (-int(row["operator_weeks_short"]), str(row["skill"])))  # type: ignore[call-overload]
     trainee_total = sum(map(len, trainees.values()))
     hire_total = sum(map(len, hire_starts.values()))
     short_total = total(rows, "operator_weeks_short")
@@ -328,7 +328,10 @@ def cross_training_or_workforce(
             session, as_of=as_of, target_per_skill=target_per_skill
         ),
         run_other=lambda: workforce_plan(
-            session, as_of=as_of, target_per_skill=target_per_skill, **stated
+            session,
+            as_of=as_of,
+            target_per_skill=target_per_skill,
+            **stated,  # type: ignore[arg-type]
         ),
     )
 

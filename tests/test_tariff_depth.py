@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import Cli
 
 from stitchledger.domain_trade import landed_cost_comparison
 from stitchledger.errors import StitchError
+from tests.conftest import Cli
 
 
 def route(code: str, mode: str, freight: int, transit: int, **over: object) -> dict[str, object]:
