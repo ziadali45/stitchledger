@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
-from tests.conftest import Cli, trim_stock
 
 from stitchledger.domain_inventory_ageing import bucket_index, provision_cents
+from tests.conftest import Cli, trim_stock
 
 # Independent oracle: the policy restated, not imported, so a rate or
 # boundary change in the module fails here until restated on purpose.

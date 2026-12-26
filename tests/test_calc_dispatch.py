@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from tests.conftest import calc_cases, calc_rows, refusal_rows, refused_call
 
 from stitchledger.engine import run_calc
+from tests.conftest import calc_cases, calc_rows, refusal_rows, refused_call
 
 DISPATCH_CASES = calc_rows(
     "critical-ratio|days_left,remaining_minutes,daily_capacity_minutes",

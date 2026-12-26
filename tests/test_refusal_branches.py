@@ -8,10 +8,9 @@ clamped answer. Board parameter refusals run through the real CLI.
 
 from __future__ import annotations
 
-from tests.conftest import Cli, calc_refusals
-
 from stitchledger.engine import run_calc
 from stitchledger.observability import get_logger, init_sentry, record_command
+from tests.conftest import Cli, calc_refusals
 
 # One lighting audit, varied one field at a time into refusal.
 LIGHTING = {

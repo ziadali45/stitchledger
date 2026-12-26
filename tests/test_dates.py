@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from tests.conftest import refused_call
-
 from stitchledger import dates as dt
+from tests.conftest import refused_call
 
 MON = date(2026, 1, 5)  # Monday
 FRI = date(2026, 1, 9)

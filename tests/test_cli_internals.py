@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, refused_call
 
 from stitchledger import __version__
 from stitchledger.cli import (
@@ -23,6 +22,7 @@ from stitchledger.cli import (
 from stitchledger.commands_common import command_table, query_rows
 from stitchledger.config import Settings
 from stitchledger.spec_types import PERMISSIONS
+from tests.conftest import Cli, refused_call
 
 
 def test_arg_factories_and_flags() -> None:

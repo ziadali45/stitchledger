@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, machine, report
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, machine, report
 
 
 def job(cli: Cli, code: str, kind: str, scheduled: str, *, machine_code: str = "M-1") -> None:

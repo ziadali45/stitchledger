@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, refused_call
-
 from stitchledger.domain_labels import gs1_check_digit, payload_text
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, refused_call
 
 
 def batch(cli: Cli, code: str = "LB-1", **overrides: object) -> dict:

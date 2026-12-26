@@ -5,9 +5,9 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-from tests.conftest import refused_call
 
 from stitchledger.boards import _month_start
+from tests.conftest import refused_call
 
 
 @pytest.mark.parametrize(

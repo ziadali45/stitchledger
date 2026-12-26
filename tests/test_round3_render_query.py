@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from tests.conftest import Cli
-
 from stitchledger.domain_amendments import amendment_impact
 from stitchledger.domain_maintenance import machine_board
 from stitchledger.domain_scheduling import schedule_board
 from stitchledger.render import board_payload, wrap_board_result
 from stitchledger.store import Session
+from tests.conftest import Cli
 
 
 def test_boards_render_text(factory: Cli) -> None:

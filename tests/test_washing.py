@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from tests.conftest import Cli, complete_wash, refused_call
-
 from stitchledger.engine import run_calc
+from tests.conftest import Cli, complete_wash, refused_call
 
 
 def recipe(cli: Cli, code: str = "WR-ENZ", **overrides: object) -> dict:

@@ -7,7 +7,6 @@ import logging
 from pathlib import Path
 
 import pytest
-from tests.conftest import Cli, refused_call
 
 from stitchledger.config import LOG_LEVELS, Settings
 from stitchledger.errors import duplicate, not_found, refused, unusable
@@ -23,6 +22,7 @@ from stitchledger.observability import (
 from stitchledger.spec_types import PERMISSIONS, PRIVILEGED_ROLES, ROLE_PERMISSIONS, ROLES, role_can
 from stitchledger.specs import BY_NAME, BY_TABLE, ENTITIES, entity
 from stitchledger.store import Session
+from tests.conftest import Cli, refused_call
 
 KNOWN_KINDS = {
     "code",
