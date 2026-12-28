@@ -79,6 +79,10 @@ def test_roster_staffed_and_high_absence(factory: Cli) -> None:
     roster_staffed_result = factory.ok("sewing-line roster", key="L-3")
     assert roster_staffed_result["verdict"] == "staffed"
     assert roster_staffed_result["shortfall"] == 0
+    import sqlite3
+
+    with sqlite3.connect(factory.db_path) as conn:
+        conn.execute("UPDATE sewing_lines SET operators = 2 WHERE code = 'L-3'")
     mark_absent(factory, "OP-3")
     absent = factory.refused("sewing-line roster", key="L-3")
     assert absent["verdict"] == "high_absence"
