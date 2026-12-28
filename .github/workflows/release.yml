@@ -4,6 +4,7 @@ on:
     tags: ["v*"]
 permissions:
   contents: read
+  packages: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -19,7 +20,20 @@ jobs:
           test "v$version" = "$GITHUB_REF_NAME"
       - run: uv run pytest
       - run: uv build
+      - name: Publish to PyPI
+        run: uv publish --token "$PYPI_TOKEN"
+        env:
+          PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
       - name: Build and smoke-test container
         run: |
           docker build -t stitchledger:release .
           docker run --rm stitchledger:release version
+      - name: Push container image
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag stitchledger:release ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          docker tag stitchledger:release ghcr.io/${{ github.repository }}:latest
+          docker push ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+          docker push ghcr.io/${{ github.repository }}:latest
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
