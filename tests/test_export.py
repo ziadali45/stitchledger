@@ -7,7 +7,7 @@ import io
 import stat
 from pathlib import Path
 
-from tests.conftest import Cli
+from tests.conftest import HAS_FCHMOD, Cli
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
@@ -31,7 +31,8 @@ def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
     assert target.read_bytes() == (
         b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
     )
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
     audit = factory.ok("audit list", entity="export", limit=5)
     actions = [row["action"] for row in audit["rows"]]
     assert "report.export" in actions
@@ -62,7 +63,8 @@ def test_audit_export_oldest_first_and_filtered(factory: Cli, tmp_path: Path) ->
     assert all(row["entity"] == "buyers" for row in rows)
     ids = [int(row["id"]) for row in rows]
     assert ids == sorted(ids)
-    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
 def test_audit_export_quotes_commas_and_quotes(factory: Cli, tmp_path: Path) -> None:

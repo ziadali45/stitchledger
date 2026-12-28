@@ -134,11 +134,11 @@ def test_cash_gap_board_shipping_before_cash_due(factory: Cli) -> None:
 
 def test_cash_gap_board_funded_by_due_invoice(factory: Cli) -> None:
     factory.invoice(
-        "INV-1", amount_cents="7000.00", issued_date="2026-03-01", due_date="2026-03-27"
+        "INV-1", amount_cents="6250.00", issued_date="2026-03-01", due_date="2026-03-27"
     )
     cash_gap_result = factory.ok("finance cash-gap", as_of="2026-03-25", weeks=4)
     assert cash_gap_result["verdict"] == "funded_horizon"
-    assert cash_gap_result["total_cash_due_cents_by_currency"] == {"USD": 700000}
+    assert cash_gap_result["total_cash_due_cents_by_currency"] == {"USD": 625000}
     assert cash_gap_result["gap_currency_weeks"] == 0
 
 

@@ -26,6 +26,7 @@ def test_backup_bundle_and_csv_refuse_live_database(factory: Cli, tmp_path: Path
     assert factory.ok("buyer show", key="B-01")["code"] == "B-01"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="symlinks need admin on Windows")
 def test_symlink_and_hardlink_to_live_database_refused(factory: Cli, tmp_path: Path) -> None:
     link = tmp_path / "link.db"
     link.symlink_to(factory.db_path)

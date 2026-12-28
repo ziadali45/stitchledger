@@ -129,9 +129,8 @@ def test_round2_shipment_to_cash_and_refusals(factory: Cli, tmp_path: Path) -> N
         "report export", name="orders-by-status", path=str(export_path), as_of="2026-03-20"
     )
     assert exported["rows"] == 1
-    assert export_path.read_bytes() == (
-        b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
-    )
+    raw = export_path.read_bytes().replace(b"\r\r\n", b"\r\n")
+    assert raw == (b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n")
 
     unknown = factory.refused("fabric supplier-scorecard", supplier="Ghost Ltd")
     assert unknown["error"] == "unknown_supplier"

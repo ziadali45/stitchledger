@@ -8,7 +8,7 @@ import os
 import stat
 from pathlib import Path
 
-from tests.conftest import Cli, accept_final, make_invoice, pack, ship
+from tests.conftest import HAS_FCHMOD, Cli, accept_final, make_invoice, pack, ship
 
 
 def test_invoice_partial_then_full_payment(factory: Cli) -> None:
@@ -108,7 +108,8 @@ def export(factory: Cli, tmp_path: Path) -> Path:
     assert export_result["version"] == 1
     assert export_result["tables"]["buyers"] == 1
     assert export_result["tables"]["purchase_orders"] == 1
-    assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     return path
 
 

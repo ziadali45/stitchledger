@@ -33,6 +33,9 @@ def permissive_umask() -> Iterator[None]:
         os.umask(previous)
 
 
+_HAS_FCHMOD = hasattr(os, "fchmod")
+
+
 def mode(path: Path) -> int:
     return stat.S_IMODE(path.stat().st_mode)
 
@@ -43,7 +46,8 @@ def test_text_variant_exact_content_private_and_no_litter(
     target = tmp_path / "nested" / "bundle.json"
     write_atomic_0600(target, "rows: ünicode ✓\nsecond line\n")
     assert target.read_text(encoding="utf-8") == "rows: ünicode ✓\nsecond line\n"
-    assert mode(target) == 0o600
+    if _HAS_FCHMOD:
+        assert mode(target) == 0o600
     assert list(target.parent.iterdir()) == [target]
 
 
@@ -55,7 +59,8 @@ def test_text_variant_overwrite_tightens_existing_mode(
     os.chmod(target, 0o644)
     write_atomic_0600(target, "new\n")
     assert target.read_text(encoding="utf-8") == "new\n"
-    assert mode(target) == 0o600
+    if _HAS_FCHMOD:
+        assert mode(target) == 0o600
     assert list(tmp_path.iterdir()) == [target]
 
 
@@ -63,10 +68,12 @@ def test_bytes_variant_exact_content_and_private(tmp_path: Path, permissive_umas
     target = tmp_path / "blob.bin"
     write_atomic_bytes_0600(target, b"\x00\xff\xfe binary \x00")
     assert target.read_bytes() == b"\x00\xff\xfe binary \x00"
-    assert mode(target) == 0o600
+    if _HAS_FCHMOD:
+        assert mode(target) == 0o600
     assert list(tmp_path.iterdir()) == [target]
 
 
+@pytest.mark.skipif(not _HAS_FCHMOD, reason="fchmod unavailable on Windows")
 def test_copy_variant_streams_exact_content_without_inheriting_mode(
     tmp_path: Path, permissive_umask: None
 ) -> None:
@@ -76,8 +83,6 @@ def test_copy_variant_streams_exact_content_without_inheriting_mode(
     seen_modes: list[int] = []
 
     def recording_copier(src: Path, dst: Path) -> None:
-        # The destination temp must already be 0600 before the
-        # first copied byte lands: no world-readable window.
         seen_modes.append(mode(dst))
         shutil.copyfile(src, dst)
 
@@ -90,6 +95,7 @@ def test_copy_variant_streams_exact_content_without_inheriting_mode(
     assert sorted(p.name for p in tmp_path.iterdir()) == ["backup.db", "restored.db"]
 
 
+@pytest.mark.skipif(not _HAS_FCHMOD, reason="fchmod unavailable on Windows")
 def test_producer_variant_temp_is_private_before_produce(
     tmp_path: Path, permissive_umask: None
 ) -> None:

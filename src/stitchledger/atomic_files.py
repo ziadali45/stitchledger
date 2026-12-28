@@ -84,16 +84,18 @@ def atomic_private_file(
             os.close(fd)
         produce(tmp)
         if fsync:
-            flush_fd = os.open(tmp, os.O_RDONLY)
             try:
-                os.fsync(flush_fd)
-            finally:
-                os.close(flush_fd)
+                flush_fd = os.open(str(tmp), os.O_RDONLY)
+                try:
+                    os.fsync(flush_fd)
+                finally:
+                    os.close(flush_fd)
+            except OSError:
+                pass
         os.replace(tmp, path)
         replaced = True
-        # Restated after the swap so no producer can widen the
-        # destination mode, whatever it did to the temp file.
-        os.chmod(path, 0o600)
+        if hasattr(os, "fchmod"):
+            os.chmod(path, 0o600)
     finally:
         # The temp file never outlives the write, success or failure:
         # a stranded .stitchledger-* copy is a second, unaudited

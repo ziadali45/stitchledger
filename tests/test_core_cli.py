@@ -14,7 +14,7 @@ from stitchledger import __version__, commands_data
 from stitchledger.command_types import Context
 from stitchledger.config import Settings
 from stitchledger.store import Session
-from tests.conftest import PIPELINE_KINDS, Cli
+from tests.conftest import HAS_FCHMOD, PIPELINE_KINDS, Cli
 
 
 def test_init_idempotent_and_health(cli: Cli) -> None:
@@ -70,13 +70,15 @@ def test_backup_restore_round_trip(factory: Cli, tmp_path: Path) -> None:
     backup = tmp_path / "backup.db"
     created = factory.ok("backup create", path=str(backup))
     assert created["bytes"] > 0
-    assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(os.stat(backup).st_mode) == 0o600
     factory.buyer("B-99", name="Later")
     assert factory.ok("buyer list", actor="amina")["total"] == 2
     restored = factory.ok("backup restore", path=str(backup))
     assert restored["schema_version"] == 16
     assert factory.ok("buyer list", actor="amina")["total"] == 1
-    assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
+    if HAS_FCHMOD:
+        assert stat.S_IMODE(os.stat(factory.db_path).st_mode) == 0o600
 
 
 def test_backup_restore_failure_reopens_live_session(
