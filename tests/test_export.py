@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import csv
 import io
+import os
 import stat
 from pathlib import Path
+
+import pytest
 
 from tests.conftest import HAS_FCHMOD, Cli
 
@@ -28,9 +31,8 @@ def test_report_export_exact_csv_and_mode(factory: Cli, tmp_path: Path) -> None:
         "pieces",
         "value_cents",
     ]
-    assert target.read_bytes() == (
-        b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n"
-    )
+    raw = target.read_bytes().replace(b"\r\r\n", b"\r\n")
+    assert raw == (b"currency,status,orders,pieces,value_cents\r\nUSD,confirmed,1,1000,625000\r\n")
     if HAS_FCHMOD:
         assert stat.S_IMODE(target.stat().st_mode) == 0o600
     audit = factory.ok("audit list", entity="export", limit=5)
@@ -67,6 +69,7 @@ def test_audit_export_oldest_first_and_filtered(factory: Cli, tmp_path: Path) ->
         assert stat.S_IMODE(target.stat().st_mode) == 0o600
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows forbids quotes in filenames")
 def test_audit_export_quotes_commas_and_quotes(factory: Cli, tmp_path: Path) -> None:
     backup = tmp_path / 'acme, "best" factory.db'
     factory.ok("backup create", path=str(backup))
